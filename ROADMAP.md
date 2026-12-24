@@ -74,7 +74,8 @@ Track what you still need to photograph.
 
 Make it fast and useful in the field.
 
-- [ ] Lightroom keywords on upload: read the keywords Lightroom saves into a photo, flat or nested (`dc:subject`, `lr:hierarchicalSubject`), or into the `.xmp` file beside a RAW; match them to species by English, Portuguese or scientific name, tag the photo with the matches, and list the keywords that look like a species but match none for you to resolve
+- [x] Lightroom keywords on upload: read the keywords Lightroom saves into a photo, flat or nested (`dc:subject`, `lr:hierarchicalSubject`), match them to species by English, Portuguese or scientific name, tag the photo with the matches and show the others in its details, see [plan 0014](docs/plans/0014-species-from-keywords.md)
+- [ ] Lightroom keywords of RAW files: upload the `.xmp` file beside a RAW with it, paired by name, and read its keywords the same way; American English names too, so "Gray Heron" matches
 - [ ] API access for other tools: personal access tokens, created and revoked on the profile page, and endpoints to look up a photo by its content hash and read or set its species, so a photo editor can keep its tags in step with Birdography
 - [ ] eBird CSV import/export; the import also fills `ebird_code` and `taxon_order` on species, and brings in your checklist history so locations and target species are filled in
 - [ ] PWA: offline cache, install to home screen

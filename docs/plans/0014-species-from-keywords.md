@@ -1,6 +1,6 @@
 # Plan 0014: Species from Lightroom keywords
 
-Status: built, decisions to confirm in the pull request · Roadmap: Phase 4, "Lightroom keywords on upload" (added in pull request #33) · Date: 2026-12-24
+Status: built, decisions to confirm in the pull request · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Lightroom keywords on upload" · Date: 2026-12-24
 
 A photo already tagged in Lightroom arrives with its species.
 
