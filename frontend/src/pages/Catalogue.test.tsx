@@ -1,8 +1,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Camera, Photo } from "@/api";
-import { deferred, makePhoto, makeSpecies, mockApi, type Call, type Routes } from "@/test/api";
+import type { Camera, Photo, RegionCount } from "@/api";
+import { deferred, makePhoto, makeRegion, makeSpecies, mockApi, type Call, type Routes } from "@/test/api";
 import { clickMap } from "@/test/leaflet";
 import { stubMatchMedia } from "@/test/media";
 import { renderAt } from "@/test/router";
@@ -11,12 +11,18 @@ import Catalogue, { PAGE } from "@/pages/Catalogue";
 vi.mock("react-leaflet", () => import("@/test/leaflet"));
 
 const LIST = `GET /photos?limit=${PAGE}&offset=0`;
-const FIRST_REQUESTS = ["GET /photos/summary", "GET /photos/cameras", LIST] as const;
+const FIRST_REQUESTS = ["GET /photos/summary", "GET /photos/cameras", "GET /photos/regions", LIST] as const;
 const CAMERAS: Camera[] = [
   { make: "Nikon", model: "Z 8", photos: 5 },
   { make: "Canon", model: "EOS R5", photos: 3 },
   { make: "Nikon", model: "Z 5", photos: 1 },
   { make: null, model: "SM-G973U", photos: 1 },
+];
+
+const REGIONS: RegionCount[] = [
+  { region: makeRegion({ code: "PT-07", name: "Évora" }), photos: 2 },
+  { region: makeRegion({ code: "PT-11", name: "Lisboa" }), photos: 4 },
+  { region: makeRegion({ code: "GI", name: "Gibraltar", country_code: "GI", country: "Gibraltar" }), photos: 1 },
 ];
 
 /** Render with the given photos, and wait until the first page is on screen (or the empty state). */
@@ -25,11 +31,12 @@ async function start(photos: Photo[] = [], extra: Routes = {}, path = "/catalogu
     [LIST]: { body: photos },
     "GET /photos/summary": { body: { photos: photos.length, species: 2 } },
     "GET /photos/cameras": { body: CAMERAS },
+    "GET /photos/regions": { body: REGIONS },
     ...extra,
   };
   const calls = mockApi(routes);
   const router = renderAt(<Catalogue />, path);
-  await waitFor(() => expect(requests(calls)).toEqual(expect.arrayContaining([...FIRST_REQUESTS].slice(0, 2))));
+  await waitFor(() => expect(requests(calls)).toEqual(expect.arrayContaining([...FIRST_REQUESTS].slice(0, 3))));
   // A plain catalogue: wait for its tiles. With a query, the test waits for what it expects itself.
   const expected = path.includes("?") ? null : photos.length;
   await waitFor(() => expect(expected === null || tiles().length === expected).toBe(true));
@@ -63,10 +70,11 @@ describe("Catalogue", () => {
     expect(screen.queryByText("No photos yet.")).not.toBeInTheDocument();
   });
 
-  it("still works when the counts and cameras can't be loaded", async () => {
+  it("still works when the counts, cameras and regions can't be loaded", async () => {
     await start([makePhoto({ id: 1 })], {
       "GET /photos/summary": { status: 500, body: {} },
       "GET /photos/cameras": { status: 500, body: {} },
+      "GET /photos/regions": { status: 500, body: {} },
     });
     expect(tiles()).toHaveLength(1);
     expect(screen.queryByText(/photos? · /)).not.toBeInTheDocument();
@@ -386,6 +394,50 @@ describe("Catalogue filters", () => {
     await start(many(1), { "GET /photos/cameras": { body: [] } });
     await userEvent.click(screen.getByRole("button", { name: "Camera: Any camera" }));
     expect(await screen.findByText("No camera recorded in your photos yet")).toBeInTheDocument();
+  });
+
+  it("filters by region, or by a whole country, from the places the user has photos in", async () => {
+    const { router } = await start(many(2), {
+      ...answer("region=PT"),
+      ...answer("region=PT-11"),
+      ...answer("region=GI"),
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Region: Anywhere" }));
+    let menu = within(await screen.findByRole("dialog"));
+    expect(menu.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Portugal6",
+      "Évora2",
+      "Lisboa4",
+      "Gibraltar1", // no regions of its own: listed once
+    ]);
+    await userEvent.click(menu.getByRole("button", { name: /Portugal/ }));
+    expect(router.state.location.search).toBe("?region=PT");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Region: Portugal" }));
+    menu = within(await screen.findByRole("dialog"));
+    expect(menu.getByRole("button", { name: /Portugal/ })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(menu.getByRole("button", { name: /Lisboa/ }));
+    expect(router.state.location.search).toBe("?region=PT-11");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Region: Lisboa" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /Gibraltar/ }));
+    expect(await screen.findByRole("button", { name: "Region: Gibraltar" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear the region filter" }));
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("shows a region's code while its name isn't known, and says when no photo has one", async () => {
+    await start(
+      [],
+      {
+        "GET /photos/regions": { body: [] },
+        [`GET /photos?region=ES-EX&limit=${PAGE}&offset=0`]: { body: [] },
+        "GET /photos/summary?region=ES-EX": { body: { photos: 0, species: 0 } },
+      },
+      "/catalogue?region=ES-EX",
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Region: ES-EX" }));
+    expect(await screen.findByText("No photo has a position on land yet")).toBeInTheDocument();
   });
 
   it("filters by position", async () => {

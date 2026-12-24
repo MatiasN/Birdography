@@ -79,6 +79,33 @@ class Location(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class Region(Base):
+    """A country, or a region of one (a district, state or province), under its eBird code. Filled by a migration
+    from `regions.csv.gz`; the same for every account and never changed by the app."""
+
+    __tablename__ = "regions"
+    __table_args__ = (Index("ix_regions_shape", "shape", postgresql_using="gist"),)
+
+    code: Mapped[str] = mapped_column(String(10), primary_key=True)  # "PT", "PT-11"
+    country_code: Mapped[str] = mapped_column(ForeignKey("regions.code"), index=True)  # a country's is its own
+    name: Mapped[str] = mapped_column(String(100))
+    continent: Mapped[str | None] = mapped_column(String(20))  # countries only
+    # Empty for a country whose regions have the shapes.
+    shape: Mapped[WKBElement | None] = mapped_column(
+        Geometry("MULTIPOLYGON", srid=4326, spatial_index=False), deferred=True
+    )
+
+    country: Mapped[Region] = relationship(remote_side=code, lazy="joined", join_depth=1)
+
+    @property
+    def country_name(self) -> str:
+        return self.country.name
+
+    @property
+    def country_continent(self) -> str:
+        return self.country.continent
+
+
 class Photo(Base):
     __tablename__ = "photos"
     __table_args__ = (Index("ix_photos_point", "point", postgresql_using="gist"),)
@@ -106,10 +133,13 @@ class Photo(Base):
     point_manual: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     lat: Mapped[float | None] = column_property(func.ST_Y(cast(point, Geometry(srid=4326))))
     lon: Mapped[float | None] = column_property(func.ST_X(cast(point, Geometry(srid=4326))))
+    # The region at `point`, or the country where it has no regions; `exif.set_point` keeps the two together.
+    region_code: Mapped[str | None] = mapped_column(ForeignKey("regions.code"), index=True)
     location_id: Mapped[int | None] = mapped_column(ForeignKey("locations.id", ondelete="SET NULL"), index=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
 
     location: Mapped[Location | None] = relationship(lazy="joined")
+    region: Mapped[Region | None] = relationship(lazy="joined")
     files: Mapped[list[PhotoFile]] = relationship(
         back_populates="photo", cascade="all, delete-orphan", lazy="selectin", order_by="PhotoFile.kind"
     )

@@ -9,7 +9,17 @@ import { Button } from "@/components/ui/button";
 import { usePhotoParam } from "@/hooks/usePhotoParam";
 import { apiQuery, hasFilters, NO_FILTERS, readFilters, writeFilters, type Filters } from "@/lib/filters";
 import { cn } from "cn";
-import { api, fileUrl, photoTitle, takenDate, type Camera, type Photo, type Species, type Summary } from "@/api";
+import {
+  api,
+  fileUrl,
+  photoTitle,
+  takenDate,
+  type Camera,
+  type Photo,
+  type RegionCount,
+  type Species,
+  type Summary,
+} from "@/api";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 
 // Loaded when a photo is first opened: its position map brings Leaflet, which the grid itself doesn't need.
@@ -78,6 +88,7 @@ export default function Catalogue() {
   const [total, setTotal] = useState<Summary | null>(null);
   const [matching, setMatching] = useState<{ key: string; summary: Summary } | null>(null);
   const [cameras, setCameras] = useState<Camera[]>([]);
+  const [regions, setRegions] = useState<RegionCount[]>([]);
   const [species, setSpecies] = useState<Record<number, Species>>({});
   const [fetched, setFetched] = useState<Photo | null>(null);
   const { photoId, open, close } = usePhotoParam();
@@ -99,6 +110,7 @@ export default function Catalogue() {
   useEffect(() => {
     void api<Summary>("/photos/summary").then(setTotal, () => undefined);
     void api<Camera[]>("/photos/cameras").then(setCameras, () => undefined);
+    void api<RegionCount[]>("/photos/regions").then(setRegions, () => undefined);
   }, []);
 
   useEffect(() => {
@@ -206,6 +218,7 @@ export default function Catalogue() {
             filters={filters}
             onChange={setFilters}
             cameras={cameras}
+            regions={regions}
             species={species}
             onSpeciesPicked={(picked) => setSpecies((known) => ({ ...known, [picked.id]: picked }))}
             count={count}

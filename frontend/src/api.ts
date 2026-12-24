@@ -39,6 +39,9 @@ export const speciesName = (species: Species, language: NameLanguage = "en") => 
 export const speciesOtherNames = (species: Species, language: NameLanguage = "en") =>
   names(species, language).slice(1).join(" · ");
 
+/** A region of a country (a district, state or province), or a country that has none, under its eBird code. */
+export type Region = { code: string; name: string; country_code: string; country: string; continent: string };
+
 export type Photo = {
   id: number;
   uploaded_at: string;
@@ -57,6 +60,8 @@ export type Photo = {
   lat: number | null;
   lon: number | null;
   point_manual: boolean;
+  /** Worked out from the position; null without one, and out at sea. */
+  region: Region | null;
   species: Species[];
   location_id: number | null;
   files: PhotoFile[];
@@ -68,6 +73,13 @@ export const photoTitle = (photo: Photo, language: NameLanguage = "en") =>
 
 /** One of the user's cameras, from /photos/cameras. */
 export type Camera = { make: string | null; model: string | null; photos: number };
+
+/** A region the user has photos in, from /photos/regions. */
+export type RegionCount = { region: Region; photos: number };
+
+/** "Lisboa, Portugal", or just the country when that is all there is. */
+export const regionName = (region: Region) =>
+  region.code === region.country_code ? region.country : `${region.name}, ${region.country}`;
 
 /** How many photos a filter matches and how many species they show, from /photos/summary. */
 export type Summary = { photos: number; species: number };

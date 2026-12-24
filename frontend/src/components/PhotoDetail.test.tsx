@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Photo } from "@/api";
 import PhotoDetail from "@/components/PhotoDetail";
-import { deferred, makePhoto, makeSpecies, mockApi } from "@/test/api";
+import { deferred, makePhoto, makeRegion, makeSpecies, mockApi } from "@/test/api";
 import { clickMap } from "@/test/leaflet";
 
 vi.mock("react-leaflet", () => import("@/test/leaflet"));
@@ -53,6 +53,15 @@ describe("PhotoDetail", () => {
     for (const label of ["Camera", "Lens", "Settings", "File"]) {
       expect(screen.queryByText(label)).not.toBeInTheDocument();
     }
+  });
+
+  it("names the region the photo was taken in, or the country alone where that is all there is", () => {
+    renderDetail(makePhoto({ region: makeRegion() }));
+    expect(screen.getByText("Lisboa, Portugal")).toBeInTheDocument();
+    renderDetail(
+      makePhoto({ region: makeRegion({ code: "GI", name: "Gibraltar", country_code: "GI", country: "Gibraltar" }) }),
+    );
+    expect(screen.getByText("Gibraltar")).toBeInTheDocument();
   });
 
   it("explains where the position comes from", () => {

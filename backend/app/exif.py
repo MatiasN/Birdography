@@ -14,7 +14,7 @@ from pathlib import Path
 
 from geoalchemy2 import WKTElement
 
-from app import exiftool, timezones
+from app import exiftool, regions, timezones
 
 # These describe the file on disk (which is a temp file at upload time) or the tool, not the photo.
 DROPPED_GROUPS = ("System:", "ExifTool:")
@@ -87,6 +87,7 @@ def apply(photo, meta: dict, *, keep_manual: bool = False) -> None:
 def set_point(photo, lat: float | None, lon: float | None, *, manual: bool) -> None:
     photo.point = WKTElement(f"POINT({lon} {lat})", srid=4326) if lat is not None and lon is not None else None
     photo.point_manual = manual and photo.point is not None
+    photo.region_code = regions.code_at(lat, lon) if photo.point is not None else None
 
 
 def set_taken(photo, meta: dict) -> None:

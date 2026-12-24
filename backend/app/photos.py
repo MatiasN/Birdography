@@ -8,13 +8,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import distinct, func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app import derivatives, exif, exiftool, filetypes, storage
 from app.auth import CurrentUser
 from app.config import settings
 from app.db import DB, visible, visible_or_404
-from app.models import FILE_KINDS, Location, Photo, PhotoFile, PhotoSpecies, Species, User
+from app.models import FILE_KINDS, Location, Photo, PhotoFile, PhotoSpecies, Region, Species, User
 from app.storage import MB
 
 log = logging.getLogger(__name__)
@@ -46,6 +46,18 @@ class SpeciesBrief(BaseModel):
     ebird_code: str | None  # None for a species added by hand
 
 
+class RegionOut(BaseModel):
+    """Where a photo was taken: a region of a country, or the country itself where it has none."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str  # eBird's: "PT-11", or "PT" for a country
+    name: str
+    country_code: str
+    country: str = Field(validation_alias="country_name")
+    continent: str = Field(validation_alias="country_continent")
+
+
 class PhotoOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -66,6 +78,7 @@ class PhotoOut(BaseModel):
     lat: float | None
     lon: float | None
     point_manual: bool
+    region: RegionOut | None  # None without a position, and out at sea
     species: list[SpeciesBrief]  # in the order given, skipping species in the trash
     location_id: int | None = Field(validation_alias="active_location_id")
     files: list[FileOut]
@@ -302,6 +315,7 @@ class PhotoFilters:
     date_from: date | None = None
     date_to: date | None = None
     located: bool | None = None  # with a position (true) or without (false)
+    region: str | None = None  # a region ("PT-11"), or a country with all its regions ("PT")
 
     def apply(self, query, user: User):
         query = query.where(Photo.owner_id == user.id, Photo.deleted_at.is_(None))
@@ -318,6 +332,9 @@ class PhotoFilters:
             query = query.where(Photo.taken_at_local < next_day)
         if self.located is not None:
             query = query.where(Photo.point.is_not(None) if self.located else Photo.point.is_(None))
+        if self.region:
+            inside = Photo.region_code.startswith(f"{self.region}-", autoescape=True)
+            query = query.where((Photo.region_code == self.region) | inside)
         return query
 
 
@@ -381,6 +398,30 @@ def list_cameras(db: DB, user: CurrentUser):
         .order_by(count.desc(), Photo.camera_make, Photo.camera_model)
     )
     return [CameraOut(make=make, model=model, photos=n) for make, model, n in db.execute(query)]
+
+
+class RegionCount(BaseModel):
+    region: RegionOut
+    photos: int
+
+
+@router.get("/regions", response_model=list[RegionCount])
+def list_regions(db: DB, user: CurrentUser):
+    """The regions the user has photos in, by continent, country and name: the options of the region filter."""
+    counts = (
+        select(Photo.region_code, func.count().label("photos"))
+        .where(Photo.owner_id == user.id, Photo.deleted_at.is_(None))
+        .group_by(Photo.region_code)
+        .subquery()
+    )
+    country = aliased(Region)
+    query = (
+        select(Region, counts.c.photos)
+        .join(counts, counts.c.region_code == Region.code)
+        .join(country, country.code == Region.country_code)
+        .order_by(country.continent, func.unaccent(country.name), func.unaccent(Region.name))
+    )
+    return [{"region": region, "photos": photos} for region, photos in db.execute(query)]
 
 
 @router.get("/{photo_id}", response_model=PhotoOut)
