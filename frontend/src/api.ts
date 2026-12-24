@@ -71,6 +71,8 @@ export type Photo = {
   /** Worked out from the position; null without one, and out at sea. */
   region: Region | null;
   species: Species[];
+  /** Saved into the file by an editor such as Lightroom, without those that name one of `species`. */
+  keywords: string[];
   location_id: number | null;
   /** The place it belongs to; null without a position, or taken out of its place. */
   location: Pick<Place, "id" | "name"> | null;

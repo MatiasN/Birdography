@@ -51,7 +51,7 @@ describe("PhotoDetail", () => {
     );
     expect(screen.getByText("No date")).toBeInTheDocument();
     expect(screen.queryByText(/UTC|ISO|NIKON|set by you/)).not.toBeInTheDocument();
-    for (const label of ["Camera", "Lens", "Settings", "File"]) {
+    for (const label of ["Camera", "Lens", "Settings", "Keywords", "File"]) {
       expect(screen.queryByText(label)).not.toBeInTheDocument();
     }
   });
@@ -63,6 +63,11 @@ describe("PhotoDetail", () => {
       makePhoto({ region: makeRegion({ code: "GI", name: "Gibraltar", country_code: "GI", country: "Gibraltar" }) }),
     );
     expect(screen.getByText("Gibraltar")).toBeInTheDocument();
+  });
+
+  it("lists the keywords saved in the file", () => {
+    renderDetail(makePhoto({ keywords: ["Tejo estuary", "Winter"] }));
+    expect(screen.getByText("Keywords").nextSibling).toHaveTextContent("Tejo estuary, Winter");
   });
 
   it("links to the place the photo belongs to", () => {

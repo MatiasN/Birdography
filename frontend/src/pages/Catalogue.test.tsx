@@ -319,7 +319,8 @@ describe("Catalogue filters", () => {
     );
     const chips = await screen.findByRole("list", { name: "Species in the filter" });
     await waitFor(() => expect(router.state.location.search).toBe("?species=1"));
-    expect(within(chips).getByRole("listitem")).toHaveTextContent("Grey Heron");
+    // The address changes just before the page is drawn again.
+    await waitFor(() => expect(within(chips).getByRole("listitem")).toHaveTextContent("Grey Heron"));
   });
 
   it("removes one species from the filter, keeping the open photo", async () => {

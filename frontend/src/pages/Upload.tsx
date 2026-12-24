@@ -323,7 +323,7 @@ export default function Upload() {
         />
         <p className="text-xs text-muted-foreground">
           Search in English, Portuguese or Latin. They go to every photo still waiting; change one photo's species in
-          the list below.
+          the list below. A photo you give none gets those named in its keywords, from Lightroom for example.
         </p>
       </section>
 

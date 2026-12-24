@@ -41,7 +41,8 @@ Pick the species for the whole batch, or for one photo, while they upload, and a
 list yet on the spot. A RAW and its camera JPEG with the same name go up as one photo, the JPEG becoming the
 preview; before they are sent, Birdography reads both files in the browser and, when their date or camera don't
 match, asks whether they really are the same shot. Files already in your catalogue are recognised and not stored
-twice.
+twice. A photo you tagged in Lightroom comes with its species: keywords that name one, in English, Portuguese or
+Latin, are matched to the list.
 
 <p align="center">
   <img src="docs/screenshots/upload.webp" alt="The Upload tab: a RAW+JPEG pair waiting for a decision, a JPEG already uploaded, light theme" width="49%">

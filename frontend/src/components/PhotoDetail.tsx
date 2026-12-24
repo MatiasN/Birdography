@@ -219,6 +219,7 @@ export default function PhotoDetail({ photo, onChange }: Props) {
                 ))}
               </Row>
             )}
+            {photo.keywords.length > 0 && <Row label="Keywords">{photo.keywords.join(", ")}</Row>}
             {original && (
               <Row label="File">
                 {original.format.toUpperCase()}

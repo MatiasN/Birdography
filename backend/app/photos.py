@@ -11,11 +11,12 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
-from app import derivatives, exif, exiftool, filetypes, places, storage
+from app import derivatives, exif, exiftool, filetypes, keywords, places, storage
 from app.auth import CurrentUser
 from app.config import settings
 from app.db import DB, visible, visible_or_404
 from app.models import FILE_KINDS, Location, Photo, PhotoFile, PhotoSpecies, Region, Species, User
+from app.species import from_keywords
 from app.storage import MB
 
 log = logging.getLogger(__name__)
@@ -90,6 +91,7 @@ class PhotoOut(BaseModel):
     point_manual: bool
     region: RegionOut | None  # None without a position, and out at sea
     species: list[SpeciesBrief]  # in the order given, skipping species in the trash
+    keywords: list[str]  # as an editor saved them into the file, without those that name one of `species`
     location_id: int | None = Field(validation_alias="active_location_id")
     location: PlaceBrief | None = Field(validation_alias="active_location")
     files: list[FileOut]
@@ -138,8 +140,9 @@ def upload(
     species_ids: Annotated[list[int] | None, Form()] = None,
     companion: Annotated[UploadFile | None, File()] = None,
 ):
-    """Store one photo, with its species if given. The type comes from the content; the client's file name is
-    only kept for display. Unknown species are refused before anything is stored.
+    """Store one photo, with its species if given, else those named by the keywords in the file. The type comes from
+    the content; the client's file name is only kept for display. Unknown species are refused before anything is
+    stored.
 
     `companion` is the camera's JPEG of a RAW+JPEG pair: it becomes the photo's preview, with its metadata
     dropped. The Upload tab checks that the two are the same shot before sending them and lets the user choose;
@@ -205,6 +208,7 @@ def ingest(
 
     Raises `Rejected` for content that is not accepted. With a `companion` (the camera JPEG of a RAW+JPEG pair),
     the main file must be RAW and the companion a JPEG; it is stored as the preview after its metadata is dropped.
+    Without `species`, the photo gets those its keywords name.
     """
     try:
         temp = storage.save_temp(stream, max_bytes=settings.max_raw_upload_mb * MB)
@@ -258,7 +262,8 @@ def ingest(
             written.append(preview.path)
             files.append(preview)
 
-        photo = Photo(owner_id=user.id, files=files, species_links=species or [])
+        links = species or from_keywords(db, keywords.read(meta["exif"]))
+        photo = Photo(owner_id=user.id, files=files, species_links=links)
         exif.apply(photo, meta)
         db.add(photo)
         inline = temp.size <= settings.background_derivatives_mb * MB

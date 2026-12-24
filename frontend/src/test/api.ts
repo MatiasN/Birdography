@@ -67,6 +67,7 @@ export function makePhoto(overrides: Partial<Photo> = {}): Photo {
     point_manual: false,
     region: null,
     species: [],
+    keywords: [],
     location_id: null,
     location: null,
     files: [file("original"), file("thumbnail")],
