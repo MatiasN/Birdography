@@ -66,6 +66,7 @@ Track what you still need to photograph.
 - [ ] Regional checklists: the species expected in a continent, country or region (eBird region species lists)
 - [ ] Species tab: pick a region and see the species you photographed there and the ones still missing
 - [ ] "Feeling lucky?" in Near me: one species you have not photographed that you are most likely to find nearby now, ranked by how often it is reported in recent checklists close to you and in this season, with the nearest spot where it was seen
+- [ ] "Missing" filter in Near me: only the species you have not photographed yet that were reported near you in the last 7 days, so a trip can be planned around them
 - [ ] Life list in the Species tab: with no region picked ("everywhere"), the tab lists every species you have photographed
 - [ ] Stats on the profile page: totals at the top (species, photos, locations), progress over time, breakdown by family, most-photographed locations; account settings stay below
 
@@ -73,6 +74,8 @@ Track what you still need to photograph.
 
 Make it fast and useful in the field.
 
+- [ ] Lightroom keywords on upload: read the keywords Lightroom saves into a photo, flat or nested (`dc:subject`, `lr:hierarchicalSubject`), or into the `.xmp` file beside a RAW; match them to species by English, Portuguese or scientific name, tag the photo with the matches, and list the keywords that look like a species but match none for you to resolve
+- [ ] API access for other tools: personal access tokens, created and revoked on the profile page, and endpoints to look up a photo by its content hash and read or set its species, so a photo editor can keep its tags in step with Birdography
 - [ ] eBird CSV import/export; the import also fills `ebird_code` and `taxon_order` on species, and brings in your checklist history so locations and target species are filled in
 - [ ] PWA: offline cache, install to home screen
 - [ ] Full-text search across notes, tags, locations and names
