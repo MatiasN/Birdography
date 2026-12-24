@@ -2,7 +2,7 @@ import { DATE_FORMAT } from "@/api";
 
 /**
  * The Catalogue's filters (plan 0008 §6), kept in the URL next to `?photo=`, so Back undoes a change and a link or
- * a reload keeps them: `?species=1,4&from=2026-01-01&to=2026-11-17&make=Nikon&model=Z%208&located=false`.
+ * a reload keeps them: `?species=1,4&from=2026-01-01&to=2026-11-17&make=Nikon&model=Z%208&located=false&region=PT-11`.
  */
 export type Filters = {
   species: number[];
@@ -11,12 +11,21 @@ export type Filters = {
   make: string | null;
   model: string | null;
   located: boolean | null;
+  region: string | null; // an eBird code: a region, "PT-11", or a whole country, "PT"
 };
 
-export const NO_FILTERS: Filters = { species: [], from: null, to: null, make: null, model: null, located: null };
+export const NO_FILTERS: Filters = {
+  species: [],
+  from: null,
+  to: null,
+  make: null,
+  model: null,
+  located: null,
+  region: null,
+};
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const KEYS = ["species", "from", "to", "make", "model", "located"] as const;
+const KEYS = ["species", "from", "to", "make", "model", "located", "region"] as const;
 
 const day = (value: string | null) => (value !== null && DAY.test(value) ? value : null);
 
@@ -34,6 +43,7 @@ export function readFilters(params: URLSearchParams): Filters {
     make: params.get("make") || null,
     model: params.get("model") || null,
     located: located === "true" ? true : located === "false" ? false : null,
+    region: params.get("region") || null,
   };
 }
 
@@ -47,6 +57,7 @@ export function writeFilters(params: URLSearchParams, filters: Filters): URLSear
   if (filters.make) next.set("make", filters.make);
   if (filters.model) next.set("model", filters.model);
   if (filters.located !== null) next.set("located", String(filters.located));
+  if (filters.region) next.set("region", filters.region);
   return next;
 }
 
@@ -59,6 +70,7 @@ export function apiQuery(filters: Filters, extra: Record<string, string | number
   if (filters.make) query.set("camera_make", filters.make);
   if (filters.model) query.set("camera_model", filters.model);
   if (filters.located !== null) query.set("located", String(filters.located));
+  if (filters.region) query.set("region", filters.region);
   for (const [key, value] of Object.entries(extra)) query.set(key, String(value));
   const text = query.toString();
   return text ? `?${text}` : "";

@@ -1,4 +1,4 @@
-import { CalendarIcon, CameraIcon, ChevronDownIcon, MapPinIcon, XIcon, type LucideIcon } from "lucide-react";
+import { CalendarIcon, CameraIcon, ChevronDownIcon, GlobeIcon, MapPinIcon, XIcon, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import Chip from "@/components/Chip";
 import SpeciesPicker from "@/components/SpeciesPicker";
@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { type Camera, type Species } from "@/api";
+import { type Camera, type RegionCount, type Species } from "@/api";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 import { dateLabel, isoDay, type Filters } from "@/lib/filters";
 import { cn } from "cn";
@@ -15,6 +15,7 @@ type Props = {
   filters: Filters;
   onChange: (filters: Filters) => void;
   cameras: Camera[];
+  regions: RegionCount[];
   /** Names of the species in the filter, by id; one still loading shows as "…". */
   species: Record<number, Species>;
   /** A species picked in the search, so its name is known without asking the API again. */
@@ -169,13 +170,33 @@ function cameraGroups(cameras: Camera[]) {
   return [...groups];
 }
 
+/** The regions grouped by country, in the order given (by continent, then country). */
+function countryGroups(regions: RegionCount[]) {
+  const groups = new Map<string, RegionCount[]>();
+  for (const entry of regions) {
+    groups.set(entry.region.country_code, [...(groups.get(entry.region.country_code) ?? []), entry]);
+  }
+  return [...groups];
+}
+
+/** What the region filter's button says; the code itself while the names are loading. */
+function regionLabel(code: string | null, regions: RegionCount[]) {
+  if (code === null) return "Anywhere";
+  const inside = regions.find(({ region }) => region.code === code);
+  const country = regions.find(({ region }) => region.country_code === code);
+  return inside?.region.name ?? country?.region.country ?? code;
+}
+
+const total = (entries: { photos: number }[]) => entries.reduce((sum, { photos }) => sum + photos, 0);
+
 const cameraLabel = (make: string | null, model: string | null) => [make, model].filter(Boolean).join(" ");
 
 /**
- * The Catalogue's filters (plan 0008 §6): a species search and buttons for the date, the camera and the position.
+ * The Catalogue's filters (plan 0008 §6): a species search and buttons for the date, the camera, the region
+ * and the position.
  * Each change goes to `onChange`; the page keeps the filters in the URL.
  */
-export default function FilterBar({ filters, onChange, cameras, species, onSpeciesPicked, count }: Props) {
+export default function FilterBar({ filters, onChange, cameras, regions, species, onSpeciesPicked, count }: Props) {
   const names = useSpeciesNames();
   const set = (changes: Partial<Filters>) => onChange({ ...filters, ...changes });
   const positionLabel =
@@ -229,9 +250,7 @@ export default function FilterBar({ filters, onChange, cameras, species, onSpeci
                           }}
                         >
                           <span>All {make}</span>
-                          <span className="text-xs text-muted-foreground tabular-nums">
-                            {models.reduce((sum, m) => sum + m.photos, 0)}
-                          </span>
+                          <span className="text-xs text-muted-foreground tabular-nums">{total(models)}</span>
                         </Choice>
                       )}
                       {models
@@ -247,6 +266,51 @@ export default function FilterBar({ filters, onChange, cameras, species, onSpeci
                           >
                             <span className={cn(make && "pl-3")}>{cameraLabel(m.make, m.model)}</span>
                             <span className="text-xs text-muted-foreground tabular-nums">{m.photos}</span>
+                          </Choice>
+                        ))}
+                    </div>
+                  ))}
+                </div>
+              )
+            }
+          </FilterMenu>
+          <FilterMenu
+            icon={GlobeIcon}
+            name="Region"
+            label={regionLabel(filters.region, regions)}
+            active={filters.region !== null}
+            onClear={() => set({ region: null })}
+          >
+            {(close) =>
+              regions.length === 0 ? (
+                <p className="px-2 py-1.5 text-muted-foreground">No photo has a position on land yet</p>
+              ) : (
+                <div className="max-h-80 overflow-y-auto">
+                  {countryGroups(regions).map(([country, entries]) => (
+                    <div key={country} className="border-b py-1 last:border-b-0">
+                      <Choice
+                        selected={filters.region === country}
+                        onClick={() => {
+                          set({ region: country });
+                          close();
+                        }}
+                      >
+                        <span>{entries[0].region.country}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">{total(entries)}</span>
+                      </Choice>
+                      {entries
+                        .filter(({ region }) => region.code !== country)
+                        .map(({ region, photos }) => (
+                          <Choice
+                            key={region.code}
+                            selected={filters.region === region.code}
+                            onClick={() => {
+                              set({ region: region.code });
+                              close();
+                            }}
+                          >
+                            <span className="pl-3">{region.name}</span>
+                            <span className="text-xs text-muted-foreground tabular-nums">{photos}</span>
                           </Choice>
                         ))}
                     </div>

@@ -32,6 +32,9 @@ camera, lens and settings, the file, and a small map to place a photo the camera
   <img src="docs/screenshots/catalogue-dark.webp" alt="The Catalogue with a photo's details open beside the grid, dark theme" width="49%">
 </p>
 
+**Places.** Each photo with a position knows its region and country ("Lisboa, Portugal"), worked out on your own
+server, and the Catalogue filters by either.
+
 **Upload.** Drop photos on the page or pick them from your phone. Each file shows its progress; two go at a time.
 Pick the species for the whole batch, or for one photo, while they upload, and add a species that isn't in the
 list yet on the spot. A RAW and its camera JPEG with the same name go up as one photo, the JPEG becoming the
@@ -145,7 +148,7 @@ are credited in [backend/devtools/samples/CREDITS.md](backend/devtools/samples/C
 
 ## What's next
 
-Phase 2 turns the catalogue into a field guide: after the built-in eBird species list, regions for every photo, photos grouped into the places you stop at, a page per species, and the **Near me** tab with the species
+Phase 2 turns the catalogue into a field guide: after the built-in eBird species list and regions for every photo, photos grouped into the places you stop at, a page per species, and the **Near me** tab with the species
 likely around you. Phase 3 tracks the gaps: the species of a region you haven't photographed yet, your life list,
 stats. The full plan, with what is done, is in [ROADMAP.md](ROADMAP.md). Ideas and feedback are welcome in
 [issues](https://github.com/MatiasN/Birdography/issues).
@@ -160,6 +163,8 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
   data, © OpenStreetMap contributors, licensed under the [ODbL](https://opendatacommons.org/licenses/odbl/).
 - Time zones from positions: [tzfpy](https://github.com/ringsaturn/tzfpy) (MIT), whose zone boundaries come from
   [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder).
+- Countries and regions: [Natural Earth](https://www.naturalearthdata.com/) (public domain), grouped and coded the way
+  eBird does.
 - Metadata: [ExifTool](https://exiftool.org/) by Phil Harvey.
 - RAW test fixtures: camera samples from [raw.pixls.us](https://raw.pixls.us/), dedicated to the public domain under
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Contributors are listed on each sample's page; the

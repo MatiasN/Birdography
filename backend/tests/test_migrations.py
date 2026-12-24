@@ -31,6 +31,7 @@ def test_extension_tables_are_looked_up_once():
 def test_downgrade_removes_everything_and_upgrade_builds_it_again():
     command.downgrade(cfg, "base")
     assert inspect(engine).get_table_names() == ["alembic_version"]
+    engine.dispose()  # a connection remembers the ids of the PostGIS it used, which is gone now
     command.upgrade(cfg, "head")
     assert set(inspect(engine).get_table_names()) >= set(Base.metadata.tables)
     test_models_match_migrations()

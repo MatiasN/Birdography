@@ -304,11 +304,25 @@ the restored install has been checked. The dev stack's data is disposable: `scri
 | `date_from`, `date_to` | the day on the camera's clock (`taken_at_local`), both days included |
 | `taken_from`, `taken_to` | the instant (`taken_at`), for API clients |
 | `located` | `true` with a position, `false` without |
+| `region` | a region (`PT-11`), or a country with all its regions (`PT`), as listed by `GET /photos/regions` |
 
 `GET /photos/summary` answers `{photos, species}` for the filters, and `GET /photos/cameras` lists the user's
 cameras as `{make, model, photos}`, most used first. Brand and model come from EXIF `Make` and `Model`, with the
 brand written as people know it (`NIKON CORPORATION` → Nikon) and dropped from the model (`NIKON Z 8` → Z 8); the
 list is `BRANDS` in `app/exif.py`.
+
+## Regions
+
+Every photo with a position has a `region_code`: the eBird code of its region (`PT-11`), or of its country where eBird has no regions (`GI`). `exif.set_point` sets it together with the position, with the SQL from `app/regions.py`: the shape that holds the position, else the nearest within 50 km, else none.
+
+The countries, regions and shapes are in the `regions` table, filled by migration 0002 from `backend/app/data/regions.csv.gz`. That file is built from Natural Earth's map by a script, which also holds the tables that turn Natural Earth's areas into eBird's regions:
+
+```bash
+cd backend
+uv run --script scripts/build_regions.py    # downloads about 41 MB; the same input gives the same file
+```
+
+After changing the data, add a migration that updates `regions` and the photos' `region_code`. Sources, accuracy and decisions: [plan 0011](docs/plans/0011-regions-for-every-photo.md).
 
 ## Uploads
 
