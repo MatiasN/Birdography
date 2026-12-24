@@ -27,6 +27,9 @@ polyfill("setPointerCapture", () => undefined);
 polyfill("releasePointerCapture", () => undefined);
 polyfill("scrollIntoView", () => undefined);
 
+// jsdom has window.scrollTo, but it only reports that it isn't implemented.
+window.scrollTo = () => undefined;
+
 /** A light-themed device unless a test stubs `matchMedia` itself (see `stubMatchMedia` in test/media.ts). */
 window.matchMedia ??= (query: string) =>
   ({

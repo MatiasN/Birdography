@@ -60,10 +60,13 @@ English, Portuguese and scientific names, loaded with one command. The search fi
 puts the ones you have photographed first, and the profile page sets which name comes first everywhere. A species
 you added by hand and later recognise can be merged into the real one, photos and all.
 
+**A page per species.** The Species tab shows every species you have photographed, in field-guide order or by date or
+number of photos. Each has a page with its three names, when and where you photographed it, and the photos.
+
 **On any screen, in your theme.** A sidebar on desktop, a bottom tab bar on phones, with large touch targets.
 Light, dark, or whatever your system uses, chosen on the profile page.
 
-The Species and Near me tabs are placeholders for Phase 2 (see [What's next](#whats-next)).
+The Near me tab is a placeholder for Phase 2 (see [What's next](#whats-next)).
 
 ## On mobile
 
@@ -148,8 +151,9 @@ are credited in [backend/devtools/samples/CREDITS.md](backend/devtools/samples/C
 
 ## What's next
 
-Phase 2 turns the catalogue into a field guide: after the built-in eBird species list and regions for every photo, photos grouped into the places you stop at, a page per species, and the **Near me** tab with the species
-likely around you. Phase 3 tracks the gaps: the species of a region you haven't photographed yet, your life list,
+Phase 2 turns the catalogue into a field guide. The built-in eBird species list, regions for every photo and a page per
+species are done; next come photos grouped into the places you stop at, and the **Near me** tab with the species likely
+around you. Phase 3 tracks the gaps: the species of a region you haven't photographed yet, your life list,
 stats. The full plan, with what is done, is in [ROADMAP.md](ROADMAP.md). Ideas and feedback are welcome in
 [issues](https://github.com/MatiasN/Birdography/issues).
 

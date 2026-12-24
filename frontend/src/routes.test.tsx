@@ -39,13 +39,24 @@ describe("routes", () => {
     expect(router.state.location.pathname).toBe("/profile");
   });
 
-  it.each([
-    ["/species", "Your species, one page each"],
-    ["/near-me", "What's around you"],
-  ])("%s is a placeholder saying what is coming", async (path, title) => {
+  it("/near-me is a placeholder saying what is coming", async () => {
     mockApi({ "GET /auth/me": { body: me() } });
-    open(path);
-    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    open("/near-me");
+    expect(await screen.findByRole("heading", { name: "What's around you" })).toBeInTheDocument();
+  });
+
+  it("/species lists the user's species, and each has a page under the same tab", async () => {
+    mockApi({
+      "GET /auth/me": { body: me() },
+      "GET /photos/species": { body: [] },
+      "GET /species/7": { status: 404, body: {} },
+    });
+    const router = open("/species");
+    expect(await screen.findByRole("heading", { name: "No species yet." })).toBeInTheDocument();
+    await act(() => router.navigate("/species/7"));
+    expect(await screen.findByRole("heading", { name: "No such species" })).toBeInTheDocument();
+    const tab = within(screen.getByRole("navigation", { name: "Tabs" })).getByRole("link", { name: "Species" });
+    expect(tab).toHaveAttribute("aria-current", "page");
   });
 
   it("/upload is the Upload tab; uploads keep going on other tabs, counted on the tab", async () => {

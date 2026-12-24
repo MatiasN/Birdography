@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { Photo } from "@/api";
 import PhotoDetail from "@/components/PhotoDetail";
@@ -10,7 +11,7 @@ vi.mock("react-leaflet", () => import("@/test/leaflet"));
 
 function renderDetail(photo: Photo) {
   const onChange = vi.fn<(photo: Photo) => void>();
-  render(<PhotoDetail photo={photo} onChange={onChange} />);
+  render(<PhotoDetail photo={photo} onChange={onChange} />, { wrapper: MemoryRouter });
   return { onChange };
 }
 
