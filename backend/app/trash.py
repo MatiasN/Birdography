@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, exists, or_, select
 from sqlalchemy.orm import Session
 
 from app import storage
@@ -24,10 +24,12 @@ def purge(db: Session, retention: timedelta | None = None, now: datetime | None 
             storage.remove(file.path)
         db.delete(photo)
     db.flush()
+    # Places made from photos and never named have nothing left once those photos are gone.
+    empty = Location.name.is_(None) & ~exists().where(Photo.location_id == Location.id)
 
     counts = {"photos": len(photos)}
     # A purged account takes its locations along; delete them explicitly so they are counted.
-    locations = delete(Location).where(or_(Location.deleted_at < cutoff, Location.owner_id.in_(purged_users)))
+    locations = delete(Location).where(or_(Location.deleted_at < cutoff, Location.owner_id.in_(purged_users), empty))
     counts["locations"] = db.execute(locations).rowcount
     for name, model in (("species", Species), ("users", User)):
         counts[name] = db.execute(delete(model).where(model.deleted_at < cutoff)).rowcount

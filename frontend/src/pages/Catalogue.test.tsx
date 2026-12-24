@@ -1,8 +1,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Camera, Photo, RegionCount } from "@/api";
-import { deferred, makePhoto, makeRegion, makeSpecies, mockApi, type Call, type Routes } from "@/test/api";
+import type { Camera, Photo, PlaceCount, RegionCount, SpeciesCount } from "@/api";
+import { deferred, makePhoto, makePlace, makeRegion, makeSpecies, mockApi, type Call, type Routes } from "@/test/api";
 import { clickMap } from "@/test/leaflet";
 import { stubMatchMedia } from "@/test/media";
 import { renderAt } from "@/test/router";
@@ -543,5 +543,152 @@ describe("Catalogue filters", () => {
     slow.resolve({ body: [makePhoto({ id: 9 })] });
     await waitFor(() => expect(tiles()).toHaveLength(2));
     expect(screen.queryByText("1 of 2 photos")).not.toBeInTheDocument();
+  });
+});
+
+const place = (location: PlaceCount["location"], rest: Partial<PlaceCount> = {}): PlaceCount => ({
+  location,
+  photos: 2,
+  species: 1,
+  cover_photo_id: location.id * 10,
+  first_day: null,
+  last_day: null,
+  ...rest,
+});
+const GIBRALTAR = makeRegion({ code: "GI", name: "Gibraltar", country_code: "GI", country: "Gibraltar" });
+const PLACES = [
+  place(makePlace({ id: 1, name: "Salreu" }), { photos: 5, last_day: "2026-05-14" }),
+  place(makePlace({ id: 2, name: null, region: null })),
+  place(makePlace({ id: 3, name: "Ludo", region: makeRegion({ code: "PT-08", name: "Faro" }) })),
+  place(makePlace({ id: 4, name: "Europa Point", region: GIBRALTAR })),
+  place(makePlace({ id: 5, name: null })),
+  place(
+    makePlace({
+      id: 6,
+      name: "Kruger",
+      region: makeRegion({
+        code: "ZA-LP",
+        name: "Limpopo",
+        country_code: "ZA",
+        country: "South Africa",
+        continent: "Africa",
+      }),
+    }),
+  ),
+];
+const HERON_COUNT: SpeciesCount = {
+  species: makeSpecies({ id: 4 }),
+  photos: 3,
+  cover_photo_id: 7,
+  first_day: null,
+  last_day: null,
+};
+const choose = (view: string) => userEvent.click(screen.getByRole("radio", { name: view }));
+const headings = () => screen.getAllByRole("heading").map((h) => h.textContent);
+const cardNames = () =>
+  screen
+    .getAllByRole("link")
+    .filter((link) => link.querySelector("img"))
+    .map((link) => link.querySelector("img + span > span")?.textContent);
+
+describe("Catalogue grouping", () => {
+  it("groups the photos by place: continent, country, region, then the places", async () => {
+    const { router } = await start(many(2), { "GET /photos/locations": { body: PLACES } });
+    await choose("Places");
+    expect(router.state.location.search).toBe("?view=places");
+    const salreu = await screen.findByRole("link", { name: /Salreu/ });
+    expect(salreu).toHaveAttribute("href", "/catalogue/places/1");
+    expect(salreu).toHaveTextContent("5 photos · 1 species");
+    expect(tiles()).toHaveLength(0);
+    expect(headings().slice(1)).toEqual([
+      "South AfricaAfrica",
+      "Limpopo",
+      "GibraltarEurope", // no regions
+      "PortugalEurope",
+      "Aveiro",
+      "Faro",
+      "At sea",
+    ]);
+    expect(cardNames()).toEqual(["Kruger", "Europa Point", "Salreu", "Unnamed place", "Ludo", "Unnamed place"]);
+
+    await choose("Photos");
+    expect(router.state.location.search).toBe("");
+    expect(tiles()).toHaveLength(2);
+  });
+
+  it("finds places by their name, region or country", async () => {
+    await start(many(1), { "GET /photos/locations": { body: PLACES } });
+    await choose("Places");
+    const box = await screen.findByRole("searchbox", { name: "Search places" });
+    for (const [text, found] of [
+      ["ludo", ["Ludo"]],
+      ["aveiro", ["Salreu", "Unnamed place"]],
+      ["south africa", ["Kruger"]],
+    ] as const) {
+      await userEvent.clear(box);
+      await userEvent.type(box, text);
+      expect(cardNames()).toEqual(found);
+    }
+    await userEvent.type(box, "zzz");
+    expect(screen.getByRole("heading", { name: "No place matches" })).toBeInTheDocument();
+  });
+
+  it("groups them by species, under the filters, and closes the open photo on the way", async () => {
+    const { router } = await start(
+      many(2),
+      { ...answer("region=PT"), "GET /photos/species?region=PT": { body: [HERON_COUNT] } },
+      "/catalogue?region=PT&photo=1",
+    );
+    await screen.findByRole("dialog");
+    await act(() => router.navigate("/catalogue?region=PT"));
+    await choose("Species");
+    expect(router.state.location.search).toBe("?region=PT&view=species");
+    expect(await screen.findByRole("link", { name: /Grey Heron/ })).toHaveAttribute("href", "/species/4");
+  });
+
+  it("says when the matching photos have no place or no species", async () => {
+    await start(many(1), { "GET /photos/locations": { body: [] }, "GET /photos/species": { body: [] } });
+    await choose("Places");
+    expect(await screen.findByRole("heading", { name: "No places here" })).toBeInTheDocument();
+    await choose("Species");
+    expect(await screen.findByRole("heading", { name: "No species here" })).toBeInTheDocument();
+  });
+
+  it("says when the places or the species can't be loaded", async () => {
+    const failed = { status: 500, body: {} };
+    await start(many(1), { "GET /photos/locations": failed, "GET /photos/species": failed });
+    await choose("Places");
+    expect(await screen.findByText("Could not load the places")).toBeInTheDocument();
+    await choose("Species");
+    expect(await screen.findByText("Could not load the species")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["places", "/photos/locations", PLACES, /Salreu/],
+    ["species", "/photos/species", [HERON_COUNT], /Grey Heron/],
+  ])("ignores the %s of filters changed meanwhile", async (view, path, body, card) => {
+    const slow = deferred();
+    const failing = deferred();
+    const { router } = await start(
+      many(1),
+      {
+        ...answer("region=PT"),
+        ...answer("region=ES"),
+        [`GET ${path}?region=PT`]: slow.promise,
+        [`GET ${path}?region=ES`]: failing.promise,
+        [`GET ${path}`]: { body },
+      },
+      `/catalogue?view=${view}&region=PT`,
+    );
+    await screen.findByRole("radio", { name: "Photos" });
+    await act(() => router.navigate(`/catalogue?view=${view}&region=ES`));
+    await act(() => router.navigate(`/catalogue?view=${view}`));
+    expect(await screen.findByRole("link", { name: card })).toBeInTheDocument();
+    await act(async () => {
+      slow.resolve({ body: [] });
+      failing.resolve({ status: 500, body: {} });
+      await Promise.all([slow.promise, failing.promise]);
+    });
+    expect(screen.getByRole("link", { name: card })).toBeInTheDocument();
   });
 });

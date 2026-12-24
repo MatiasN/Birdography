@@ -295,7 +295,7 @@ the restored install has been checked. The dev stack's data is disposable: `scri
 
 ## Catalogue filters
 
-`GET /photos`, `/photos/points`, `/photos/summary`, `/photos/species` and `/photos/regions` take the same filters, combined with AND:
+`GET /photos`, `/photos/points`, `/photos/summary`, `/photos/species`, `/photos/locations` and `/photos/regions` take the same filters, combined with AND:
 
 | Parameter | Matches |
 |---|---|
@@ -304,11 +304,12 @@ the restored install has been checked. The dev stack's data is disposable: `scri
 | `date_from`, `date_to` | the day on the camera's clock (`taken_at_local`), both days included |
 | `taken_from`, `taken_to` | the instant (`taken_at`), for API clients |
 | `located` | `true` with a position, `false` without |
+| `location_id` | a place, as listed by `GET /photos/locations` |
 | `region` | a region (`PT-11`), or a country with all its regions (`PT`), as listed by `GET /photos/regions` |
 
 `GET /photos/summary` answers `{photos, species}` for the filters. `GET /photos/species` lists the species of the
 matching photos in taxonomic order, with how many photos each has, the newest one and the first and last day; a photo
-of two species counts for both. `GET /photos/regions` lists where they were taken, with counts. `GET /photos/cameras` lists the user's cameras
+of two species counts for both. `GET /photos/locations` does the same for places, the latest visited first. `GET /photos/regions` lists where they were taken, with counts. `GET /photos/cameras` lists the user's cameras
 as `{make, model, photos}`, most used first. Brand and model come from EXIF `Make` and `Model`, with the
 brand written as people know it (`NIKON CORPORATION` → Nikon) and dropped from the model (`NIKON Z 8` → Z 8); the
 list is `BRANDS` in `app/exif.py`.
@@ -325,6 +326,16 @@ uv run --script scripts/build_regions.py    # downloads about 41 MB; the same in
 ```
 
 After changing the data, add a migration that updates `regions` and the photos' `region_code`. Sources, accuracy and decisions: [plan 0011](docs/plans/0011-regions-for-every-photo.md).
+
+## Places
+
+A photo with a position belongs to a place, a row of `locations`: the user's nearest one within 1 km, or a new one without a name. `app/places.py` decides when the position is written, and a place never moves afterwards. `PATCH /photos/{id}` with a `location_id` (or null) puts a photo elsewhere for good (`location_manual`). Places are named with `PATCH /locations/{id}` and joined with `POST /locations/{id}/merge-into/{target}`. Photos from before there were places get theirs with:
+
+```bash
+python -m app.cli group-photos
+```
+
+Decisions: [plan 0013](docs/plans/0013-places-and-grouping.md).
 
 ## Uploads
 

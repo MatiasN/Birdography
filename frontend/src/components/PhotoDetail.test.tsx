@@ -65,6 +65,18 @@ describe("PhotoDetail", () => {
     expect(screen.getByText("Gibraltar")).toBeInTheDocument();
   });
 
+  it("links to the place the photo belongs to", () => {
+    renderDetail(makePhoto({ location: { id: 5, name: "Salreu" }, region: makeRegion() }));
+    const link = screen.getByRole("link", { name: "Salreu" });
+    expect(link).toHaveAttribute("href", "/catalogue/places/5");
+    expect(link.parentElement).toHaveTextContent("Salreu · Lisboa, Portugal");
+  });
+
+  it("links to a place at sea that has no name yet", () => {
+    renderDetail(makePhoto({ location: { id: 6, name: null } }));
+    expect(screen.getByRole("link", { name: "Unnamed place" }).parentElement).toHaveTextContent(/^Unnamed place$/);
+  });
+
   it("explains where the position comes from", () => {
     renderDetail(makePhoto({ lat: 37, lon: -8, point_manual: false }));
     expect(screen.getByText("Position from the camera's GPS.")).toBeInTheDocument();

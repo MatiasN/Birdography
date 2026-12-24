@@ -32,8 +32,9 @@ camera, lens and settings, the file, and a small map to place a photo the camera
   <img src="docs/screenshots/catalogue-dark.webp" alt="The Catalogue with a photo's details open beside the grid, dark theme" width="49%">
 </p>
 
-**Places.** Each photo with a position knows its region and country ("Lisboa, Portugal"), worked out on your own
-server, and the Catalogue filters by either.
+**Places.** Photos taken within a kilometre of each other form a place, which you name: "Salreu", with every species you
+have photographed there. The Catalogue groups by place, under country and region, or by species, and finds a place by
+name. Regions are worked out on your own server, from the photo's position.
 
 **Upload.** Drop photos on the page or pick them from your phone. Each file shows its progress; two go at a time.
 Pick the species for the whole batch, or for one photo, while they upload, and add a species that isn't in the
@@ -151,9 +152,8 @@ are credited in [backend/devtools/samples/CREDITS.md](backend/devtools/samples/C
 
 ## What's next
 
-Phase 2 turns the catalogue into a field guide. The built-in eBird species list, regions for every photo and a page per
-species are done; next come photos grouped into the places you stop at, and the **Near me** tab with the species likely
-around you. Phase 3 tracks the gaps: the species of a region you haven't photographed yet, your life list,
+Phase 2 turns the catalogue into a field guide. Species, regions and places are done; next comes the
+**Near me** tab, with the species likely around you. Phase 3 tracks the gaps: the species of a region you haven't photographed yet, your life list,
 stats. The full plan, with what is done, is in [ROADMAP.md](ROADMAP.md). Ideas and feedback are welcome in
 [issues](https://github.com/MatiasN/Birdography/issues).
 

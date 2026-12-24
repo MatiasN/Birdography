@@ -1,4 +1,4 @@
-import { DATE_FORMAT } from "@/api";
+import { DATE_FORMAT, type SpeciesCount } from "@/api";
 
 /**
  * The Catalogue's filters (plan 0008 §6), kept in the URL next to `?photo=`, so Back undoes a change and a link or
@@ -61,8 +61,8 @@ export function writeFilters(params: URLSearchParams, filters: Filters): URLSear
   return next;
 }
 
-/** The API's query parameters for these filters (plus `extra`), as `?…`, or "" when there are none. */
-export function apiQuery(filters: Filters, extra: Record<string, string | number> = {}): string {
+/** The API's query parameters for these filters, as `?…`, or "" when there are none. */
+export function apiQuery(filters: Filters): string {
   const query = new URLSearchParams();
   for (const id of filters.species) query.append("species_id", String(id));
   if (filters.from) query.set("date_from", filters.from);
@@ -71,7 +71,6 @@ export function apiQuery(filters: Filters, extra: Record<string, string | number
   if (filters.model) query.set("camera_model", filters.model);
   if (filters.located !== null) query.set("located", String(filters.located));
   if (filters.region) query.set("region", filters.region);
-  for (const [key, value] of Object.entries(extra)) query.set(key, String(value));
   const text = query.toString();
   return text ? `?${text}` : "";
 }
@@ -84,6 +83,12 @@ export const catalogueLink = (filters: Partial<Filters>) =>
 
 /** "14 Nov 2026" for a YYYY-MM-DD day, in the browser's language. */
 export const dayLabel = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString(undefined, DATE_FORMAT);
+
+/** When a species or a place was photographed: one day, the first and the last, or null without dates. */
+export function daysLabel({ first_day: first, last_day: last }: Pick<SpeciesCount, "first_day" | "last_day">) {
+  if (!first || !last) return null;
+  return first === last ? dayLabel(first) : `${dayLabel(first)} – ${dayLabel(last)}`;
+}
 
 /** What the date filter's button says. */
 export function dateLabel({ from, to }: Pick<Filters, "from" | "to">): string {

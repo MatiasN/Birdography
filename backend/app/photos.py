@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
-from app import derivatives, exif, exiftool, filetypes, storage
+from app import derivatives, exif, exiftool, filetypes, places, storage
 from app.auth import CurrentUser
 from app.config import settings
 from app.db import DB, visible, visible_or_404
@@ -59,6 +59,15 @@ class RegionOut(BaseModel):
     continent: str = Field(validation_alias="country_continent")
 
 
+class PlaceBrief(BaseModel):
+    """The place a photo belongs to; its page has the rest."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str | None  # None until the user names it
+
+
 class PhotoOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -82,6 +91,7 @@ class PhotoOut(BaseModel):
     region: RegionOut | None  # None without a position, and out at sea
     species: list[SpeciesBrief]  # in the order given, skipping species in the trash
     location_id: int | None = Field(validation_alias="active_location_id")
+    location: PlaceBrief | None = Field(validation_alias="active_location")
     files: list[FileOut]
 
 
@@ -254,6 +264,8 @@ def ingest(
         inline = temp.size <= settings.background_derivatives_mb * MB
         if inline:
             written += derivatives.build(photo)
+        db.flush()
+        places.assign(db, photo, meta["lat"], meta["lon"])
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -316,6 +328,7 @@ class PhotoFilters:
     date_from: date | None = None
     date_to: date | None = None
     located: bool | None = None  # with a position (true) or without (false)
+    location_id: int | None = None  # a place, as in /photos/locations
     region: str | None = None  # a region ("PT-11"), or a country with all its regions ("PT")
 
     def apply(self, query, user: User):
@@ -333,6 +346,8 @@ class PhotoFilters:
             query = query.where(Photo.taken_at_local < next_day)
         if self.located is not None:
             query = query.where(Photo.point.is_not(None) if self.located else Photo.point.is_(None))
+        if self.location_id is not None:
+            query = query.where(Photo.location_id == self.location_id)
         if self.region:
             inside = Photo.region_code.startswith(f"{self.region}-", autoescape=True)
             query = query.where((Photo.region_code == self.region) | inside)
@@ -401,6 +416,11 @@ def list_cameras(db: DB, user: CurrentUser):
     return [CameraOut(make=make, model=model, photos=n) for make, model, n in db.execute(query)]
 
 
+def _newest(photo):
+    """In a query grouping photos: the id of each group's newest one, in the order of the photo list."""
+    return func.array_agg(aggregate_order_by(photo.id, photo.taken_at.desc().nulls_last(), photo.id.desc()))[1]
+
+
 class SpeciesCount(BaseModel):
     species: SpeciesBrief
     photos: int
@@ -414,14 +434,12 @@ class SpeciesCount(BaseModel):
 def list_photographed_species(db: DB, user: CurrentUser, filters: Filters):
     """The species the matching photos show, in taxonomic order, with how many photos each has and when. A photo of
     two species counts for both, so `?species_id=4` also lists the species photographed together with it."""
-    matching = filters.apply(select(Photo), user).subquery()
-    photo = aliased(Photo, matching)
-    newest_first = aggregate_order_by(photo.id, photo.taken_at.desc().nulls_last(), photo.id.desc())
+    photo = aliased(Photo, filters.apply(select(Photo), user).subquery())
     counts = (
         select(
             PhotoSpecies.species_id,
             func.count().label("photos"),
-            func.array_agg(newest_first)[1].label("cover_photo_id"),
+            _newest(photo).label("cover_photo_id"),
             func.min(photo.taken_at_local).label("first"),
             func.max(photo.taken_at_local).label("last"),
         )
@@ -439,6 +457,64 @@ def list_photographed_species(db: DB, user: CurrentUser, filters: Filters):
         {
             "species": row.Species,
             "photos": row.photos,
+            "cover_photo_id": row.cover_photo_id,
+            "first_day": row.first and row.first.date(),
+            "last_day": row.last and row.last.date(),
+        }
+        for row in db.execute(query)
+    ]
+
+
+class PlaceOut(PlaceBrief):
+    lat: float
+    lon: float
+    region: RegionOut | None
+
+
+class PlaceCount(BaseModel):
+    location: PlaceOut
+    photos: int
+    species: int
+    cover_photo_id: int  # the newest one
+    first_day: date | None  # as in SpeciesCount
+    last_day: date | None
+
+
+@router.get("/locations", response_model=list[PlaceCount])
+def list_photographed_places(db: DB, user: CurrentUser, filters: Filters):
+    """The places the matching photos were taken at, the latest visited first, with how many photos and species each
+    has. Photos without a place are left out."""
+    photo = aliased(Photo, filters.apply(select(Photo), user).subquery())
+    counts = (
+        select(
+            photo.location_id,
+            func.count().label("photos"),
+            _newest(photo).label("cover_photo_id"),
+            func.min(photo.taken_at_local).label("first"),
+            func.max(photo.taken_at_local).label("last"),
+        )
+        .group_by(photo.location_id)
+        .subquery()
+    )
+    species = (
+        select(photo.location_id, func.count(distinct(Species.id)).label("species"))
+        .join(PhotoSpecies, PhotoSpecies.photo_id == photo.id)
+        .join(Species, (Species.id == PhotoSpecies.species_id) & Species.deleted_at.is_(None))
+        .group_by(photo.location_id)
+        .subquery()
+    )
+    query = (
+        select(Location, counts, func.coalesce(species.c.species, 0).label("species"))
+        .join(counts, counts.c.location_id == Location.id)
+        .outerjoin(species, species.c.location_id == Location.id)
+        .where(Location.deleted_at.is_(None))
+        .order_by(counts.c.last.desc().nulls_last(), Location.id.desc())
+    )
+    return [
+        {
+            "location": row.Location,
+            "photos": row.photos,
+            "species": row.species,
             "cover_photo_id": row.cover_photo_id,
             "first_day": row.first and row.first.date(),
             "last_day": row.last and row.last.date(),
@@ -484,7 +560,11 @@ def update_photo(photo_id: int, data: PhotoUpdate, db: DB, user: CurrentUser):
     if "location_id" in changes:
         if changes["location_id"] is not None and not visible(db, Location, changes["location_id"], owner=user):
             raise HTTPException(400, "Unknown location")
-        photo.location_id = changes["location_id"]
+        before, photo.location_id = photo.location_id, changes["location_id"]
+        photo.location_manual = True
+        if before is not None and before != photo.location_id:
+            db.flush()
+            places.drop_if_unused(db, before)
 
     if "species_ids" in changes:
         photo.species_links = species_links(db, changes["species_ids"] or [])
@@ -501,6 +581,11 @@ def update_photo(photo_id: int, data: PhotoUpdate, db: DB, user: CurrentUser):
         _set_taken_at(photo, changes["taken_at_local"], position)
     elif "lat" in changes and not photo.taken_at_manual:
         exif.set_taken(photo, exif.parse(photo.exif or {}, position))  # the offset may follow the position
+
+    if "lat" in changes:
+        db.flush()
+        db.refresh(photo, ["lat", "lon"])
+        places.assign(db, photo, photo.lat, photo.lon)
 
     db.commit()
     db.refresh(photo)

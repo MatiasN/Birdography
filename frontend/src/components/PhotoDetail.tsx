@@ -5,7 +5,18 @@ import { CircleMarker, MapContainer, TileLayer, useMapEvents } from "react-leafl
 import { Link } from "react-router-dom";
 import ErrorAlert from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
-import { api, fileSize, fileUrl, json, offsetLabel, position, regionName, type Photo, type Species } from "@/api";
+import {
+  api,
+  fileSize,
+  fileUrl,
+  json,
+  offsetLabel,
+  placeName,
+  position,
+  regionName,
+  type Photo,
+  type Species,
+} from "@/api";
 import { useSave } from "@/hooks/useSave";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 import InvalidateOnResize from "@/components/InvalidateOnResize";
@@ -220,7 +231,20 @@ export default function PhotoDetail({ photo, onChange }: Props) {
 
         <section className="space-y-2">
           <h3 className="font-medium">Where</h3>
-          {photo.region && <p>{regionName(photo.region)}</p>}
+          {(photo.location || photo.region) && (
+            <p>
+              {photo.location && (
+                <Link
+                  to={`/catalogue/places/${photo.location.id}`}
+                  className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                >
+                  {placeName(photo.location)}
+                </Link>
+              )}
+              {photo.location && photo.region && " · "}
+              {photo.region && regionName(photo.region)}
+            </p>
+          )}
           <p className="text-muted-foreground">{positionText(photo)}</p>
           <div className="isolate overflow-hidden rounded-lg border">
             <MapContainer center={center} zoom={current ? 12 : DEFAULT_ZOOM} className="h-56">
