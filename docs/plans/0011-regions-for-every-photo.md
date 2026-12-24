@@ -15,7 +15,7 @@ Every photo with a position gets the region it was taken in ("Lisboa, Portugal")
 
 Natural Earth divides some countries more finely than eBird: 101 departments in France, 232 districts in the UK.
 `backend/scripts/build_regions.py` joins those into eBird's regions, fixes the codes that differ and names the
-result. It writes `backend/app/data/regions.csv.gz` (2.2 MB): 3,693 countries and regions with their shapes.
+result. It writes `backend/app/regions.csv.gz` (2.2 MB): 3,693 countries and regions with their shapes.
 
 **How sure the codes are.** eBird's list needs an API key, so the codes were compared with the list in Cornell's
 own [auk](https://github.com/CornellLabofOrnithology/auk) package, from 2018: 2,969 of its 3,145 regions are there

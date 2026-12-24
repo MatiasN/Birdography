@@ -2,7 +2,7 @@
 # requires-python = ">=3.13"
 # dependencies = ["babel==2.18.0", "shapely==2.2.0"]
 # ///
-"""Build app/data/regions.csv.gz: the countries and regions a photo can be in, with their shapes (plan 0011 §3).
+"""Build app/regions.csv.gz: the countries and regions a photo can be in, with their shapes (plan 0011 §3).
 
     uv run --script scripts/build_regions.py        # downloads about 41 MB from GitHub
 
@@ -28,7 +28,7 @@ URL = (
     f"https://raw.githubusercontent.com/nvkelso/natural-earth-vector/{VERSION}/geojson/"
     "ne_10m_admin_1_states_provinces.geojson"
 )
-OUTPUT = Path(__file__).parents[1] / "app" / "data" / "regions.csv.gz"
+OUTPUT = Path(__file__).parents[1] / "app" / "regions.csv.gz"
 TOLERANCE = 0.003  # degrees; about 300 m, well inside the error of a 1:10 000 000 map
 DECIMALS = 3  # of the stored coordinates; about 100 m
 
@@ -244,7 +244,6 @@ def main() -> None:
             rounded = polygons(shapely.set_precision(joined, 10**-DECIMALS))
             joined = joined if rounded.is_empty else rounded
         writer.writerow([*fields, encode(joined) if joined else ""])
-    OUTPUT.parent.mkdir(exist_ok=True)
     # mtime=0: the same data gives the same file.
     OUTPUT.write_bytes(gzip.compress(text.getvalue().encode(), 9, mtime=0))
     print(f"{len(rows)} countries and regions, {OUTPUT.stat().st_size / 1e6:.1f} MB")

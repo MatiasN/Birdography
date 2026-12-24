@@ -315,7 +315,7 @@ list is `BRANDS` in `app/exif.py`.
 
 Every photo with a position has a `region_code`: the eBird code of its region (`PT-11`), or of its country where eBird has no regions (`GI`). `exif.set_point` sets it together with the position, with the SQL from `app/regions.py`: the shape that holds the position, else the nearest within 50 km, else none.
 
-The countries, regions and shapes are in the `regions` table, filled by migration 0002 from `backend/app/data/regions.csv.gz`. That file is built from Natural Earth's map by a script, which also holds the tables that turn Natural Earth's areas into eBird's regions:
+The countries, regions and shapes are in the `regions` table, filled by migration 0002 from `backend/app/regions.csv.gz`. That file is built from Natural Earth's map by a script, which also holds the tables that turn Natural Earth's areas into eBird's regions:
 
 ```bash
 cd backend

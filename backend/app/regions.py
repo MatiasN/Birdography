@@ -1,7 +1,7 @@
 """The country and region a photo was taken in, worked out from its position (plan 0011).
 
 Regions carry eBird's codes: "PT" for a country, "PT-11" for a region of it. Their shapes come with the app, in
-`data/regions.csv.gz` (built by `scripts/build_regions.py`), and a migration copies them into the `regions` table,
+`regions.csv.gz` (built by `scripts/build_regions.py`), and a migration copies them into the `regions` table,
 so finding a photo's region needs no internet connection.
 """
 
@@ -15,7 +15,7 @@ from sqlalchemy import cast, func, select
 
 from app.models import Region
 
-DATA = Path(__file__).parent / "data" / "regions.csv.gz"
+DATA = Path(__file__).parent / "regions.csv.gz"
 # A position outside every shape gets the nearest region up to this far: beaches and islets the map leaves out, and
 # boat trips along the coast. Further out, a photo has no region.
 NEAREST_KM = 50

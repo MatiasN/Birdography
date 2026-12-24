@@ -81,7 +81,7 @@ class Location(Base):
 
 class Region(Base):
     """A country, or a region of one (a district, state or province), under its eBird code. Filled by a migration
-    from `data/regions.csv.gz`; the same for every account and never changed by the app."""
+    from `regions.csv.gz`; the same for every account and never changed by the app."""
 
     __tablename__ = "regions"
     __table_args__ = (Index("ix_regions_shape", "shape", postgresql_using="gist"),)

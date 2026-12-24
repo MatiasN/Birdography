@@ -3,7 +3,7 @@
 Revision ID: 0002
 Revises: 0001
 
-Creates `regions`, fills it from `app/data/regions.csv.gz` and works out the region of every photo with a position
+Creates `regions`, fills it from `app/regions.csv.gz` and works out the region of every photo with a position
 (plan 0011). Later photos get theirs when their position is set (`app/regions.py`).
 """
 
