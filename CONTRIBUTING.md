@@ -295,7 +295,7 @@ the restored install has been checked. The dev stack's data is disposable: `scri
 
 ## Catalogue filters
 
-`GET /photos`, `GET /photos/points` and `GET /photos/summary` take the same filters, combined with AND:
+`GET /photos`, `/photos/points`, `/photos/summary`, `/photos/species` and `/photos/regions` take the same filters, combined with AND:
 
 | Parameter | Matches |
 |---|---|
@@ -306,8 +306,10 @@ the restored install has been checked. The dev stack's data is disposable: `scri
 | `located` | `true` with a position, `false` without |
 | `region` | a region (`PT-11`), or a country with all its regions (`PT`), as listed by `GET /photos/regions` |
 
-`GET /photos/summary` answers `{photos, species}` for the filters, and `GET /photos/cameras` lists the user's
-cameras as `{make, model, photos}`, most used first. Brand and model come from EXIF `Make` and `Model`, with the
+`GET /photos/summary` answers `{photos, species}` for the filters. `GET /photos/species` lists the species of the
+matching photos in taxonomic order, with how many photos each has, the newest one and the first and last day; a photo
+of two species counts for both. `GET /photos/regions` lists where they were taken, with counts. `GET /photos/cameras` lists the user's cameras
+as `{make, model, photos}`, most used first. Brand and model come from EXIF `Make` and `Model`, with the
 brand written as people know it (`NIKON CORPORATION` → Nikon) and dropped from the model (`NIKON Z 8` → Z 8); the
 list is `BRANDS` in `app/exif.py`.
 

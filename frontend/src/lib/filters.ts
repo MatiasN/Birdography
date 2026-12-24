@@ -78,6 +78,10 @@ export function apiQuery(filters: Filters, extra: Record<string, string | number
 
 export const hasFilters = (filters: Filters) => apiQuery(filters) !== "";
 
+/** The Catalogue's address with these filters. */
+export const catalogueLink = (filters: Partial<Filters>) =>
+  `/catalogue?${writeFilters(new URLSearchParams(), { ...NO_FILTERS, ...filters }).toString()}`;
+
 /** "14 Nov 2026" for a YYYY-MM-DD day, in the browser's language. */
 export const dayLabel = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString(undefined, DATE_FORMAT);
 

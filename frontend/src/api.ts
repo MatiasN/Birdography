@@ -18,6 +18,9 @@ export type Species = {
   ebird_code?: string | null;
 };
 
+/** A species' full record, from `/species/{id}`. */
+export type SpeciesRecord = Species & { family: string | null; order_name: string | null };
+
 /** Which of a species' names comes first, a profile setting (plan 0009 D16). */
 export type NameLanguage = "en" | "pt" | "sci";
 
@@ -80,6 +83,18 @@ export type RegionCount = { region: Region; photos: number };
 /** "Lisboa, Portugal", or just the country when that is all there is. */
 export const regionName = (region: Region) =>
   region.code === region.country_code ? region.country : `${region.name}, ${region.country}`;
+
+/** A species the user has photographed, from /photos/species: how often, its newest photo, and when. */
+export type SpeciesCount = {
+  species: Species;
+  photos: number;
+  cover_photo_id: number;
+  first_day: string | null; // YYYY-MM-DD, on the camera's clock
+  last_day: string | null;
+};
+
+/** "1 photo", "12 photos". */
+export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 /** How many photos a filter matches and how many species they show, from /photos/summary. */
 export type Summary = { photos: number; species: number };

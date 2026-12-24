@@ -55,7 +55,7 @@ Turn the catalog into a field guide.
 - [ ] Group photos into location stops
 - [ ] Catalogue grouping: group by location (continent, country or region, then stop) or by species
 - [ ] Stop detail: all species photographed at a stop
-- [ ] Species page: photos and names in all three languages
+- [x] Species page: photos and names in all three languages, with when and where you photographed it; the Species tab lists the species you have photographed, see [plan 0012](docs/plans/0012-species-pages.md)
 - [ ] Location search
 - [ ] Near me tab: species likely around your position or a searched place (recent eBird observations; eBird API key in `.env`, results cached), each marked as photographed or not yet
 

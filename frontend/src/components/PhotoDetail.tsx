@@ -2,6 +2,7 @@ import "leaflet/dist/leaflet.css";
 import { GitMergeIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CircleMarker, MapContainer, TileLayer, useMapEvents } from "react-leaflet";
+import { Link } from "react-router-dom";
 import ErrorAlert from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { api, fileSize, fileUrl, json, offsetLabel, position, regionName, type Photo, type Species } from "@/api";
@@ -77,7 +78,12 @@ function SpeciesSection({ photo, onChange }: Props) {
           {photo.species.map((species) => (
             <li key={species.id} className="rounded-lg border bg-background px-3 py-2">
               <div className="flex items-center gap-3">
-                <SpeciesNames species={species} className="flex-1" />
+                <Link
+                  to={`/species/${species.id}`}
+                  className="min-w-0 flex-1 rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
+                >
+                  <SpeciesNames species={species} />
+                </Link>
                 {species.ebird_code === null && (
                   <Button
                     variant="ghost"

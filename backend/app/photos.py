@@ -7,6 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import distinct, func, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
@@ -400,17 +401,63 @@ def list_cameras(db: DB, user: CurrentUser):
     return [CameraOut(make=make, model=model, photos=n) for make, model, n in db.execute(query)]
 
 
+class SpeciesCount(BaseModel):
+    species: SpeciesBrief
+    photos: int
+    cover_photo_id: int  # the newest one
+    # The first and the last day it was photographed, on the camera's clock; None when no photo has a date.
+    first_day: date | None
+    last_day: date | None
+
+
+@router.get("/species", response_model=list[SpeciesCount])
+def list_photographed_species(db: DB, user: CurrentUser, filters: Filters):
+    """The species the matching photos show, in taxonomic order, with how many photos each has and when. A photo of
+    two species counts for both, so `?species_id=4` also lists the species photographed together with it."""
+    matching = filters.apply(select(Photo), user).subquery()
+    photo = aliased(Photo, matching)
+    newest_first = aggregate_order_by(photo.id, photo.taken_at.desc().nulls_last(), photo.id.desc())
+    counts = (
+        select(
+            PhotoSpecies.species_id,
+            func.count().label("photos"),
+            func.array_agg(newest_first)[1].label("cover_photo_id"),
+            func.min(photo.taken_at_local).label("first"),
+            func.max(photo.taken_at_local).label("last"),
+        )
+        .join(photo, photo.id == PhotoSpecies.photo_id)
+        .group_by(PhotoSpecies.species_id)
+        .subquery()
+    )
+    query = (
+        select(Species, counts)
+        .join(counts, counts.c.species_id == Species.id)
+        .where(Species.deleted_at.is_(None))
+        .order_by(Species.taxon_order.asc().nulls_last(), Species.scientific_name)
+    )
+    return [
+        {
+            "species": row.Species,
+            "photos": row.photos,
+            "cover_photo_id": row.cover_photo_id,
+            "first_day": row.first and row.first.date(),
+            "last_day": row.last and row.last.date(),
+        }
+        for row in db.execute(query)
+    ]
+
+
 class RegionCount(BaseModel):
     region: RegionOut
     photos: int
 
 
 @router.get("/regions", response_model=list[RegionCount])
-def list_regions(db: DB, user: CurrentUser):
-    """The regions the user has photos in, by continent, country and name: the options of the region filter."""
+def list_regions(db: DB, user: CurrentUser, filters: Filters):
+    """The regions the matching photos were taken in, by continent, country and name. Without filters these are the
+    options of the region filter."""
     counts = (
-        select(Photo.region_code, func.count().label("photos"))
-        .where(Photo.owner_id == user.id, Photo.deleted_at.is_(None))
+        filters.apply(select(Photo.region_code, func.count().label("photos")), user)
         .group_by(Photo.region_code)
         .subquery()
     )

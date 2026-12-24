@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router-dom";
 import AccountMenu from "@/components/AccountMenu";
 import UploadsProvider from "@/components/UploadsProvider";
 import { inProgress, useUploads } from "@/hooks/useUploads";
@@ -154,6 +154,8 @@ export default function Layout() {
   const onLogout = () => void logout();
   return (
     <UploadsProvider>
+      {/* A new page starts at its top. By path, so opening a photo or changing a filter leaves the page where it is. */}
+      <ScrollRestoration getKey={(to) => to.pathname} />
       <div className="flex min-h-dvh bg-background text-foreground">
         <Sidebar email={user.email} onLogout={onLogout} />
         {/* Keeps the end of the page above the phone's bottom tab bar, home indicator included. */}

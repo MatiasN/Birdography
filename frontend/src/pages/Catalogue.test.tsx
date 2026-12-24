@@ -6,12 +6,13 @@ import { deferred, makePhoto, makeRegion, makeSpecies, mockApi, type Call, type 
 import { clickMap } from "@/test/leaflet";
 import { stubMatchMedia } from "@/test/media";
 import { renderAt } from "@/test/router";
-import Catalogue, { PAGE } from "@/pages/Catalogue";
+import { PAGE } from "@/hooks/usePhotoList";
+import Catalogue from "@/pages/Catalogue";
 
 vi.mock("react-leaflet", () => import("@/test/leaflet"));
 
 const LIST = `GET /photos?limit=${PAGE}&offset=0`;
-const FIRST_REQUESTS = ["GET /photos/summary", "GET /photos/cameras", "GET /photos/regions", LIST] as const;
+const FIRST_REQUESTS = [LIST, "GET /photos/summary", "GET /photos/cameras", "GET /photos/regions"] as const;
 const CAMERAS: Camera[] = [
   { make: "Nikon", model: "Z 8", photos: 5 },
   { make: "Canon", model: "EOS R5", photos: 3 },
@@ -36,7 +37,7 @@ async function start(photos: Photo[] = [], extra: Routes = {}, path = "/catalogu
   };
   const calls = mockApi(routes);
   const router = renderAt(<Catalogue />, path);
-  await waitFor(() => expect(requests(calls)).toEqual(expect.arrayContaining([...FIRST_REQUESTS].slice(0, 3))));
+  await waitFor(() => expect(requests(calls)).toEqual(expect.arrayContaining([...FIRST_REQUESTS].slice(1))));
   // A plain catalogue: wait for its tiles. With a query, the test waits for what it expects itself.
   const expected = path.includes("?") ? null : photos.length;
   await waitFor(() => expect(expected === null || tiles().length === expected).toBe(true));
