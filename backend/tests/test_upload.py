@@ -127,7 +127,11 @@ def test_transparent_png_is_flattened(client):
 def test_raw_without_embedded_preview_keeps_only_the_original(client):
     photo = upload(client, FAKE_CR3, name="IMG_0001.CR3").json()
     assert set(kinds(photo)) == {"original"}
-    assert client.get(f"/photos/{photo['id']}/file", params={"kind": "thumbnail"}).content == FAKE_CR3
+    for kind in ("preview", "thumbnail"):
+        served = client.get(f"/photos/{photo['id']}/file", params={"kind": kind})
+        assert served.content == FAKE_CR3
+        # A stand-in: `backfill-derivatives` may still make the real one, so browsers ask each time.
+        assert served.headers["cache-control"] == "private, no-cache"
     assert len(stored()) == 1
 
 

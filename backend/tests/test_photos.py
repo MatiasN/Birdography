@@ -98,6 +98,35 @@ def test_file_is_served_with_fallback(client):
     assert client.get(f"/photos/{photo['id']}/file", params={"kind": "huge"}).status_code == 422
 
 
+def test_browsers_keep_previews_and_thumbnails(client):
+    photo = upload(client, make_jpeg()).json()
+    for kind, cache in (
+        ("thumbnail", "private, max-age=31536000, immutable"),
+        ("preview", "private, max-age=31536000, immutable"),  # the original, since a JPEG never gets a preview
+        ("original", "private, no-cache"),
+    ):
+        served = client.get(f"/photos/{photo['id']}/file", params={"kind": kind})
+        assert served.headers["cache-control"] == cache
+        # The copy belongs to the login: another account or a logout must not find it.
+        assert served.headers["vary"] == "Cookie, Authorization"
+
+
+def test_an_unchanged_file_is_not_sent_again(client):
+    photo = upload(client, make_jpeg()).json()
+    url = f"/photos/{photo['id']}/file?kind=thumbnail"
+    served = client.get(url)
+    etag = served.headers["etag"]
+    for known in (etag, f"W/{etag}", f'"other", {etag}', "*"):
+        again = client.get(url, headers={"If-None-Match": known})
+        assert (again.status_code, again.content) == (304, b"")
+        assert again.headers["etag"] == etag
+        assert again.headers["cache-control"] == served.headers["cache-control"]
+        assert again.headers["vary"] == served.headers["vary"]
+    assert client.get(url, headers={"If-None-Match": '"other"'}).content == served.content
+    client.cookies.clear()
+    assert client.get(url, headers={"If-None-Match": etag}).status_code == 401
+
+
 @pytest.mark.exiftool
 def test_list_filters_by_camera_brand_and_model(client):
     upload(client, make_jpeg(camera="Canon EOS R5"))

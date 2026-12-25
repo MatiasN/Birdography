@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, BinaryIO, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import distinct, func, select
@@ -22,6 +22,9 @@ from app.storage import MB
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/photos", tags=["photos"])
 DUPLICATE = "This file has already been uploaded"
+# A stored file never changes, so a browser needn't ask for it again. `private`: only the user's own browser keeps it.
+KEEP = "private, max-age=31536000, immutable"
+ASK_AGAIN = "private, no-cache"  # kept, but only used after a 304
 
 
 class FileOut(BaseModel):
@@ -605,20 +608,44 @@ def delete_photo(photo_id: int, db: DB, user: CurrentUser):
     db.commit()
 
 
-@router.get("/{photo_id}/file")
+@router.get("/{photo_id}/file", responses={304: {"description": "The browser's copy is still good"}})
 def get_file(
     photo_id: int,
     db: DB,
     user: CurrentUser,
     kind: Literal["original", "preview", "thumbnail"] = "preview",
+    if_none_match: Annotated[str | None, Header()] = None,
 ):
-    """Serve a stored file. Preview and thumbnail fall back to the original when absent."""
+    """Serve a stored file. Preview and thumbnail fall back to the original when absent.
+
+    Browsers keep previews and thumbnails for as long as the session lasts: `Vary` ties their copy to the login, so
+    after a logout, or for another account, they ask again."""
     photo = _get(db, user, photo_id)
     chain = FILE_KINDS[FILE_KINDS.index(kind) :: -1]  # requested kind, then larger ones down to the original
     file = next((f for k in chain if (f := photo.file(k))), None)
     if not file or not storage.path(file.path).exists():
         raise HTTPException(404, "File missing")
-    return FileResponse(storage.path(file.path), media_type=file.mime_type)
+    headers = {
+        "ETag": f'"{file.sha256}"',
+        "Cache-Control": KEEP if _is_final(photo, file, kind) else ASK_AGAIN,
+        "Vary": "Cookie, Authorization",
+    }
+    known = [tag.strip().removeprefix("W/") for tag in (if_none_match or "").split(",")]
+    if headers["ETag"] in known or "*" in known:
+        return Response(status_code=304, headers=headers)
+    return FileResponse(storage.path(file.path), media_type=file.mime_type, headers=headers)
+
+
+def _is_final(photo: Photo, file: PhotoFile, kind: str) -> bool:
+    """Whether `file` is what a preview or thumbnail address will always serve, and not a stand-in for a file still
+    being made (or made later by `backfill-derivatives`). Originals are downloads, too large to fill a browser with."""
+    if kind == "original":
+        return False
+    if file.kind == kind:
+        return True
+    # A format browsers can show never gets a preview: the original is it.
+    ftype = filetypes.TYPES.get(file.format)
+    return kind == "preview" and ftype is not None and ftype.browser_viewable
 
 
 def _set_taken_at(photo: Photo, value: datetime | None, position: exif.Position | None) -> None:
