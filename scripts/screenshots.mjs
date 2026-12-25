@@ -225,47 +225,11 @@ await shots(
   { phone: false },
 );
 
-// Near me, around Faro. The sightings are made up, so no eBird key is needed and the picture stays the same; which
+// Near me: what is usual around Faro in April, from GBIF's yearly data, so the picture changes once a year at most. Which
 // species are photographed, and their photos, are the dev account's own.
-const HERE = [37.1, -7.95];
-const SIGHTINGS = [
-  // English, Portuguese and scientific name, hotspot (null: a private spot), position, days ago, how many
-  ["Iberian Magpie", "Charneco", "Cyanopica cooki", null, 37.128, -7.93, 1, 6],
-  ["Eurasian Wren", "Carriça", "Nannus troglodytes", null, 37.128, -7.93, 1, 1],
-  ["White Stork", "Cegonha-branca", "Ciconia ciconia", "Ludo", 37.03, -7.985, 0, 14],
-  ["Greater Flamingo", "Flamingo-comum", "Phoenicopterus roseus", "Ludo", 37.03, -7.985, 0, 62],
-  ["Common Kingfisher", "Guarda-rios", "Alcedo atthis", "Quinta do Lago", 37.035, -8.022, 2, 2],
-  ["Western Swamphen", "Caimão-comum", "Porphyrio porphyrio", "Quinta do Lago", 37.035, -8.022, 1, 5],
-  ["Grey Heron", "Garça-real", "Ardea cinerea", "Quinta do Lago", 37.035, -8.022, 1, 3],
-  ["Osprey", "Águia-pesqueira", "Pandion haliaetus", "Quinta de Marim", 37.036, -7.818, 3, 1],
-  ["European Robin", "Pisco-de-peito-ruivo", "Erithacus rubecula", "Quinta de Marim", 37.036, -7.818, 0, 4],
-  ["Pied Avocet", "Alfaiate", "Recurvirostra avosetta", "Salinas da Fuseta", 37.06, -7.752, 5, 28],
-  ["Great Cormorant", "Corvo-marinho-comum", "Phalacrocorax carbo", "Salinas da Fuseta", 37.06, -7.752, 2, 9],
-  ["Bluethroat", "Pisco-de-peito-azul", "Luscinia svecica", "Caniçal de Vilamoura", 37.088, -8.135, 4, 1],
-  ["Crested Tit", "Chapim-de-poupa", "Lophophanes cristatus", "Barranco do Velho", 37.238, -7.937, 6, 2],
-  ["Eurasian Blue Tit", "Chapim-azul", "Cyanistes caeruleus", "Fonte Férrea", 37.262, -7.89, 8, 3],
-];
-
-await shots("near-me", `/near-me?lat=${HERE[0]}&lon=${HERE[1]}`, async (page, path, phone) => {
-  const mine = await get(page, "/photos/species");
-  const answer = SIGHTINGS.map(([name_en, name_pt, scientific_name, hotspot, lat, lon, days, count]) => {
-    const known = mine.find(({ species }) => species.scientific_name === scientific_name);
-    return {
-      species: { id: known?.species.id ?? null, name_en, name_pt, scientific_name, ebird_code: scientific_name },
-      photos: known?.photos ?? 0,
-      cover_photo_id: known?.cover_photo_id ?? null,
-      seen_on: new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-      count,
-      lat,
-      lon,
-      distance_km: Math.round(kilometres(HERE, [lat, lon]) * 10) / 10,
-      hotspot,
-      hotspot_id: hotspot && "L0",
-    };
-  }).toSorted((a, b) => a.distance_km - b.distance_km);
-  await page.route(/\/api\/near\?/, (route) => route.fulfill({ json: answer }));
+await shots("near-me", "/near-me?lat=37.1&lon=-7.95&month=4", async (page, path, phone) => {
   await page.goto(BASE + path);
-  await page.getByRole("list", { name: "Species reported" }).getByRole("listitem").first().waitFor();
+  await page.getByRole("region", { name: "Very likely" }).waitFor({ timeout: 30000 });
   await page.locator(".leaflet-tile-loaded").first().waitFor({ timeout: 15000 });
   if (phone) await page.evaluate(() => window.scrollBy(0, 116)); // the map right under the top bar
 });

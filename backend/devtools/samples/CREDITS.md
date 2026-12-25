@@ -11,7 +11,7 @@ and are kept here unmodified. They are dev fixtures only: they are not part of t
 | `dienaturreise-wren-6002068_1920.jpg` | Eurasian Wren (*Nannus troglodytes*) | dienaturreise | [6002068](https://pixabay.com/photos/6002068/) |
 | `erik_karits-european-crested-tit-7575701_1920.jpg` | Crested Tit (*Lophophanes cristatus*) | erik_karits | [7575701](https://pixabay.com/photos/7575701/) |
 | `gruendercoach-robin-9361610_1920.jpg` | European Robin (*Erithacus rubecula*) | gruendercoach | [9361610](https://pixabay.com/photos/9361610/) |
-| `juergen57bs-chaffinch-9494979_1920.jpg` | Common Chaffinch (*Fringilla coelebs*) | juergen57bs | [9494979](https://pixabay.com/photos/9494979/) |
+| `juergen57bs-chaffinch-9494979_1920.jpg` | Eurasian Chaffinch (*Fringilla coelebs*) | juergen57bs | [9494979](https://pixabay.com/photos/9494979/) |
 | `lancier-swan-7606921_1920.jpg` | Whooper Swan (*Cygnus cygnus*) | lancier | [7606921](https://pixabay.com/photos/7606921/) |
 | `max_gindele_photography-blue-tit-8024809_1920.jpg` | Eurasian Blue Tit (*Cyanistes caeruleus*) | max_gindele_photography | [8024809](https://pixabay.com/photos/8024809/) |
 | `netti_nu_nu-robin-6906521_1920.jpg` | European Robin (*Erithacus rubecula*) | netti_nu_nu | [6906521](https://pixabay.com/photos/6906521/) |
@@ -21,4 +21,4 @@ and are kept here unmodified. They are dev fixtures only: they are not part of t
 | `tim_bastian-stork-8618904_1920.jpg` | White Stork (*Ciconia ciconia*) | tim_bastian | [8618904](https://pixabay.com/photos/8618904/) |
 | `wildfaces-egyptian-vulture-1336359_1920.jpg` | Egyptian Vulture (*Neophron percnopterus*) | wildfaces | [1336359](https://pixabay.com/photos/1336359/) |
 
-Species names follow the eBird taxonomy (2026), English (UK) names.
+Species names are those of the app's species list (AviList v2026).
