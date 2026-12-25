@@ -15,25 +15,51 @@ export type Sighting = {
   hotspot_id: string | null;
 };
 
+/** What `GET /near/likely` answers: the species usually found around a position in a month, the most reported first. */
+export type Likely = {
+  species: { species: Species; likely: Level; photos: number; cover_photo_id: number | null }[];
+  /** How many more were reported there that the species list doesn't have. */
+  unlisted: number;
+};
+
+/** How likely a species is, compared with the most reported one there. */
+export const LEVELS = [
+  { level: "very_likely", label: "Very likely" },
+  { level: "likely", label: "Likely" },
+  { level: "possible", label: "Possible" },
+  { level: "rare", label: "Rarely reported" },
+] as const;
+export type Level = (typeof LEVELS)[number]["level"];
+
+export const MONTHS = Array.from({ length: 12 }, (_, month) =>
+  new Date(2000, month, 1).toLocaleDateString("en", { month: "long" }),
+);
+
 export const RADII = [10, 25, 50] as const;
 export const DAYS = [7, 14, 30] as const;
 export type Radius = (typeof RADII)[number];
 export type Days = (typeof DAYS)[number];
 export type Show = "all" | "missing" | "photographed";
 export type Order = "nearest" | "latest";
+export type View = "usual" | "lately";
 
-/** What the tab shows, kept in the URL: `?lat=37.02&lon=-7.93&radius=10&days=7&show=missing&order=latest`. */
+/** What the tab shows, kept in the URL: `?lat=37.02&lon=-7.93&view=lately&radius=10&days=7&show=missing`. */
 export type Near = {
   position: { lat: number; lon: number } | null;
+  view: View;
   radius: Radius;
-  days: Days;
+  month: number; // 1 to 12, for what is usual
+  days: Days; // for what was seen lately
   show: Show;
   order: Order;
 };
 
-export const DEFAULTS: Near = { position: null, radius: 25, days: 14, show: "all", order: "nearest" };
+const DEFAULTS = { view: "usual", radius: 25, days: 14, show: "all", order: "nearest" } as const;
 
-/** Two decimals, about a kilometre: all eBird gets, so all the address needs to say. */
+/** What the tab starts with: the usual species of this month. */
+export const defaults = (): Near => ({ position: null, month: new Date().getMonth() + 1, ...DEFAULTS });
+
+/** Two decimals, about a kilometre: all that is sent on, so all the address needs to say. */
 export const roughly = (degrees: number) => Math.round(degrees * 100) / 100;
 
 function coordinate(value: string | null, limit: number): number | null {
@@ -50,6 +76,12 @@ export function readNear(params: URLSearchParams): Near {
   const lon = coordinate(params.get("lon"), 180);
   return {
     position: lat !== null && lon !== null ? { lat, lon } : null,
+    view: oneOf<View>(["usual", "lately"], params.get("view"), DEFAULTS.view),
+    month: oneOf(
+      MONTHS.map((_, index) => index + 1),
+      params.get("month"),
+      defaults().month,
+    ),
     radius: oneOf(RADII, params.get("radius"), DEFAULTS.radius),
     days: oneOf(DAYS, params.get("days"), DEFAULTS.days),
     show: oneOf<Show>(["all", "missing", "photographed"], params.get("show"), DEFAULTS.show),
@@ -64,15 +96,20 @@ export function writeNear({ position, ...rest }: Near): URLSearchParams {
     params.set("lat", String(roughly(position.lat)));
     params.set("lon", String(roughly(position.lon)));
   }
-  for (const key of ["radius", "days", "show", "order"] as const) {
-    if (rest[key] !== DEFAULTS[key]) params.set(key, String(rest[key]));
+  const usual = defaults();
+  for (const key of ["view", "radius", "month", "days", "show", "order"] as const) {
+    if (rest[key] !== usual[key]) params.set(key, String(rest[key]));
   }
   return params;
 }
 
-/** The sightings to list: all of them, or only the species without or with a photo. They arrive nearest first. */
+/** All of them, or only the species without or with a photo. */
+export const filtered = <T extends { photos: number }>(rows: T[], show: Show): T[] =>
+  rows.filter(({ photos }) => show === "all" || photos > 0 === (show === "photographed"));
+
+/** The sightings to list. They arrive nearest first. */
 export function listed(sightings: Sighting[], { show, order }: Pick<Near, "show" | "order">): Sighting[] {
-  const shown = sightings.filter(({ photos }) => show === "all" || photos > 0 === (show === "photographed"));
+  const shown = filtered(sightings, show);
   return order === "latest" ? shown.toSorted((a, b) => b.seen_on.localeCompare(a.seen_on)) : shown;
 }
 

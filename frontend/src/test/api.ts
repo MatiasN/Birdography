@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { Photo, PhotoFile, Place, Region, Species, User } from "@/api";
-import type { Sighting } from "@/lib/near";
+import type { Likely, Sighting } from "@/lib/near";
 
 export type Answer = { status?: number; body?: unknown };
 /** An answer, one that arrives later (see `deferred`), or a function that throws, as fetch does on network errors. */
@@ -114,6 +114,15 @@ export const makeSighting = (overrides: Partial<Sighting> = {}): Sighting => ({
   distance_km: 4.6,
   hotspot: "Ludo",
   hotspot_id: "L1024482",
+  ...overrides,
+});
+
+/** A species usually found nearby, as `GET /near/likely` lists it. */
+export const makeLikely = (overrides: Partial<Likely["species"][number]> = {}): Likely["species"][number] => ({
+  species: makeSpecies(),
+  likely: "very_likely",
+  photos: 0,
+  cover_photo_id: null,
   ...overrides,
 });
 

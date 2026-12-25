@@ -86,13 +86,14 @@ number of photos. Each has a page with its three names, when and where you photo
   <img src="docs/screenshots/species-page-dark.webp" alt="The page of the European Robin: its names, family, dates, regions and photos, dark theme" width="49%">
 </p>
 
-**Near me.** The species reported to [eBird](https://ebird.org) lately around you, or anywhere you search, each marked
-as photographed or not yet; *Missing* leaves only those still to photograph. It needs a free eBird key, see
+**Near me.** The species usually found around you at this time of year, or anywhere you search and in any month, the
+likeliest first, each marked as photographed or not yet; *Missing* leaves only those still to photograph. *Seen lately*
+shows what was reported to [eBird](https://ebird.org) in the last days, and where. That view needs a free eBird key, see
 [Near me](CONTRIBUTING.md#near-me).
 
 <p align="center">
-  <img src="docs/screenshots/near-me.webp" alt="The Near me tab: species reported around Faro, each photographed or not yet, beside a map of where they were seen, light theme" width="49%">
-  <img src="docs/screenshots/near-me-dark.webp" alt="The Near me tab: species reported around Faro, each photographed or not yet, beside a map of where they were seen, dark theme" width="49%">
+  <img src="docs/screenshots/near-me.webp" alt="The Near me tab: the species usually found around Faro in April, each photographed or not yet, beside a map, light theme" width="49%">
+  <img src="docs/screenshots/near-me-dark.webp" alt="The Near me tab: the species usually found around Faro in April, each photographed or not yet, beside a map, dark theme" width="49%">
 </p>
 
 **On any screen, in your theme.** A sidebar on desktop, a bottom tab bar on phones, with large touch targets.
@@ -112,7 +113,7 @@ is around you on the map.
 <p align="center">
   <img src="docs/screenshots/places-phone.webp" alt="The Catalogue grouped by place on a phone" width="30%">
   <img src="docs/screenshots/species-phone.webp" alt="The Species tab on a phone" width="30%">
-  <img src="docs/screenshots/near-me-phone.webp" alt="The Near me tab on a phone: a map of the sightings, and the species, photographed or not yet" width="30%">
+  <img src="docs/screenshots/near-me-phone.webp" alt="The Near me tab on a phone: a map, and the species usually found there, photographed or not yet" width="30%">
 </p>
 
 ## Concepts
@@ -180,7 +181,7 @@ environment variables in `.env`, listed in [CONTRIBUTING.md → Settings](CONTRI
 apart from any real install; see [Dev stack](CONTRIBUTING.md#dev-stack). [CONTRIBUTING.md](CONTRIBUTING.md) also
 covers running the backend and frontend by hand, the API, migrations, tests (100% coverage on both sides) and the
 design decisions behind each part, written up in [docs/plans](docs/plans). The screenshots above come from the dev
-stack: `scripts/screenshots.sh` retakes them. The sightings in the Near me ones are made up. The
+stack: `scripts/screenshots.sh` retakes them. The
 sightings of the Near me tab come from [eBird](https://ebird.org) (Cornell Lab of Ornithology). The bird photos in the dev stack and the screenshots are from Pixabay; the photographers
 are credited in [backend/devtools/samples/CREDITS.md](backend/devtools/samples/CREDITS.md).
 
@@ -205,6 +206,10 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 - Species, their order and English names: AviList Core Team, 2026.
   [AviList: The Global Avian Checklist, v2026](https://doi.org/10.2173/avilist.v2026), licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Species usually found in an area:
+  [EOD – eBird Observation Dataset](https://doi.org/10.15468/aomfnb), Cornell Lab of Ornithology, via
+  [GBIF](https://www.gbif.org), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app shows
+  how often species were reported, not the reports.
 - Portuguese names: P. Alves, G. Elias, J. Frade, P. Nicolau and J. Pereira,
   [Aves do Mundo – Lista de Nomes Portugueses](https://avesdomundo.info/), as published in the multilingual edition of
   the [IOC World Bird List v15.2](https://www.worldbirdnames.org/) (F. Gill, D. Donsker and P. Rasmussen, eds, 2026),

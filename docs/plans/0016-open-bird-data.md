@@ -1,6 +1,6 @@
 # Plan 0016: Open bird data, Likely near me and regional checklists
 
-Status: approved, steps 1a and 2 built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
+Status: approved, steps 1a to 3 built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
 
 Birdography's own features move from the eBird API to data anyone may use for any purpose. Live eBird sightings stay as an
 option for installs with their own key. *Near me* becomes **Likely near me**: the
@@ -128,6 +128,10 @@ later is then found in answers kept before.
 *Very likely* from a quarter, *Likely* from a twentieth, *Possible* from a hundredth. Below that is a fourth level, *Rarely
 reported*. Around Lisbon in December that is half of the 274 species, many of them with one report in ten years, and
 calling those possible would mislead.
+
+**Step 3, the page as built.** Near me keeps its name and has two views: *Usual*, which it opens with, and *Seen lately*, the
+Near me of before. Section 5 has that second view arrive in step 4; having it now means nobody loses their live sightings in
+between. Without a key it still says how to get one, until step 4 hides it.
 
 ## 8. Decisions
 

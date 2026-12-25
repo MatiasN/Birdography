@@ -4,8 +4,7 @@
 # the host; the container shares the host network to reach the stack. Needs Docker and the dev stack running.
 #
 # The Upload screenshots show a RAW+JPEG pair that is held (never sent) and one small JPEG that is uploaded, so
-# each run adds three photos to the dev account. The Places ones name some of its places. The Near me ones answer
-# with made-up sightings, so they need no eBird key. `scripts/dev.sh seed --replace` puts the account back as it was.
+# each run adds three photos to the dev account. The Places ones name some of its places. `scripts/dev.sh seed --replace` puts the account back as it was.
 set -eu
 
 PLAYWRIGHT_VERSION=1.65.1
