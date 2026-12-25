@@ -136,6 +136,9 @@ def _jpeg(src: Path, max_px: int, quality: int) -> Derived | None:
     """A JPEG copy of `src`, upright, shrunk to fit `max_px`, flattened on white, with no metadata."""
     try:
         with Image.open(src) as image:
+            # A JPEG can be decoded at a half, a quarter or an eighth of its size, much faster than whole. Twice what is
+            # wanted keeps the result good; other formats ignore this.
+            image.draft(None, (2 * max_px, 2 * max_px))
             image = ImageOps.exif_transpose(image)
             image.thumbnail((max_px, max_px))
             if image.mode in ("RGBA", "LA", "PA") or (image.mode == "P" and "transparency" in image.info):
