@@ -63,7 +63,9 @@ Turn the catalog into a field guide.
 
 Track what you still need to photograph.
 
-- [ ] Regional checklists: the species expected in a continent, country or region (eBird region species lists)
+- [ ] Open bird data: the species list and sightings from sources free for any use (AviList or IOC, and eBird's yearly dataset on GBIF) instead of the eBird API, see [plan 0016](docs/plans/0016-open-bird-data.md)
+- [ ] "Likely near me", replacing Near me: the species usually found around a place in a given month, most reported first, each marked as photographed or not, see [plan 0016](docs/plans/0016-open-bird-data.md)
+- [ ] Regional checklists: the species expected in a continent, country or region, with rarities apart, see [plan 0016](docs/plans/0016-open-bird-data.md)
 - [ ] Species tab: pick a region and see the species you photographed there and the ones still missing
 - [ ] "Feeling lucky?" in Near me: one species you have not photographed that you are most likely to find nearby now, ranked by how often it is reported in recent checklists close to you and in this season, with the nearest spot where it was seen
 - [x] "Missing" filter in Near me: only the species you have not photographed yet that were reported near you in the last 7 days, so a trip can be planned around them, see [plan 0015](docs/plans/0015-near-me.md)
