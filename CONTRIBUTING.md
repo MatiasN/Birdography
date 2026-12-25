@@ -416,6 +416,15 @@ ranks species you have photographed first, then names starting with the text, th
 `photographed=true` keeps only yours (the Catalogue's filter). Each account chooses which name comes first in the
 UI (English, Portuguese or scientific) on the profile page, saved with `PATCH /auth/me`.
 
+## Usual species
+
+`app/sources/gbif.py` answers which species are usually found around a place in a month, and how often each was reported
+there in the last ten years ([plan 0016](docs/plans/0016-open-bird-data.md)). It asks [GBIF](https://www.gbif.org)'s
+public API for the counts in eBird's yearly open dataset; no key is needed. No page uses it yet.
+
+Species are matched by scientific name. `app/ebird_names.csv` has the ones eBird names differently from the species list;
+after changing the list, a test says which of its rows no longer fit. The tests never call GBIF: they replace `urlopen`.
+
 ## Near me
 
 `GET /near?lat=&lon=&radius=&days=` lists the species reported to eBird around a position with the user's photos of each
