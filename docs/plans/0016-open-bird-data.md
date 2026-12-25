@@ -22,7 +22,7 @@ eBird becomes a source an install can add, not one the app needs.
 |---|---|---|
 | Where and when species are seen | [eBird Observation Dataset](https://doi.org/10.15468/aomfnb), published by eBird on GBIF once a year, through the [GBIF API](https://techdocs.gbif.org/en/openapi/) | CC BY 4.0 |
 | Species, order, English names | [AviList](https://www.avilist.org) or the [IOC World Bird List](https://www.worldbirdnames.org/new/ioc-lists/) | CC BY |
-| Portuguese names | To find: the IOC list's multilingual edition, or Wikidata (CC0) | To check |
+| Portuguese names | The IOC list's multilingual edition or Wikidata (CC0), and a list of our own for the gaps | To check; ours is free for any use |
 
 Every source is credited on the pages that use it and in the README.
 
@@ -59,8 +59,8 @@ GBIF is told the position rounded to about 1 km, the radius and the month. Nothi
 - Lists disagree on some species (splits, lumps, renames). Those that don't match are counted and shown as "not in your
   species list", never dropped silently.
 - **Existing installs:** the import finds species by scientific name and keeps their ids, so photos keep their species.
-  Any that don't match stay as they are and are listed, as `import-taxonomy` does today. eBird codes from an earlier import are
-  cleared, since they came from the API.
+  Any that don't match stay as they are and are listed, as `import-taxonomy` does today. Names, codes and order from
+  an earlier eBird import are replaced or cleared, since they came from the API; names you typed yourself are kept.
 
 ## 5. Sources as plug-ins
 
@@ -97,7 +97,8 @@ One pull request each.
 
 | Step | What |
 |---|---|
-| 1 | Species list from an open source, with Portuguese names: compare the candidates, confirm their licences, import, match existing species |
+| 1a | Species list from an open source: compare the candidates, confirm their licences, import, match existing species, and list the species without a Portuguese name |
+| 1b | Those names added by hand, in reviewable batches, common species in Portugal first |
 | 2 | `app/sources/gbif.py` (`Usual`), `gbif_key` and `area_species`: ask, keep, refresh; tests never call GBIF |
 | 3 | Likely near me: API and page |
 | 4 | `Live`, with eBird behind it as *Seen lately*; remove `import-taxonomy`'s eBird download and clear the stored eBird codes |
@@ -116,15 +117,18 @@ also run the new import.
 | D2 | Asked through the API when needed | The whole dataset downloaded: over a billion records |
 | D3 | Only eBird's dataset on GBIF | Every dataset there: more recent records, but mixed licences, some non-commercial |
 | D4 | The last 10 years | All years: more records, and birds that are gone |
+| D5 | Portuguese names an open list lacks are looked up and added by hand, in a file in the repository with the source of each name; until then the English name shows | Only the English name, for good |
+| D6 | Species pages link to eBird.org, as a plain text link; other bird sites can be added the same way | No links |
 
-## 9. Questions for Matias
+For D5, a name is looked up in Portuguese sources first (field guides, SPEA, published checklists) and never made up: one that
+can't be found stays empty. eBird is a last resort for single names, read one by one; its list is never copied or
+imported in bulk, which its terms don't allow.
 
-- **Q1.** Portuguese names: if no open list is complete, show the English name where one is missing (proposed), or keep a
-  list in the repository that people can correct?
-- **Q2.** The link to a species' page on eBird.org: keep it as an ordinary link (proposed; it needs a code, so it may become
-  a search), or remove it?
+For D6, the links live in one small table (site, address pattern), so adding one is a line. No logos, and nothing that
+suggests those sites endorse Birdography. The address needs eBird's code, which Wikidata may provide under CC0; to check in
+step 1a, else the link goes to a search.
 
-## 10. Not here
+## 9. Not here
 
 - **Sightings shared by Birdography's own users**, to add recent ones over time. It would be one more
   `Live` source. It needs its own plan: strictly opt in,
