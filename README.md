@@ -209,7 +209,8 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
   [Aves do Mundo – Lista de Nomes Portugueses](https://avesdomundo.info/), as published in the multilingual edition of
   the [IOC World Bird List v15.2](https://www.worldbirdnames.org/) (F. Gill, D. Donsker and P. Rasmussen, eds, 2026),
   licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The two lists are joined by scientific name
-  in [backend/app/species.csv.gz](backend/app/species.csv.gz), with a capital first letter.
+  in [backend/app/species.csv.gz](backend/app/species.csv.gz), with a capital first letter. A few names that edition lacks
+  are in [backend/app/names_pt.csv](backend/app/names_pt.csv), each with the page it is from.
 - Metadata: [ExifTool](https://exiftool.org/) by Phil Harvey.
 - RAW test fixtures: camera samples from [raw.pixls.us](https://raw.pixls.us/), dedicated to the public domain under
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Contributors are listed on each sample's page; the

@@ -392,6 +392,9 @@ It comes from open data ([plan 0016](docs/plans/0016-open-bird-data.md)): specie
 README and the command give. `backend/scripts/build_species.py` builds the file from the two spreadsheets, downloaded by
 hand, and prints the species left without a Portuguese name.
 
+`backend/app/names_pt.csv` fills in Portuguese names the open list lacks, one line each: the scientific name, the name and
+the page it is from. Look a name up in Portuguese sources, never make one up, and leave out what you can't find.
+
 Species already in the catalogue are matched by code, else by scientific name, and keep their ids, so photos keep their
 species. Names from an earlier eBird import are replaced, and cleared where the list has none; names you typed stay
 (`species.names_manual`), and only a missing one is filled in. Species the list doesn't have are left as they are and

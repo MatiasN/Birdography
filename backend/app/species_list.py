@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 from app.models import Species
 
 DATA = Path(__file__).parent / "species.csv.gz"
+# Portuguese names the open list lacks, looked up one by one, each with the page it is from
+NAMES_PT = Path(__file__).parent / "names_pt.csv"
 ATTRIBUTION = (
     "Species, order and English names: AviList Core Team, AviList v2026 (doi.org/10.2173/avilist.v2026), CC BY 4.0\n"
     "Portuguese names: P. Alves, G. Elias, J. Frade, P. Nicolau and J. Pereira, Aves do Mundo (avesdomundo.info), in "
@@ -48,11 +50,16 @@ class Report:
 
 def read() -> list[dict]:
     """The species as `Species` fields, in taxonomic order; blank ones are None."""
+    with NAMES_PT.open(encoding="utf-8", newline="") as file:
+        by_hand = {row["scientific_name"]: row["name_pt"] for row in csv.DictReader(file)}
     with gzip.open(DATA, "rt", encoding="utf-8", newline="") as file:
-        return [
+        entries = [
             {key: value or None for key, value in row.items()} | {"taxon_order": Decimal(place)}
             for place, row in enumerate(csv.DictReader(file), 1)
         ]
+    for entry in entries:
+        entry["name_pt"] = entry["name_pt"] or by_hand.get(entry["scientific_name"])
+    return entries
 
 
 def _changes(row: Species, entry: dict) -> dict:

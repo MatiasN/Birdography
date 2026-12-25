@@ -1,5 +1,7 @@
 """Loading the built-in species list (plan 0016 step 1a)."""
 
+import csv
+import gzip
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -66,7 +68,21 @@ def test_the_list_that_ships_with_the_app():
     assert all(e["name_en"] and e["family"] and e["order_name"] for e in entries)
     assert [e["taxon_order"] for e in entries] == list(range(1, len(entries) + 1))
     names = [e["name_pt"] for e in entries if e["name_pt"]]
-    assert len(names) == 10964 and all(name[0].isupper() for name in names)
+    assert len(names) == 10964 + 14 and all(name[0].isupper() for name in names)
+
+
+def test_the_portuguese_names_added_by_hand():
+    with species_list.NAMES_PT.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    with gzip.open(species_list.DATA, "rt", encoding="utf-8", newline="") as file:
+        shipped = {row["scientific_name"]: row["name_pt"] for row in csv.DictReader(file)}
+    assert len({row["scientific_name"] for row in rows}) == len(rows)
+    # Only where the open list has none, each with its source, and never the name of another species
+    assert all(shipped[row["scientific_name"]] == "" and row["source"].startswith("https://") for row in rows)
+    names = [e["name_pt"].lower() for e in species_list.read() if e["name_pt"]]
+    assert all(names.count(row["name_pt"].lower()) == 1 for row in rows)
+    by_name = {e["scientific_name"]: e["name_pt"] for e in species_list.read()}
+    assert by_name["Cecropis rufula"] == "Andorinha-ruiva"
 
 
 def test_names_in_the_list():
