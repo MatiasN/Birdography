@@ -393,13 +393,14 @@ README and the command give. `backend/scripts/build_species.py` builds the file 
 hand, and prints the species left without a Portuguese name.
 
 Species already in the catalogue are matched by code, else by scientific name, and keep their ids, so photos keep their
-species. Names from an earlier eBird import are replaced, and cleared where the list has none; names you typed stay
-(`species.names_manual`), and only a missing one is filled in. Species the list doesn't have are left as they are and
-named in the output. Running it again changes nothing. AviList gives no code to 28 species it draws differently from
-eBird, such as the Carrion Crow: those keep the code they had, if any, and Near me finds them by scientific name.
+species. What you typed stays (`species.names_manual`), and only a missing name is filled in. Running it again changes
+nothing.
 
-`import-taxonomy [--dir DIR]` still loads eBird's own list instead, downloaded from its API under eBird's
-non-commercial terms; plan 0016 removes it in step 4. Don't mix the two: each replaces the other's names.
+Older versions loaded eBird's list from its API (`import-taxonomy`, now gone). `import-species` replaces what came from
+there: names, codes and order become the list's, and are cleared where it has none. AviList gives no code to 28 species
+it draws differently from eBird, such as the Carrion Crow. Species only eBird has, such as the Hooded Crow, are kept with
+their names and photos, without a code or a place in the order, and named in the output; they can be merged into one of
+the list.
 
 A species added by hand that turns out to be one of the list can be merged into it: from the photo details (the
 merge button next to a hand-added species), `POST /species/{id}/merge-into/{target}`, or
@@ -409,7 +410,7 @@ python -m app.cli merge-species SOURCE_ID TARGET_ID
 ```
 
 Its photos, in every account, move to the target (a photo that has both keeps the target once), and it goes to the
-trash. Only species added by hand can be merged away.
+trash. Species of the list can't be merged away.
 
 `GET /species?q=` searches the three names, ignoring case, accents and hyphens ("garca real" finds Garça-real), and
 ranks species you have photographed first, then names starting with the text, then taxonomic order;

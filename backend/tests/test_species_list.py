@@ -8,7 +8,7 @@ from alembic.config import Config
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app import cli, species_list, taxonomy
+from app import cli, species_list
 from app.db import engine
 from app.models import Species
 
@@ -107,8 +107,15 @@ def test_an_earlier_ebird_import_is_replaced_and_keeps_its_ids():
     assert (get(renamed).scientific_name, get(renamed).name_pt) == ("Lagopus scotica", None)
 
 
-def test_a_code_the_list_leaves_out_is_kept():
+def test_a_code_only_an_ebird_import_gave_is_cleared():
     crow = add(scientific_name="Corvus corone", name_en="Crow", ebird_code="carcro1")
+    load()
+    assert (get(crow).ebird_code, get(crow).name_pt) == (None, "Gralha-preta")
+
+
+def test_a_code_typed_by_hand_is_kept(client):
+    typed = {"scientific_name": "Corvus corone", "name_en": "Crow", "ebird_code": "carcro1"}
+    crow = client.post("/species", json=typed).json()["id"]
     load()
     assert (get(crow).ebird_code, get(crow).name_pt) == ("carcro1", "Gralha-preta")
 
@@ -122,27 +129,29 @@ def test_names_typed_by_hand_are_kept_and_the_missing_one_filled_in(client):
         assert (row.ebird_code, row.taxon_order) == ("graher1", 2)
 
 
-def test_names_the_ebird_import_replaced_are_no_longer_the_users(client):
-    mine = client.post("/species", json={"scientific_name": "Ardea cinerea", "name_en": "Big heron"}).json()["id"]
-    item = taxonomy.Entry("graher1", "Ardea cinerea", "Gray Heron", "Garça", None, None, Decimal(1))
-    with Session(engine) as db:
-        taxonomy.load(db, [item])
-    load()
-    assert (get(mine).name_en, get(mine).name_pt) == ("Grey Heron", "Garça-real")
-
-
 def test_a_species_in_the_trash_is_updated_and_stays_there():
     heron = add(scientific_name="Ardea cinerea", name_en="Heron", ebird_code="graher1", deleted_at=datetime.now(UTC))
     load()
     assert get(heron).name_en == "Grey Heron" and get(heron).deleted_at is not None
 
 
-def test_species_the_list_does_not_have_stay_as_they_are_and_are_named():
+def test_species_the_list_does_not_have_stay_and_are_named_without_what_ebird_gave_them(client):
     hooded = add(scientific_name="Corvus cornix", name_en="Hooded Crow", ebird_code="hoocro1", taxon_order=20000)
-    report = load()
-    assert report.unlisted == ["Corvus cornix"]
-    assert "Not in the list, left as they are: Corvus cornix" in report.lines()
-    assert (get(hooded).name_en, get(hooded).ebird_code, get(hooded).taxon_order) == ("Hooded Crow", "hoocro1", 20000)
+    typed = {"scientific_name": "Mine", "name_en": "My bird", "ebird_code": "mine1", "taxon_order": 5}
+    mine = client.post("/species", json=typed).json()["id"]
+    for _ in range(2):  # again: nothing more to clear
+        report = load()
+        assert sorted(report.unlisted) == ["Corvus cornix", "Mine"]
+        assert report.lines()[-1].startswith("Not in the list, kept") and "Corvus cornix, Mine" in report.lines()[-1]
+        assert (get(hooded).name_en, get(hooded).ebird_code, get(hooded).taxon_order) == ("Hooded Crow", None, None)
+        assert (get(mine).name_en, get(mine).ebird_code, get(mine).taxon_order) == ("My bird", "mine1", 5)
+
+
+def test_a_species_only_an_ebird_import_had_can_be_merged_into_one_of_the_list(client):
+    hooded = add(scientific_name="Corvus cornix", name_en="Hooded Crow", ebird_code="hoocro1", taxon_order=20000)
+    load()
+    (crow,) = client.get("/species", params={"q": "Corvus corone"}).json()
+    assert client.post(f"/species/{hooded}/merge-into/{crow['id']}").status_code == 200
 
 
 def test_a_rename_to_another_species_name_is_skipped():

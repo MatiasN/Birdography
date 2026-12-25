@@ -1,6 +1,6 @@
 # Plan 0016: Open bird data, Likely near me and regional checklists
 
-Status: approved, steps 1a to 3 built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
+Status: approved, steps 1a to 3 and part of 4 built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
 
 Birdography's own features move from the eBird API to data anyone may use for any purpose. Live eBird sightings stay as an
 option for installs with their own key. *Near me* becomes **Likely near me**: the
@@ -132,6 +132,11 @@ calling those possible would mislead.
 **Step 3, the page as built.** Near me keeps its name and has two views: *Usual*, which it opens with, and *Seen lately*, the
 Near me of before. Section 5 has that second view arrive in step 4; having it now means nobody loses their live sightings in
 between. Without a key it still says how to get one, until step 4 hides it.
+
+**Step 4, the species list as built.** `import-taxonomy` is gone. `import-species` clears the codes and order an earlier
+eBird import left where AviList has none: on its 28 species without a code, and on the species only eBird has. Those keep
+their names and photos, and can now be merged into a species of the list. A code typed by hand stays. The dev stack's
+sample photos take their species from the list too.
 
 ## 8. Decisions
 

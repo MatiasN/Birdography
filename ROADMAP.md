@@ -50,7 +50,7 @@ Part 1 is [plan 0007](docs/plans/0007-phase1.5-ui-overhaul-part1.md), Part 2 [pl
 
 Turn the catalog into a field guide.
 
-- [x] Built-in species list: the eBird taxonomy loaded with English, Portuguese and scientific names, eBird code and taxonomic order, so the upload picker and the Species and Near me tabs know every species, not only the ones already photographed; downloaded by `import-taxonomy` (eBird's terms rule out shipping it), searched with your species first, a profile setting for which name comes first, and hand-added species mergeable into eBird ones, see [plan 0009](docs/plans/0009-real-sample-photos-and-ebird-taxonomy.md)
+- [x] Built-in species list: English, Portuguese and scientific names, eBird code and taxonomic order, so the upload picker and the Species and Near me tabs know every species, not only the ones already photographed; first downloaded from eBird, now from open data and shipped with the app ([plan 0016](docs/plans/0016-open-bird-data.md)); searched with your species first, a profile setting for which name comes first, and hand-added species mergeable into those of the list, see [plan 0009](docs/plans/0009-real-sample-photos-and-ebird-taxonomy.md)
 - [x] Regions for every photo: continent, country and region (state, district) worked out from its position, using eBird region codes so they match the checklists of Phase 3; a region filter in the Catalogue, see [plan 0011](docs/plans/0011-regions-for-every-photo.md)
 - [x] Group photos into location stops, called places in the app: within 1 km, named, renamed and merged by you, see [plan 0013](docs/plans/0013-places-and-grouping.md)
 - [x] Catalogue grouping: group by location (continent, country or region, then stop) or by species, under the filters, see [plan 0013](docs/plans/0013-places-and-grouping.md)
@@ -96,6 +96,6 @@ Improvements without a phase, to pick up between features. They come from a revi
 - [ ] Keep one ExifTool process running (`-stay_open`) instead of starting one per call: uploading a RAW starts it four times, 1.6 of its 1.7 seconds; a call to a running one takes 40 to 75 ms instead of about 390
 - [ ] Faster thumbnails: let the JPEG decoder read large photos at a reduced size (Pillow's `draft`), about 40% less time for a 24 MP photo in a quick test
 - [ ] Type checking in CI for the backend (mypy or ty), after fixing what it finds: 24 reports from mypy on a first run, not looked at yet
-- [ ] Reproducible builds: Docker base images pinned by digest and kept up to date by Dependabot, and the eBird taxonomy version recorded when it is imported
+- [ ] Reproducible builds: Docker base images pinned by digest and kept up to date by Dependabot
 - [x] Browser caching for previews and thumbnails: they never change, so the browser keeps them for as long as the session lasts, and then checks instead of downloading them again
 - [ ] More than one backend worker, for busier installs: the login throttle's counters have to move out of the process first
