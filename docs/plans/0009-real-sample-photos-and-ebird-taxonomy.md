@@ -2,6 +2,9 @@
 
 Status: done (2026-11-19) · Roadmap: [Phase 2](../../ROADMAP.md#phase-2-locations--species) · Date: 2026-11-19
 
+Superseded in part (2026-12-25): the species list now comes from open data and `import-taxonomy` is gone, see
+[plan 0016](0016-open-bird-data.md).
+
 Three parts:
 
 - **A. Dev seeder with real photos:** `devtools.seed` makes its photos from the 14 bird photos in `docs/samples/`

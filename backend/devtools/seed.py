@@ -19,7 +19,6 @@ import random
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from decimal import Decimal
 from functools import cache
 from pathlib import Path
 
@@ -28,13 +27,12 @@ from PIL.TiffImagePlugin import IFDRational
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import derivatives, storage, timezones
+from app import derivatives, species_list, storage, timezones
 from app.auth import create_user, password_problem, passwords, restore_user, set_password
 from app.cli import drop_root
 from app.db import engine
 from app.models import Photo, Species, User
 from app.photos import DUPLICATE, Rejected, ingest, species_links
-from app.taxonomy import Entry
 
 KM_PER_DEGREE = 111.32
 MAX_LAT = 85.0  # Web Mercator, what the map can show
@@ -53,60 +51,22 @@ CAMERAS = [
     ("Canon", "Canon EOS 5D Mark III", "EF100-400mm f/4.5-5.6L IS II USM"),
 ]
 SAMPLES_DIR = Path(__file__).parent / "samples"
-
-
-def _species(code: str, scientific: str, en: str, pt: str, family: str, order: str, taxon_order: int) -> Entry:
-    """A species as the eBird taxonomy gives it (2026, English UK and Portuguese PT names)."""
-    return Entry(code, scientific, en, pt, family, order, Decimal(taxon_order))
-
-
-HERON = _species("graher1", "Ardea cinerea", "Grey Heron", "Garça-real", "Ardeidae", "Pelecaniformes", 7803)
-CORMORANT = _species(
-    "grecor", "Phalacrocorax carbo", "Great Cormorant", "Corvo-marinho-comum", "Phalacrocoracidae", "Suliformes", 7452
-)
-WREN = _species("winwre4", "Nannus troglodytes", "Eurasian Wren", "Carriça", "Troglodytidae", "Passeriformes", 27418)
-CRESTED_TIT = _species(
-    "cretit2", "Lophophanes cristatus", "Crested Tit", "Chapim-de-poupa", "Paridae", "Passeriformes", 22093
-)
-ROBIN = _species(
-    "eurrob1", "Erithacus rubecula", "European Robin", "Pisco-de-peito-ruivo", "Muscicapidae", "Passeriformes", 29444
-)
-CHAFFINCH = _species(
-    "comcha", "Fringilla coelebs", "Common Chaffinch", "Tentilhão", "Fringillidae", "Passeriformes", 32187
-)
-SWAN = _species("whoswa", "Cygnus cygnus", "Whooper Swan", "Cisne-bravo", "Anatidae", "Anseriformes", 396)
-BLUE_TIT = _species(
-    "blutit", "Cyanistes caeruleus", "Eurasian Blue Tit", "Chapim-azul", "Paridae", "Passeriformes", 22213
-)
-SPARROW = _species(
-    "houspa", "Passer domesticus", "House Sparrow", "Pardal-do-telhado", "Passeridae", "Passeriformes", 31772
-)
-LONG_TAILED_TIT = _species(
-    "lottit1", "Aegithalos caudatus", "Long-tailed Tit", "Chapim-rabilongo", "Aegithalidae", "Passeriformes", 25319
-)
-KINGFISHER = _species(
-    "comkin1", "Alcedo atthis", "Common Kingfisher", "Guarda-rios", "Alcedinidae", "Coraciiformes", 9981
-)
-STORK = _species("whisto1", "Ciconia ciconia", "White Stork", "Cegonha-branca", "Ciconiidae", "Ciconiiformes", 7346)
-VULTURE = _species(
-    "egyvul1", "Neophron percnopterus", "Egyptian Vulture", "Britango", "Accipitridae", "Accipitriformes", 7920
-)
-# The photos in samples/ and the species each shows.
+# The photos in samples/ and the species each shows, by its name in the species list.
 SAMPLES = {
-    "arminep-grey-heron-8030000_1920.jpg": HERON,
-    "bernhardjaeck-cormorant-9455109_1920.jpg": CORMORANT,
-    "dienaturreise-wren-6002068_1920.jpg": WREN,
-    "erik_karits-european-crested-tit-7575701_1920.jpg": CRESTED_TIT,
-    "gruendercoach-robin-9361610_1920.jpg": ROBIN,
-    "juergen57bs-chaffinch-9494979_1920.jpg": CHAFFINCH,
-    "lancier-swan-7606921_1920.jpg": SWAN,
-    "max_gindele_photography-blue-tit-8024809_1920.jpg": BLUE_TIT,
-    "netti_nu_nu-robin-6906521_1920.jpg": ROBIN,
-    "schauhi-sparrow-6300790_1920.jpg": SPARROW,
-    "sharkolot-long-tailed-tit-7803007_1920.jpg": LONG_TAILED_TIT,
-    "taligar-kingfisher-1905255_1920.jpg": KINGFISHER,
-    "tim_bastian-stork-8618904_1920.jpg": STORK,
-    "wildfaces-egyptian-vulture-1336359_1920.jpg": VULTURE,
+    "arminep-grey-heron-8030000_1920.jpg": "Ardea cinerea",
+    "bernhardjaeck-cormorant-9455109_1920.jpg": "Phalacrocorax carbo",
+    "dienaturreise-wren-6002068_1920.jpg": "Nannus troglodytes",
+    "erik_karits-european-crested-tit-7575701_1920.jpg": "Lophophanes cristatus",
+    "gruendercoach-robin-9361610_1920.jpg": "Erithacus rubecula",
+    "juergen57bs-chaffinch-9494979_1920.jpg": "Fringilla coelebs",
+    "lancier-swan-7606921_1920.jpg": "Cygnus cygnus",
+    "max_gindele_photography-blue-tit-8024809_1920.jpg": "Cyanistes caeruleus",
+    "netti_nu_nu-robin-6906521_1920.jpg": "Erithacus rubecula",
+    "schauhi-sparrow-6300790_1920.jpg": "Passer domesticus",
+    "sharkolot-long-tailed-tit-7803007_1920.jpg": "Aegithalos caudatus",
+    "taligar-kingfisher-1905255_1920.jpg": "Alcedo atthis",
+    "tim_bastian-stork-8618904_1920.jpg": "Ciconia ciconia",
+    "wildfaces-egyptian-vulture-1336359_1920.jpg": "Neophron percnopterus",
 }
 SPECIES = list(dict.fromkeys(SAMPLES.values()))  # each once, in the order above
 NO_SPECIES_PCT = 8  # photos still to identify
@@ -228,24 +188,27 @@ def pick_sample(number: int, seed: int) -> dict:
         "sample": sample,
         "crop": (left, top, left + width, top + height),
         "mirror": rng.random() < 0.5,
-        "species": () if untagged else (SAMPLES[sample].scientific_name,),
+        "species": () if untagged else (SAMPLES[sample],),
     }
 
 
 def ensure_species(db: Session) -> dict[str, int]:
-    """Every species of SPECIES, by scientific name -> id, created with its eBird fields when missing (found by
-    eBird code or scientific name, so a loaded eBird taxonomy is reused). Species are shared by all accounts, so
-    existing ones are left as they are; one in the trash is skipped rather than restored."""
+    """Every species of SPECIES, by scientific name -> id, created as the species list has it when missing (found by
+    code or scientific name, so a loaded list is reused). Species are shared by all accounts, so existing ones are
+    left as they are; one in the trash is skipped rather than restored."""
     rows = db.scalars(select(Species)).all()
     by_code = {s.ebird_code: s for s in rows if s.ebird_code}
     by_name = {s.scientific_name.lower(): s for s in rows}
     found = {}
-    for item in SPECIES:
-        row = by_code.get(item.ebird_code) or by_name.get(item.scientific_name.lower())
+    for entry in species_list.read():
+        name = entry["scientific_name"]
+        if name not in SPECIES:
+            continue
+        row = by_code.get(entry["ebird_code"]) or by_name.get(name.lower())
         if row is None:
-            row = Species(**item.fields())
+            row = Species(**entry)
             db.add(row)
-        found[item.scientific_name] = row
+        found[name] = row
     db.commit()
     return {name: row.id for name, row in found.items() if row.deleted_at is None}
 

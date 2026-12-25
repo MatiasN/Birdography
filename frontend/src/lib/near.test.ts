@@ -1,19 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { agoLabel, DEFAULTS, listed, readNear, spots, writeNear } from "@/lib/near";
+import { agoLabel, defaults, listed, readNear, spots, writeNear } from "@/lib/near";
 import { makeSighting } from "@/test/api";
 
+const DEFAULTS = defaults();
 const read = (search: string) => readNear(new URLSearchParams(search));
 
 describe("Near me in the URL", () => {
   it("reads and writes everything that differs from the usual", () => {
     const near = {
       position: { lat: 37.02, lon: -7.93 },
+      view: "lately",
       radius: 10,
+      month: (DEFAULTS.month % 12) + 1, // next month
       days: 7,
       show: "missing",
       order: "latest",
     } as const;
-    const search = "lat=37.02&lon=-7.93&radius=10&days=7&show=missing&order=latest";
+    const search = `lat=37.02&lon=-7.93&view=lately&radius=10&month=${near.month}&days=7&show=missing&order=latest`;
     expect(read(search)).toEqual(near);
     expect(writeNear(near).toString()).toBe(search);
     expect(writeNear(DEFAULTS).toString()).toBe("");
@@ -31,7 +34,7 @@ describe("Near me in the URL", () => {
     expect(read("lat=north&lon=0")).toEqual(DEFAULTS);
     expect(read("lat=&lon=0")).toEqual(DEFAULTS);
     expect(read("lat=37")).toEqual(DEFAULTS);
-    expect(read("radius=500&days=1&show=some&order=random")).toEqual(DEFAULTS);
+    expect(read("view=all&radius=500&month=13&days=1&show=some&order=random")).toEqual(DEFAULTS);
   });
 });
 

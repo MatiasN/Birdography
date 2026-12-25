@@ -1,6 +1,6 @@
 # Plan 0016: Open bird data, Likely near me and regional checklists
 
-Status: approved, steps 1a and 2 built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
+Status: approved, steps 1a to 4 built, but 1b · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
 
 Birdography's own features move from the eBird API to data anyone may use for any purpose. Live eBird sightings stay as an
 option for installs with their own key. *Near me* becomes **Likely near me**: the
@@ -118,7 +118,7 @@ joins some species eBird splits, such as Balearic and Yelkouan Shearwater, and C
 
 **Step 2, as built.** `species.gbif_key` isn't needed. GBIF's own list joins some of eBird's species, but it can also
 count by the name eBird gave (`verbatimScientificName`), and those match the species list better: 77 of the 10,829
-species in the whole dataset have another name there, among them the Eurasian Wren. `backend/app/ebird_names.csv` lists
+species in the whole dataset have another name there, among them the Eurasian Wren. `backend/app/sources/ebird_names.csv` lists
 those 77 with their name in the species list, so all of them are found. Where the list joins two of eBird's species, such
 as Carrion and Hooded Crow, their reports are added up. Answers hold at most 1,000 species, so larger ones are fetched in
 parts. `area_species` has one row per area, with the reports of all its species, stored by name: a species added to the list
@@ -128,6 +128,21 @@ later is then found in answers kept before.
 *Very likely* from a quarter, *Likely* from a twentieth, *Possible* from a hundredth. Below that is a fourth level, *Rarely
 reported*. Around Lisbon in December that is half of the 274 species, many of them with one report in ten years, and
 calling those possible would mislead.
+
+**Step 3, the page as built.** Near me keeps its name and has two views: *Usual*, which it opens with, and *Seen lately*, the
+Near me of before. Section 5 has that second view arrive in step 4; having it now means nobody loses their live sightings in
+between. Without a key it still says how to get one, until step 4 hides it.
+
+**Step 4, the species list as built.** `import-taxonomy` is gone. `import-species` clears the codes and order an earlier
+eBird import left where AviList has none: on its 28 species without a code, and on the species only eBird has. Those keep
+their names and photos, and can now be merged into a species of the list. A code typed by hand stays. The dev stack's
+sample photos take their species from the list too.
+
+**Step 4, live sightings as built.** `app/sources/ebird.py` is used only with `EBIRD_API_KEY`; `GET /near/sources` tells the
+page, which has no *Seen lately* without it and no longer says how to get a key: `.env.example` and CONTRIBUTING do.
+Sightings are matched by scientific name, with the same table as GBIF's names, so eBird's codes are no longer used. Where
+the list joins two of eBird's species, the latest report counts. `Usual` and `Live` are two functions with one source
+each, not classes: another source would be the time for more.
 
 ## 8. Decisions
 
