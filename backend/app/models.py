@@ -64,7 +64,9 @@ class Species(Base):
     family: Mapped[str | None] = mapped_column(String(200))
     order_name: Mapped[str | None] = mapped_column(String(100))
     ebird_code: Mapped[str | None] = mapped_column(String(16), unique=True)
-    taxon_order: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), index=True)
+    taxon_order: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), index=True)  # None: not in the species list
+    # The names were typed by a user: loading the species list only fills in the missing one.
+    names_manual: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

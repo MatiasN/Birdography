@@ -68,8 +68,8 @@ them, or zoom in to split it. A photo opened from the map keeps the map beside i
   <img src="docs/screenshots/map-dark.webp" alt="The Map with a group of photos open beside it, dark theme" width="49%">
 </p>
 
-**Every species, in your language.** The species list is the eBird taxonomy, over 11,000 species with their
-English, Portuguese and scientific names, loaded with one command. The search finds a species by any of the three,
+**Every species, in your language.** The list has over 11,000 species with their English, Portuguese and
+scientific names, from open data, loaded with one command and no internet. The search finds a species by any of the three,
 puts the ones you have photographed first, and the profile page sets which name comes first everywhere. A species
 you added by hand and later recognise can be merged into the real one, photos and all.
 
@@ -143,7 +143,7 @@ cd Birdography
 cp .env.example .env    # set POSTGRES_PASSWORD and SECRET_KEY, see below
 docker compose -f docker-compose.yml up -d --build
 docker compose exec backend python -m app.cli create-user you@example.com
-docker compose exec backend python -m app.cli import-taxonomy   # the eBird species list; needs internet
+docker compose exec backend python -m app.cli import-species   # the species list
 ```
 
 Generate `POSTGRES_PASSWORD` and `SECRET_KEY` with `python -c "import secrets; print(secrets.token_urlsafe(32))"`;
@@ -180,8 +180,8 @@ environment variables in `.env`, listed in [CONTRIBUTING.md → Settings](CONTRI
 apart from any real install; see [Dev stack](CONTRIBUTING.md#dev-stack). [CONTRIBUTING.md](CONTRIBUTING.md) also
 covers running the backend and frontend by hand, the API, migrations, tests (100% coverage on both sides) and the
 design decisions behind each part, written up in [docs/plans](docs/plans). The screenshots above come from the dev
-stack: `scripts/screenshots.sh` retakes them. The sightings in the Near me ones are made up. Species names and taxonomy come from
-[eBird](https://ebird.org) (Cornell Lab of Ornithology), downloaded by each install and not redistributed here, and so do the sightings of the Near me tab. The bird photos in the dev stack and the screenshots are from Pixabay; the photographers
+stack: `scripts/screenshots.sh` retakes them. The sightings in the Near me ones are made up. The
+sightings of the Near me tab come from [eBird](https://ebird.org) (Cornell Lab of Ornithology). The bird photos in the dev stack and the screenshots are from Pixabay; the photographers
 are credited in [backend/devtools/samples/CREDITS.md](backend/devtools/samples/CREDITS.md).
 
 ## What's next
@@ -202,6 +202,14 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
   [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder).
 - Countries and regions: [Natural Earth](https://www.naturalearthdata.com/) (public domain), grouped and coded the way
   eBird does.
+- Species, their order and English names: AviList Core Team, 2026.
+  [AviList: The Global Avian Checklist, v2026](https://doi.org/10.2173/avilist.v2026), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Portuguese names: P. Alves, G. Elias, J. Frade, P. Nicolau and J. Pereira,
+  [Aves do Mundo – Lista de Nomes Portugueses](https://avesdomundo.info/), as published in the multilingual edition of
+  the [IOC World Bird List v15.2](https://www.worldbirdnames.org/) (F. Gill, D. Donsker and P. Rasmussen, eds, 2026),
+  licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The two lists are joined by scientific name
+  in [backend/app/species.csv.gz](backend/app/species.csv.gz), with a capital first letter.
 - Metadata: [ExifTool](https://exiftool.org/) by Phil Harvey.
 - RAW test fixtures: camera samples from [raw.pixls.us](https://raw.pixls.us/), dedicated to the public domain under
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Contributors are listed on each sample's page; the

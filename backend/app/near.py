@@ -5,7 +5,7 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
 
@@ -20,9 +20,7 @@ EARTH_KM = 6371
 
 
 class NearSpecies(BaseModel):
-    """As on photos, but `id` is None for a species that isn't in the list, as before `import-taxonomy`."""
-
-    model_config = ConfigDict(from_attributes=True)
+    """As on photos, but `id` is None for a species that isn't in the list, as before `import-species`."""
 
     id: int | None
     scientific_name: str
@@ -69,13 +67,26 @@ def near(
     except ebird.EbirdError as err:
         raise HTTPException(502, str(err)) from None
 
-    codes = [sighting.code for sighting in sightings]
-    known = select(Species).where(Species.ebird_code.in_(codes), Species.deleted_at.is_(None))
-    species = {row.ebird_code: row for row in db.scalars(known)}
-    mine = {row["species"].ebird_code: row for row in list_photographed_species(db, user, PhotoFilters())}
+    # A few species of the list have no eBird code: those are found by their scientific name.
+    codes = {sighting.scientific_name: sighting.code for sighting in sightings}
+
+    def code(row: Species) -> str | None:
+        return row.ebird_code or codes.get(row.scientific_name)
+
+    known = select(Species).where(
+        or_(Species.ebird_code.in_(codes.values()), Species.scientific_name.in_(codes)), Species.deleted_at.is_(None)
+    )
+    species = {code(row): row for row in db.scalars(known)}
+    mine = {code(row["species"]): row for row in list_photographed_species(db, user, PhotoFilters())}
     found = [
         SightingOut(
-            species=NearSpecies.model_validate(species[s.code])
+            species=NearSpecies(
+                id=species[s.code].id,
+                scientific_name=species[s.code].scientific_name,
+                name_en=species[s.code].name_en,
+                name_pt=species[s.code].name_pt,
+                ebird_code=s.code,
+            )
             if s.code in species
             else NearSpecies(
                 id=None, scientific_name=s.scientific_name, name_en=s.name, name_pt=None, ebird_code=s.code

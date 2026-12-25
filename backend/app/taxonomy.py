@@ -159,6 +159,7 @@ def load(db: Session, taxonomy: list[Entry]) -> Report:
             if row.ebird_code:  # eBird changed this species' code: follow it
                 by_code.pop(row.ebird_code, None)
             else:
+                row.names_manual = False
                 report.adopted.append(entry.scientific_name)
         if row is None:
             row = Species(**entry.fields())

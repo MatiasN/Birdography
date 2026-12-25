@@ -7,7 +7,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import derivatives, exif, exiftool, places, storage, taxonomy, trash
+from app import derivatives, exif, exiftool, places, species_list, storage, taxonomy, trash
 from app.auth import create_user, password_problem, restore_user, set_password
 from app.config import settings
 from app.db import engine
@@ -49,7 +49,8 @@ def main():
     commands.add_parser("group-photos", help="put photos that have a position and no place in one")
     verify = commands.add_parser("verify-files", help="check that every file in the catalog is on disk, intact")
     verify.add_argument("--checksums", action="store_true", help="also compare SHA-256 hashes (reads every file)")
-    species = commands.add_parser("import-taxonomy", help="load or update the eBird species list (downloads it)")
+    commands.add_parser("import-species", help="load or update the built-in species list (no internet needed)")
+    species = commands.add_parser("import-taxonomy", help="load eBird's species list instead (downloads it)")
     species.add_argument(
         "--dir", type=Path, help="use <locale>.json files here when present, and save what is downloaded there"
     )
@@ -97,6 +98,8 @@ def main():
             print(f"{places.group(db)} photos grouped")
         elif args.command == "merge-species":
             merge_species(db, args.source, args.target)
+        elif args.command == "import-species":
+            import_species(db)
         elif args.command == "import-taxonomy":
             import_taxonomy(db, args.dir, if_missing=args.if_missing)
         else:  # reread-metadata; argparse rejects anything else
@@ -119,6 +122,12 @@ def merge_species(db: Session, source_id: int, target_id: int) -> None:
         raise SystemExit(f"merge-species: {err}") from None
     name = source.scientific_name
     print(f"Moved {moved} photos from {name} to {target.scientific_name}; {name} is in the trash")
+
+
+def import_species(db: Session) -> None:
+    for line in species_list.load(db, species_list.read()).lines():
+        print(line)
+    print(species_list.ATTRIBUTION)
 
 
 def import_taxonomy(db: Session, directory: Path | None = None, if_missing: bool = False) -> None:

@@ -48,7 +48,8 @@ class SpeciesBrief(BaseModel):
     scientific_name: str
     name_en: str | None
     name_pt: str | None
-    ebird_code: str | None  # None for a species added by hand
+    ebird_code: str | None  # None for a species added by hand, and for a few of the list
+    taxon_order: float | None  # None for a species added by hand
 
 
 class RegionOut(BaseModel):
