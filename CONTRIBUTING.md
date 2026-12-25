@@ -339,7 +339,7 @@ Decisions: [plan 0013](docs/plans/0013-places-and-grouping.md).
 
 ## Uploads
 
-`POST /photos` takes one file per request. The type is detected from the content, never the file name: unsupported content gets 415, files over the limit 413, a file already uploaded by anyone 409 (with `photo_id` when it is the user's own photo and not in the trash). An optional `species_ids` form field (repeatable) sets the photo's species in the same request; an unknown one gets 400 and nothing is stored. For a RAW+JPEG pair, the camera JPEG goes in the optional `companion` field: it becomes the photo's `preview` with its metadata removed (orientation kept). The main file must then be RAW (else 400) and the companion a JPEG (else 415) under the non-RAW limit (else 413). The Upload tab pairs files by name (`DSC_0001.NEF` + `DSC_0001.JPG`, any case) and, before sending, compares the two files' `DateTimeOriginal` (with its sub-second part), `Make` and `Model`, read in the browser by `src/lib/exif.ts` (JPEG, TIFF-based RAWs, CR3, RAF). A pair that looks like two shots waits, with a notice, until the user uploads it as a pair anyway or separates it; when the files can't be compared it says so and goes ahead. The server runs the same comparison (`exif.pair_warning`) and only logs a mismatch, storing the pair as sent. ExifTool tells the TIFF-based RAW formats (NEF, ARW, DNG, PEF…) apart from plain TIFF; it trusts the extension for those, so detection runs on an extension-less temp file under `UPLOAD_DIR/.tmp`.
+`POST /photos` takes one file per request. The type is detected from the content, never the file name: unsupported content gets 415, files over the limit 413, a file already uploaded by anyone 409 (with `photo_id` when it is the user's own photo and not in the trash). An optional `species_ids` form field (repeatable) sets the photo's species in the same request; an unknown one gets 400 and nothing is stored. Without it, species come from the file's [keywords](#keywords). For a RAW+JPEG pair, the camera JPEG goes in the optional `companion` field: it becomes the photo's `preview` with its metadata removed (orientation kept). The main file must then be RAW (else 400) and the companion a JPEG (else 415) under the non-RAW limit (else 413). The Upload tab pairs files by name (`DSC_0001.NEF` + `DSC_0001.JPG`, any case) and, before sending, compares the two files' `DateTimeOriginal` (with its sub-second part), `Make` and `Model`, read in the browser by `src/lib/exif.ts` (JPEG, TIFF-based RAWs, CR3, RAF). A pair that looks like two shots waits, with a notice, until the user uploads it as a pair anyway or separates it; when the files can't be compared it says so and goes ahead. The server runs the same comparison (`exif.pair_warning`) and only logs a mismatch, storing the pair as sent. ExifTool tells the TIFF-based RAW formats (NEF, ARW, DNG, PEF…) apart from plain TIFF; it trusts the extension for those, so detection runs on an extension-less temp file under `UPLOAD_DIR/.tmp`.
 
 Each photo stores up to three files: the `original`, a JPEG `preview` for formats browsers cannot show (RAW, HEIC, TIFF) and a 400 px `thumbnail`. Derived files keep only the orientation, no GPS or other metadata. If a preview or thumbnail cannot be made the upload still succeeds and the file endpoint falls back to the original. Regenerate missing ones with:
 
@@ -432,6 +432,16 @@ python -m app.cli reread-metadata [--photo ID]
 It rewrites the metadata columns from the stored originals, and the width and height of RAW originals, keeps dates and positions the user set by hand and skips photos whose original is missing.
 
 RAW width and height are the visible image, as the camera's own JPEG would be, not the sensor size with its margins: they come from `DefaultCropSize` (DNG, newer ARW), Nikon's `CropArea`, the EXIF image size, and only then ExifTool's `ImageSize`. Other formats get their dimensions from Pillow.
+
+### Keywords
+
+Keywords an editor saved into the file (`XMP-dc:Subject`, `XMP-lr:HierarchicalSubject`, `IPTC:Keywords`) are read from `photos.exif` by `app/keywords.py`. A photo uploaded without `species_ids` gets the species they name: `species.from_keywords` compares whole keywords with the three names, ignoring case, accents and hyphens. The API lists the rest as the photo's `keywords`. For photos uploaded before, or before `import-taxonomy`, give those without a species theirs with:
+
+```bash
+python -m app.cli tag-from-keywords
+```
+
+Limits and decisions: [plan 0014](docs/plans/0014-species-from-keywords.md).
 
 ### Time zone of the taken date
 

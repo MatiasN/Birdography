@@ -22,6 +22,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column, relationship
 
+from app import keywords
+
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
     "uq": "uq_%(table_name)s_%(column_0_name)s",
@@ -167,6 +169,12 @@ class Photo(Base):
     @property
     def active_location_id(self) -> int | None:
         return self.active_location and self.location_id
+
+    @property
+    def keywords(self) -> list[str]:
+        """The keywords in the file that aren't the name of one of the photo's species."""
+        names = {n.casefold() for s in self.species for n in (s.scientific_name, s.name_en, s.name_pt) if n}
+        return [word for word in keywords.read(self.exif or {}) if word.casefold() not in names]
 
     def file(self, kind: str) -> PhotoFile | None:
         return next((f for f in self.files if f.kind == kind), None)

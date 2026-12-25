@@ -3,10 +3,11 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
-from sqlalchemy import delete, exists, func, or_, select, update
+from sqlalchemy import ARRAY, String, cast, delete, exists, func, or_, select, union, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import keywords
 from app.auth import CurrentUser
 from app.db import DB, visible, visible_or_404
 from app.models import Photo, PhotoSpecies, Species, User
@@ -57,6 +58,39 @@ class SpeciesOut(SpeciesFields):
 def _normalize(value):
     """Case-, accent- and hyphen-insensitive form, so 'garca real' matches 'Garça-real'."""
     return func.unaccent(func.lower(func.replace(value, "-", " ")))
+
+
+def from_keywords(db: Session, words: list[str]) -> list[PhotoSpecies]:
+    """Links to the species that keywords name in English, Portuguese or by scientific name (ignoring case, accents
+    and hyphens), in the order of the words. A word that is the name of several species says nothing."""
+    if not words:
+        return []
+    word = func.unnest(cast(words, ARRAY(String))).table_valued("value", with_ordinality="place").render_derived()
+    # One join per name, not one with OR: an equality can be hashed, so each name is normalized once, not per word.
+    per_name = (
+        select(word.c.place, Species.id)
+        .join_from(word, Species, _normalize(name) == _normalize(word.c.value))
+        .where(Species.deleted_at.is_(None))
+        for name in (Species.scientific_name, Species.name_en, Species.name_pt)
+    )
+    found = union(*per_name).subquery()
+    matches: dict[int, list[int]] = {}
+    for place, species_id in db.execute(select(found).order_by(found.c.place)):
+        matches.setdefault(place, []).append(species_id)
+    ids = dict.fromkeys(candidates[0] for candidates in matches.values() if len(candidates) == 1)
+    return [PhotoSpecies(species_id=species_id, position=i) for i, species_id in enumerate(ids)]
+
+
+def tag_from_keywords(db: Session) -> int:
+    """Give photos without a species those their keywords name: after `import-taxonomy`, or for photos uploaded
+    before keywords were read. Returns how many got one."""
+    tagged = 0
+    for photo in db.scalars(select(Photo).where(~Photo.species_links.any(), Photo.exif.is_not(None))):
+        if links := from_keywords(db, keywords.read(photo.exif)):
+            photo.species_links = links
+            tagged += 1
+    db.commit()
+    return tagged
 
 
 def _photographed_by(user: User):
