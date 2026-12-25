@@ -116,6 +116,11 @@ AviList also gives Cornell's species codes under its own licence, so the codes s
 no other source. It has none for 28 species it draws differently from eBird, found by scientific name instead. It also
 joins some species eBird splits, such as Balearic and Yelkouan Shearwater, and Carrion and Hooded Crow.
 
+**Step 1b, first batch.** `backend/app/names_pt.csv` has the names added by hand with the page each is from, and
+`import-species` uses one only where the open list has none. The first 14 are species of Portugal, Europe and the
+Portuguese-speaking countries. Two of Europe's have no Portuguese name in the sources found, and stay empty: the Canary
+Islands Robin and the Maghreb Wheatear.
+
 **Step 2, as built.** `species.gbif_key` isn't needed. GBIF's own list joins some of eBird's species, but it can also
 count by the name eBird gave (`verbatimScientificName`), and those match the species list better: 77 of the 10,829
 species in the whole dataset have another name there, among them the Eurasian Wren. `backend/app/sources/ebird_names.csv` lists
