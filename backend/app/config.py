@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     exiftool_path: str = "exiftool"
     max_upload_mb: int = 40
     max_raw_upload_mb: int = 70
+    # The installation's own key for the eBird API; without one the Near me tab says how to get it.
+    ebird_api_key: str = ""
     # Above this size, previews and thumbnails are generated after the response instead of before it.
     background_derivatives_mb: int = 20
 

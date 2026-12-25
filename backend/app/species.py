@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import keywords
 from app.auth import CurrentUser
-from app.db import DB, visible, visible_or_404
+from app.db import DB, normalize, visible, visible_or_404
 from app.models import Photo, PhotoSpecies, Species, User
 
 router = APIRouter(prefix="/species", tags=["species"])
@@ -55,11 +55,6 @@ class SpeciesOut(SpeciesFields):
     id: int
 
 
-def _normalize(value):
-    """Case-, accent- and hyphen-insensitive form, so 'garca real' matches 'Garça-real'."""
-    return func.unaccent(func.lower(func.replace(value, "-", " ")))
-
-
 def from_keywords(db: Session, words: list[str]) -> list[PhotoSpecies]:
     """Links to the species that keywords name in English, Portuguese or by scientific name (ignoring case, accents
     and hyphens), in the order of the words. A word that is the name of several species says nothing."""
@@ -69,7 +64,7 @@ def from_keywords(db: Session, words: list[str]) -> list[PhotoSpecies]:
     # One join per name, not one with OR: an equality can be hashed, so each name is normalized once, not per word.
     per_name = (
         select(word.c.place, Species.id)
-        .join_from(word, Species, _normalize(name) == _normalize(word.c.value))
+        .join_from(word, Species, normalize(name) == normalize(word.c.value))
         .where(Species.deleted_at.is_(None))
         for name in (Species.scientific_name, Species.name_en, Species.name_pt)
     )
@@ -122,11 +117,11 @@ def list_species(
     order = [Species.taxon_order.asc().nulls_last(), Species.scientific_name]
     if q and q.strip():
         text = q.strip().replace("%", r"\%").replace("_", r"\_")
-        names = [_normalize(Species.scientific_name), _normalize(Species.name_en), _normalize(Species.name_pt)]
-        query = query.where(or_(*(name.like(_normalize(f"%{text}%")) for name in names)))
+        names = [normalize(Species.scientific_name), normalize(Species.name_en), normalize(Species.name_pt)]
+        query = query.where(or_(*(name.like(normalize(f"%{text}%")) for name in names)))
         starts = or_(
-            *(name.like(_normalize(f"{text}%")) for name in names),
-            *(name.like(_normalize(f"% {text}%")) for name in names),
+            *(name.like(normalize(f"{text}%")) for name in names),
+            *(name.like(normalize(f"% {text}%")) for name in names),
         )
         order = [mine.desc(), starts.desc(), *order]
     return db.scalars(query.order_by(*order).limit(limit).offset(offset)).all()

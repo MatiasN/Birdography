@@ -68,7 +68,9 @@ number of photos. Each has a page with its three names, when and where you photo
 **On any screen, in your theme.** A sidebar on desktop, a bottom tab bar on phones, with large touch targets.
 Light, dark, or whatever your system uses, chosen on the profile page.
 
-The Near me tab is a placeholder for Phase 2 (see [What's next](#whats-next)).
+**Near me.** The species reported to [eBird](https://ebird.org) lately around you, or anywhere you search, each marked
+as photographed or not yet; *Missing* leaves only those still to photograph. It needs a free eBird key, see
+[Near me](CONTRIBUTING.md#near-me).
 
 ## On mobile
 
@@ -92,7 +94,6 @@ is around you on the map.
   Uploaded together they make one photo: the RAW is the original, the camera's JPEG the preview.
 - **Species.** One shared list, each species with its scientific name and its English and Portuguese names (one of
   the two at least). A photo can show several species. Search matches any of the names, ignoring case and accents.
-  The fields for the eBird taxonomy are there for Phase 2 to fill.
 - **Where and when.** The position comes from the camera's GPS, or you pick it on the map in the photo's details.
   The time zone comes from the camera when it records one, otherwise from the position, so "08:42" means the
   local time the photo was taken. The API also takes a corrected date for a photo whose camera clock was wrong;
@@ -148,14 +149,13 @@ apart from any real install; see [Dev stack](CONTRIBUTING.md#dev-stack). [CONTRI
 covers running the backend and frontend by hand, the API, migrations, tests (100% coverage on both sides) and the
 design decisions behind each part, written up in [docs/plans](docs/plans). The screenshots above come from the dev
 stack: `scripts/screenshots.sh` retakes them. Species names and taxonomy come from
-[eBird](https://ebird.org) (Cornell Lab of Ornithology), downloaded by each install and not redistributed here. The bird photos in the dev stack and the screenshots are from Pixabay; the photographers
+[eBird](https://ebird.org) (Cornell Lab of Ornithology), downloaded by each install and not redistributed here, and so do the sightings of the Near me tab. The bird photos in the dev stack and the screenshots are from Pixabay; the photographers
 are credited in [backend/devtools/samples/CREDITS.md](backend/devtools/samples/CREDITS.md).
 
 ## What's next
 
-Phase 2 turns the catalogue into a field guide. Species, regions and places are done; next comes the
-**Near me** tab, with the species likely around you. Phase 3 tracks the gaps: the species of a region you haven't photographed yet, your life list,
-stats. The full plan, with what is done, is in [ROADMAP.md](ROADMAP.md). Ideas and feedback are welcome in
+Phase 2, which turned the catalogue into a field guide, is done. Phase 3 tracks the gaps: the species of a region you
+haven't photographed yet, your life list, stats. The full plan, with what is done, is in [ROADMAP.md](ROADMAP.md). Ideas and feedback are welcome in
 [issues](https://github.com/MatiasN/Birdography/issues).
 
 ## Contributing
