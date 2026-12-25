@@ -34,11 +34,17 @@ camera, lens and settings, the file, and a small map to place a photo the camera
 
 **Places.** Photos taken within a kilometre of each other form a place, which you name: "Salreu", with every species you
 have photographed there. The Catalogue groups by place, under country and region, or by species, and finds a place by
-name. Regions are worked out on your own server, from the photo's position.
+name. Regions are worked out on your own server, from the photo's position. Each place has a page with its map, when you
+were there, its species and its photos.
 
 <p align="center">
   <img src="docs/screenshots/places.webp" alt="The Catalogue grouped by place, under country and region, light theme" width="49%">
   <img src="docs/screenshots/places-dark.webp" alt="The Catalogue grouped by place, under country and region, dark theme" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/place-page.webp" alt="The page of a place: its name, region, visits, map, species and photos, light theme" width="49%">
+  <img src="docs/screenshots/place-page-dark.webp" alt="The page of a place: its name, region, visits, map, species and photos, dark theme" width="49%">
 </p>
 
 **Upload.** Drop photos on the page or pick them from your phone. Each file shows its progress; two go at a time.
