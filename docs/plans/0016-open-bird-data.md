@@ -2,7 +2,8 @@
 
 Status: proposed, nothing built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
 
-Birdography moves from the eBird API to data anyone may use for any purpose. *Near me* becomes **Likely near me**: the
+Birdography's own features move from the eBird API to data anyone may use for any purpose. Live eBird sightings stay as an
+option for installs with their own key. *Near me* becomes **Likely near me**: the
 species usually found around a place at this time of year, instead of the latest reports. The same data gives the regional
 checklists.
 
@@ -11,6 +12,9 @@ checklists.
 The eBird API may only be used non-commercially without eBird's written permission. That limits what anyone can do with an
 MIT-licensed app that depends on it. It isn't only Near me: the species list (`import-taxonomy`) comes from the
 same API. Open data also needs no key, so both features work on a fresh install.
+
+Live sightings are still worth having for someone who runs Birdography for themselves, which eBird's terms allow. So
+eBird becomes a source an install can add, not one the app needs.
 
 ## 2. Sources
 
@@ -35,13 +39,14 @@ GBIF limits rapid or numerous searches (HTTP 429) without giving a number, so an
 
 - The place is chosen as now: your position, a search or the map; 10, 25 or 50 km.
 - Species reported there in this calendar month over the last 10 years, the most reported first, each marked as
-  photographed or not. *All · Missing · Photographed* stays. The days and *latest* controls go, as do the hotspots.
+  photographed or not. *All · Missing · Photographed* stays. The days, *latest* and
+  hotspots belong to live sightings (section 5).
 - A month can be picked, to plan a trip.
 - Shown as *Very likely · Likely · Possible*, from how often a species is reported compared with the most reported one
   there. **Not a percentage:** that needs the number of checklists, which GBIF doesn't return directly. And common,
   easily seen birds are reported more, so the order is a guide and the page says so.
 - *Feeling lucky?* becomes the first missing species of this list.
-- The map keeps the search area and loses the markers of single sightings.
+- The map shows the search area; single sightings are on it only with a live source.
 
 GBIF is told the position rounded to about 1 km, the radius and the month. Nothing about the user or their photos.
 
@@ -54,9 +59,29 @@ GBIF is told the position rounded to about 1 km, the radius and the month. Nothi
 - Lists disagree on some species (splits, lumps, renames). Those that don't match are counted and shown as "not in your
   species list", never dropped silently.
 - **Existing installs:** the import finds species by scientific name and keeps their ids, so photos keep their species.
-  Any that don't match stay as they are and are listed, as `import-taxonomy` does today. eBird codes are removed in step 4.
+  Any that don't match stay as they are and are listed, as `import-taxonomy` does today. eBird codes from an earlier import are
+  cleared, since they came from the API.
 
-## 5. Regional checklists
+## 5. Sources as plug-ins
+
+Two small interfaces in `app/sources/`, and the pages know only these:
+
+| Interface | Answers | Sources |
+|---|---|---|
+| `Usual` | the species of an area and month, or of a region, with counts | `gbif`, always there |
+| `Live` | the latest report of each species around a place, with its date and spot | `ebird`, only with `EBIRD_API_KEY`; none otherwise |
+
+- **Without a key, nothing of eBird's API is called, stored or shown.** The app is complete without it.
+- **With a key**, Likely near me gets a *Seen lately* view: today's Near me, credited to eBird. The key belongs to whoever runs
+  the install, and so do eBird's terms: non-commercial use only, unless eBird agrees otherwise. The README and
+  `.env.example` say so next to the setting.
+- The two are never mixed: live reports don't change the likely list or the checklists, and stay in memory for 30 minutes as
+  now, never in the database.
+- eBird's species are matched to the list by scientific name, so no eBird codes need to be stored.
+- A source is one file with its own tests and its own credit line. No plug-in loader or settings page: two interfaces
+  don't need one.
+
+## 6. Regional checklists
 
 - `GET /checklists/{region}`: the region's species, with your photos taken there. A species you photographed there that isn't on
   the list is added.
@@ -66,41 +91,42 @@ GBIF is told the position rounded to about 1 km, the radius and the month. Nothi
 - Countries first. Regions (`PT-11`) need our codes matched to the areas GBIF uses (GADM), a table built by a script as in
   plan 0011. GBIF also has a continent filter, to be tried.
 
-## 6. Steps
+## 7. Steps
 
 One pull request each.
 
 | Step | What |
 |---|---|
 | 1 | Species list from an open source, with Portuguese names: compare the candidates, confirm their licences, import, match existing species |
-| 2 | `app/gbif.py`, `gbif_key` and `area_species`: ask, keep, refresh; tests never call GBIF |
-| 3 | Likely near me: API and page, replacing Near me |
-| 4 | Remove the eBird API: `ebird.py`, `EBIRD_API_KEY`, the old import and eBird codes |
+| 2 | `app/sources/gbif.py` (`Usual`), `gbif_key` and `area_species`: ask, keep, refresh; tests never call GBIF |
+| 3 | Likely near me: API and page |
+| 4 | `Live`, with eBird behind it as *Seen lately*; remove `import-taxonomy`'s eBird download and clear the stored eBird codes |
 | 5 | `GET /checklists/{region}` for countries, then regions |
 | 6 | Region picker in the Species tab, and *Feeling lucky?* |
 
-Until step 4 is merged the app still contains eBird API data and its non-commercial terms still apply. An install
-that already ran `import-taxonomy` must also run the new import.
+Until step 4 is merged, the species list and Near me still depend on the eBird API, and its non-commercial terms apply to
+every install. After it, they apply only to installs that set a key. An install that already ran `import-taxonomy` must
+also run the new import.
 
-## 7. Decisions
+## 8. Decisions
 
 | # | Decision | Alternative |
 |---|---|---|
-| D1 | eBird's API is removed | Kept as an option with your own key: live sightings stay, with two sources to maintain and licences to keep apart |
+| D1 | eBird's API is optional, for live sightings only | Removed: simpler, but self-hosters lose something they may use. Or an option for the species list too: two lists to keep in step |
 | D2 | Asked through the API when needed | The whole dataset downloaded: over a billion records |
 | D3 | Only eBird's dataset on GBIF | Every dataset there: more recent records, but mixed licences, some non-commercial |
 | D4 | The last 10 years | All years: more records, and birds that are gone |
 
-## 8. Questions for Matias
+## 9. Questions for Matias
 
-- **Q1.** Losing live sightings is the price: no "seen here yesterday". Fine to remove them entirely (D1)?
-- **Q2.** Portuguese names: if no open list is complete, show the English name where one is missing (proposed), or keep a
+- **Q1.** Portuguese names: if no open list is complete, show the English name where one is missing (proposed), or keep a
   list in the repository that people can correct?
-- **Q3.** The link to a species' page on eBird.org: keep it as an ordinary link (proposed; it needs a code, so it may become
+- **Q2.** The link to a species' page on eBird.org: keep it as an ordinary link (proposed; it needs a code, so it may become
   a search), or remove it?
 
-## 9. Not here
+## 10. Not here
 
-- **Sightings shared by Birdography's own users**, to add recent ones over time. It needs its own plan: strictly opt in,
+- **Sightings shared by Birdography's own users**, to add recent ones over time. It would be one more
+  `Live` source. It needs its own plan: strictly opt in,
   a licence users agree to, rounded positions, and nests and sensitive species hidden.
 - Importing your own eBird checklists from a CSV file (Phase 4): your data, not the API.
