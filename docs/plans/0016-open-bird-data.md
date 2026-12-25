@@ -1,6 +1,6 @@
 # Plan 0016: Open bird data, Likely near me and regional checklists
 
-Status: approved, step 1a built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
+Status: approved, steps 1a and part of 2 built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
 
 Birdography's own features move from the eBird API to data anyone may use for any purpose. Live eBird sightings stay as an
 option for installs with their own key. *Near me* becomes **Likely near me**: the
@@ -115,6 +115,13 @@ species have none. The list ships with the app, since both licences allow it, so
 AviList also gives Cornell's species codes under its own licence, so the codes stay, now from there, and D6's links need
 no other source. It has none for 28 species it draws differently from eBird, found by scientific name instead. It also
 joins some species eBird splits, such as Balearic and Yelkouan Shearwater, and Carrion and Hooded Crow.
+
+**Step 2, as built.** `species.gbif_key` isn't needed. GBIF's own list joins some of eBird's species, but it can also
+count by the name eBird gave (`verbatimScientificName`), and those match the species list better: 77 of the 10,829
+species in the whole dataset have another name there, among them the Eurasian Wren. `backend/app/ebird_names.csv` lists
+those 77 with their name in the species list, so all of them are found. Where the list joins two of eBird's species, such
+as Carrion and Hooded Crow, their reports are added up. Answers hold at most 1,000 species, so larger ones are fetched in
+parts.
 
 ## 8. Decisions
 

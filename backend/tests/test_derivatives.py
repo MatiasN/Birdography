@@ -3,7 +3,8 @@
 import io
 import logging
 
-from PIL import Image
+import pytest
+from PIL import Image, JpegImagePlugin
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -131,3 +132,40 @@ def test_undecodable_source_yields_no_thumbnail(client, caplog):
     assert [f["kind"] for f in photo["files"]] == ["original"]
     assert photo["files"][0]["width"] is None
     assert "cannot derive JPEG" in caplog.text
+
+
+def turned(fmt: str, size=(1600, 1200)) -> bytes:
+    """A picture stored on its side (EXIF orientation 6): upright, it is tall and its top is red."""
+    image = Image.new("RGB", size, "blue")
+    image.paste("red", (0, 0, size[0] // 2, size[1]))  # the left half as stored
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    buf = io.BytesIO()
+    image.save(buf, fmt, exif=exif)
+    return buf.getvalue()
+
+
+# Not HEIF: its rotation is in the container, where the decoder applies it, and the EXIF tag is to be ignored.
+@pytest.mark.parametrize("fmt", ["JPEG", "PNG", "WEBP", "TIFF"])
+def test_a_thumbnail_of_a_large_photo_is_upright(fmt):
+    source = storage.save(io.BytesIO(turned(fmt)), ".bin")
+    derived = derivatives.make_thumbnail(source.name)
+    assert (derived.width, derived.height) == (300, 400)
+    with Image.open(storage.path(derived.saved.name)) as image:
+        assert image.size == (300, 400) and 0x0112 not in image.getexif()
+        top, bottom = image.getpixel((150, 50)), image.getpixel((150, 350))
+    assert top[0] > 200 > top[2] and bottom[2] > 200 > bottom[0]
+
+
+def test_a_large_jpeg_is_decoded_at_a_reduced_size(monkeypatch):
+    decoded = []
+    load = JpegImagePlugin.JpegImageFile.load
+
+    def spy(self):
+        decoded.append(self.size)
+        return load(self)
+
+    monkeypatch.setattr(JpegImagePlugin.JpegImageFile, "load", spy)
+    source = storage.save(io.BytesIO(turned("JPEG", (6400, 4800))), ".jpg")
+    derivatives.make_thumbnail(source.name)
+    assert decoded[0] == (1600, 1200)
