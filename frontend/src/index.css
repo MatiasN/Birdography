@@ -90,6 +90,7 @@
 }
 
 :root {
+  color-scheme: light; /* what the browser draws itself: scrollbars, date pickers */
   --radius: 0.625rem;
   /* The phone's bottom tab bar, home indicator included: the bar, the page's bottom padding and the map's
      height all take it from here. */
@@ -125,6 +126,7 @@
 
 /* The same hues for a dark background: stone-950/900 surfaces, lighter emerald so it reads on them. */
 .dark {
+  color-scheme: dark;
   --background: oklch(0.147 0.004 49.25); /* stone-950 */
   --foreground: oklch(0.97 0.001 106.424); /* stone-100 */
   --card: oklch(0.216 0.006 56.043); /* stone-900 */
