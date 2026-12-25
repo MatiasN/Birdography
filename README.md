@@ -87,9 +87,9 @@ number of photos. Each has a page with its three names, when and where you photo
 </p>
 
 **Near me.** The species usually found around you at this time of year, or anywhere you search and in any month, the
-likeliest first, each marked as photographed or not yet; *Missing* leaves only those still to photograph. *Seen lately*
-shows what was reported to [eBird](https://ebird.org) in the last days, and where. That view needs a free eBird key, see
-[Near me](CONTRIBUTING.md#near-me).
+likeliest first, each marked as photographed or not yet; *Missing* leaves only those still to photograph. It needs no
+key or account. If you add your own free [eBird](https://ebird.org) key, *Seen lately* also shows what was reported in the last
+days, and where; eBird's terms then apply to you, non-commercial use only. See [Near me](CONTRIBUTING.md#near-me).
 
 <p align="center">
   <img src="docs/screenshots/near-me.webp" alt="The Near me tab: the species usually found around Faro in April, each photographed or not yet, beside a map, light theme" width="49%">
@@ -181,8 +181,7 @@ environment variables in `.env`, listed in [CONTRIBUTING.md → Settings](CONTRI
 apart from any real install; see [Dev stack](CONTRIBUTING.md#dev-stack). [CONTRIBUTING.md](CONTRIBUTING.md) also
 covers running the backend and frontend by hand, the API, migrations, tests (100% coverage on both sides) and the
 design decisions behind each part, written up in [docs/plans](docs/plans). The screenshots above come from the dev
-stack: `scripts/screenshots.sh` retakes them. The
-sightings of the Near me tab come from [eBird](https://ebird.org) (Cornell Lab of Ornithology). The bird photos in the dev stack and the screenshots are from Pixabay; the photographers
+stack: `scripts/screenshots.sh` retakes them. The bird photos in the dev stack and the screenshots are from Pixabay; the photographers
 are credited in [backend/devtools/samples/CREDITS.md](backend/devtools/samples/CREDITS.md).
 
 ## What's next

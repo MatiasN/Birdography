@@ -22,10 +22,7 @@ const FARO = "/near-me?lat=37.02&lon=-7.93&view=lately";
 const NEAR = "GET /near?lat=37.02&lon=-7.93&radius=25&days=14";
 const HERON = makeSighting({ photos: 2, cover_photo_id: 9, distance_km: 0.4, count: 1 });
 const HOOPOE = makeSighting({
-  species: {
-    ...makeSpecies({ id: 3, scientific_name: "Upupa epops", name_en: "Eurasian Hoopoe", name_pt: "Poupa" }),
-    ebird_code: "hoopoe",
-  },
+  species: makeSpecies({ id: 3, scientific_name: "Upupa epops", name_en: "Eurasian Hoopoe", name_pt: "Poupa" }),
   lat: 37.1,
   lon: -8,
   distance_km: 11.2,
@@ -61,6 +58,7 @@ const place = (id: number, name: string | null, rest = {}) => ({
 function open(path = "/near-me", extra: Routes = {}) {
   const calls = mockApi({
     "GET /photos/locations": { body: [] },
+    "GET /near/sources": { body: { live: true } },
     [NEAR]: { body: [HERON, HOOPOE] },
     [USUAL]: { body: { species: [BLACKBIRD, KITE, SNIPE], unlisted: 0 } satisfies Likely },
     ...extra,
@@ -105,7 +103,7 @@ describe("Near me: seen lately", () => {
     const { calls } = open();
     expect(screen.getByRole("heading", { name: "What's around you" })).toBeInTheDocument();
     expect(screen.queryByTestId("circle")).not.toBeInTheDocument();
-    await waitFor(() => expect(calls.map((c) => c.path)).toEqual(["/photos/locations"]));
+    await waitFor(() => expect(calls.map((c) => c.path).toSorted()).toEqual(["/near/sources", "/photos/locations"]));
   });
 
   it("lists what was reported, each marked as photographed or not yet", async () => {
@@ -175,11 +173,15 @@ describe("Near me: seen lately", () => {
     expect(await screen.findByText(/Nobody reported a bird/)).toBeInTheDocument();
   });
 
-  it("explains how to get a key when the server has none", async () => {
-    open(FARO, { [NEAR]: { status: 503, body: { detail: "This server has no eBird key", setup: true } } });
-    expect(await screen.findByRole("heading", { name: "One step left: an eBird key" })).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "ebird.org/api/keygen" })).toBeInTheDocument();
+  it.each([
+    ["has no live sightings", { body: { live: false } }],
+    ["doesn't say", { status: 500 }],
+  ])("shows what is usual instead when the server %s, and never asks for sightings", async (_, answer) => {
+    const { calls } = open(FARO, { "GET /near/sources": answer });
+    expect(await screen.findByRole("link", { name: "Common Blackbird" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Seen lately" })).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("eBird.org");
+    expect(calls.map((c) => c.path)).not.toContainEqual(expect.stringMatching(/^\/near\?/));
   });
 
   it("shows why eBird can't answer", async () => {
@@ -203,6 +205,7 @@ describe("Near me: seen lately", () => {
       "GET /near?lat=37.02&lon=-7.93&radius=10&days=14": failing.promise,
       "GET /near?lat=37.02&lon=-7.93&radius=50&days=14": { body: [HOOPOE] },
     });
+    await screen.findByRole("radio", { name: "Seen lately" });
     await userEvent.click(screen.getByRole("radio", { name: "10 km" }));
     await userEvent.click(screen.getByRole("radio", { name: "50 km" }));
     await loaded(1);

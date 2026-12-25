@@ -104,7 +104,7 @@ export const makePlace = (overrides: Partial<Place> = {}): Place => ({
 
 /** A species reported nearby, as `GET /near` answers. */
 export const makeSighting = (overrides: Partial<Sighting> = {}): Sighting => ({
-  species: { ...makeSpecies(), ebird_code: "graher1" },
+  species: makeSpecies(),
   photos: 0,
   cover_photo_id: null,
   seen_on: "2026-12-20",

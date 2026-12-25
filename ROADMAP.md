@@ -63,7 +63,7 @@ Turn the catalog into a field guide.
 
 Track what you still need to photograph.
 
-- [ ] Open bird data: the species list and sightings from sources free for any use (AviList or IOC, and eBird's yearly dataset on GBIF) instead of the eBird API, which becomes an optional source of live sightings for installs with their own key, see [plan 0016](docs/plans/0016-open-bird-data.md)
+- [x] Open bird data: the species list and sightings from sources free for any use (AviList and the IOC's Portuguese names, and eBird's yearly dataset on GBIF) instead of the eBird API, which becomes an optional source of live sightings for installs with their own key, see [plan 0016](docs/plans/0016-open-bird-data.md)
 - [x] "Likely near me", now what Near me shows first: the species usually found around a place in a given month, most reported first, each marked as photographed or not, see [plan 0016](docs/plans/0016-open-bird-data.md)
 - [ ] Regional checklists: the species expected in a continent, country or region, with rarities apart, see [plan 0016](docs/plans/0016-open-bird-data.md)
 - [ ] Species tab: pick a region and see the species you photographed there and the ones still missing

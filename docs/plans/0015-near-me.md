@@ -4,6 +4,9 @@ Status: built, decisions to confirm in the pull request · Roadmap: [Phase 2](..
 
 The species reported to eBird around a position lately, each marked as photographed or not yet.
 
+Changed since by [plan 0016](0016-open-bird-data.md): this is now the *Seen lately* view, shown only with a key, and
+species are matched by scientific name.
+
 ## 1. Where the sightings come from
 
 eBird's [recent nearby observations](https://documenter.getpostman.com/view/664302/S1ENwy59):
