@@ -36,6 +36,11 @@ camera, lens and settings, the file, and a small map to place a photo the camera
 have photographed there. The Catalogue groups by place, under country and region, or by species, and finds a place by
 name. Regions are worked out on your own server, from the photo's position.
 
+<p align="center">
+  <img src="docs/screenshots/places.webp" alt="The Catalogue grouped by place, under country and region, light theme" width="49%">
+  <img src="docs/screenshots/places-dark.webp" alt="The Catalogue grouped by place, under country and region, dark theme" width="49%">
+</p>
+
 **Upload.** Drop photos on the page or pick them from your phone. Each file shows its progress; two go at a time.
 Pick the species for the whole batch, or for one photo, while they upload, and add a species that isn't in the
 list yet on the spot. A RAW and its camera JPEG with the same name go up as one photo, the JPEG becoming the
@@ -65,12 +70,27 @@ you added by hand and later recognise can be merged into the real one, photos an
 **A page per species.** The Species tab shows every species you have photographed, in field-guide order or by date or
 number of photos. Each has a page with its three names, when and where you photographed it, and the photos.
 
-**On any screen, in your theme.** A sidebar on desktop, a bottom tab bar on phones, with large touch targets.
-Light, dark, or whatever your system uses, chosen on the profile page.
+<p align="center">
+  <img src="docs/screenshots/species.webp" alt="The Species tab with every species photographed, light theme" width="49%">
+  <img src="docs/screenshots/species-dark.webp" alt="The Species tab with every species photographed, dark theme" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/species-page.webp" alt="The page of the European Robin: its names, family, dates, regions and photos, light theme" width="49%">
+  <img src="docs/screenshots/species-page-dark.webp" alt="The page of the European Robin: its names, family, dates, regions and photos, dark theme" width="49%">
+</p>
 
 **Near me.** The species reported to [eBird](https://ebird.org) lately around you, or anywhere you search, each marked
 as photographed or not yet; *Missing* leaves only those still to photograph. It needs a free eBird key, see
 [Near me](CONTRIBUTING.md#near-me).
+
+<p align="center">
+  <img src="docs/screenshots/near-me.webp" alt="The Near me tab: species reported around Faro, each photographed or not yet, beside a map of where they were seen, light theme" width="49%">
+  <img src="docs/screenshots/near-me-dark.webp" alt="The Near me tab: species reported around Faro, each photographed or not yet, beside a map of where they were seen, dark theme" width="49%">
+</p>
+
+**On any screen, in your theme.** A sidebar on desktop, a bottom tab bar on phones, with large touch targets.
+Light, dark, or whatever your system uses, chosen on the profile page.
 
 ## On mobile
 
@@ -82,6 +102,11 @@ is around you on the map.
   <img src="docs/screenshots/catalogue-phone.webp" alt="The Catalogue on a phone" width="30%">
   <img src="docs/screenshots/photo-phone.webp" alt="A photo's details on a phone: species, when and how it was taken, and its position" width="30%">
   <img src="docs/screenshots/upload-phone.webp" alt="The Upload tab on a phone: a RAW+JPEG pair waiting for a decision, a JPEG already uploaded" width="30%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/places-phone.webp" alt="The Catalogue grouped by place on a phone" width="30%">
+  <img src="docs/screenshots/species-phone.webp" alt="The Species tab on a phone" width="30%">
+  <img src="docs/screenshots/near-me-phone.webp" alt="The Near me tab on a phone: a map of the sightings, and the species, photographed or not yet" width="30%">
 </p>
 
 ## Concepts
@@ -148,7 +173,7 @@ environment variables in `.env`, listed in [CONTRIBUTING.md → Settings](CONTRI
 apart from any real install; see [Dev stack](CONTRIBUTING.md#dev-stack). [CONTRIBUTING.md](CONTRIBUTING.md) also
 covers running the backend and frontend by hand, the API, migrations, tests (100% coverage on both sides) and the
 design decisions behind each part, written up in [docs/plans](docs/plans). The screenshots above come from the dev
-stack: `scripts/screenshots.sh` retakes them. Species names and taxonomy come from
+stack: `scripts/screenshots.sh` retakes them. The sightings in the Near me ones are made up. Species names and taxonomy come from
 [eBird](https://ebird.org) (Cornell Lab of Ornithology), downloaded by each install and not redistributed here, and so do the sightings of the Near me tab. The bird photos in the dev stack and the screenshots are from Pixabay; the photographers
 are credited in [backend/devtools/samples/CREDITS.md](backend/devtools/samples/CREDITS.md).
 

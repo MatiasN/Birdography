@@ -176,9 +176,11 @@ Then run Prettier and oxlint over the new file, and copy any `@custom-variant` i
 
 `docs/screenshots/` holds the README's screenshots of the real app. `scripts/screenshots.sh` retakes them from the
 running dev stack (`scripts/dev.sh up`) with the official Playwright Docker image, so no browser is installed on
-the host; it reads the stack's address and login from `.dev/config.env`. The Upload screenshots upload three small
-JPEGs to the dev account each run. `docs/design/` holds the mockups the Phase 1.5 pages were agreed on (plan 0007);
-they are frozen there, the HTML they were rendered from is gone (plan 0008 D13).
+the host; it reads the stack's address and login from `.dev/config.env`. With names
+(`scripts/screenshots.sh near-me`) it takes only those, in every version. The Upload screenshots upload three small JPEGs to the dev account each run, the
+Places ones name some of its places, and the Near me ones use made-up sightings, so no eBird key is needed.
+
+`docs/design/` holds the mockups the Phase 1.5 pages were agreed on (plan 0007); they are frozen there, the HTML they were rendered from is gone (plan 0008 D13).
 
 ### Backend outside Docker
 
