@@ -4,27 +4,27 @@ version = "0.1.0"
 requires-python = ">=3.15"
 dependencies = [
     "alembic>=1.14",
-    "fastapi>=0.162.3",
+    "fastapi>=0.168.4",
     "geoalchemy2>=0.21.0",
     "pillow>=13.0.0",
-    "pillow-heif>=1.8.1",
+    "pillow-heif>=1.9.0",
     "psycopg[binary]>=3.3.9",
     "pwdlib[argon2]>=0.4.2",
-    "pydantic-settings>=2.6",
+    "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
-    "python-multipart>=0.0.33",
-    "sqlalchemy>=2.1.8",
+    "python-multipart>=0.0.37",
+    "sqlalchemy>=2.1.10",
     "tzdata>=2026.6",
-    "tzfpy>=2.1.2",
+    "tzfpy>=2.2.0",
     "uvicorn[standard]>=0.54.0",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28",
+    "httpx>=0.29.0",
     "pytest>=8",
     "pytest-cov>=7.1.0",
-    "ruff>=0.17.4",
+    "ruff>=0.17.8",
 ]
 
 [tool.uv]
