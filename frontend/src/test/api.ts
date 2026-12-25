@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Photo, PhotoFile, Region, Species, User } from "@/api";
+import type { Photo, PhotoFile, Place, Region, Species, User } from "@/api";
 
 export type Answer = { status?: number; body?: unknown };
 /** An answer, one that arrives later (see `deferred`), or a function that throws, as fetch does on network errors. */
@@ -67,7 +67,9 @@ export function makePhoto(overrides: Partial<Photo> = {}): Photo {
     point_manual: false,
     region: null,
     species: [],
+    keywords: [],
     location_id: null,
+    location: null,
     files: [file("original"), file("thumbnail")],
     ...overrides,
   };
@@ -87,6 +89,15 @@ export const makeRegion = (overrides: Partial<Region> = {}): Region => ({
   country_code: "PT",
   country: "Portugal",
   continent: "Europe",
+  ...overrides,
+});
+
+export const makePlace = (overrides: Partial<Place> = {}): Place => ({
+  id: 5,
+  name: "Salreu",
+  lat: 40.735,
+  lon: -8.585,
+  region: makeRegion({ code: "PT-01", name: "Aveiro" }),
   ...overrides,
 });
 

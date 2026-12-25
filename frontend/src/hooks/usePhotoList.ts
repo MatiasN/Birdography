@@ -1,63 +1,62 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, type Photo } from "@/api";
 import { usePhotoParam } from "@/hooks/usePhotoParam";
-import { apiQuery, readFilters, writeFilters, type Filters } from "@/lib/filters";
 
 /** Photos per request: a multiple of every column count the grid uses (2 to 6). */
 export const PAGE = 60;
 
-/** What the list request gave for one set of filters (`key`); a newer filter makes it stale until its own answer. */
-type Result = { key: string; photos: Photo[]; more: boolean; error: string | null };
+/** What the list request gave for one `query`; a newer query makes it stale until its own answer. */
+type Result = { query: string; photos: Photo[]; more: boolean; error: string | null };
+
+const pagePath = (query: string, offset: number) =>
+  `/photos${query === "" ? "?" : `${query}&`}limit=${PAGE}&offset=${offset}`;
 
 /**
- * The photos matching `filters`, a page at a time, and the one that is open (`?photo=`): what a page needs to show
- * them with `PhotoGrid` and `PhotoPanel`. While the photos for new filters load, the previous ones stay.
+ * The photos matching the API's query parameters ("?species_id=4", "" for all; see `apiQuery`), a page at a time, and the one that is open (`?photo=`): what a page needs to show
+ * them with `PhotoGrid` and `PhotoPanel`. While the photos for a new query load, the previous ones stay.
  */
-export function usePhotoList(wanted: Filters) {
-  // The filters as text, so a new object with the same filters doesn't load the list again.
-  const key = writeFilters(new URLSearchParams(), wanted).toString();
-  const filters = useMemo(() => readFilters(new URLSearchParams(key)), [key]);
-
+export function usePhotoList(query: string) {
   const [result, setResult] = useState<Result | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [fetched, setFetched] = useState<Photo | null>(null);
   const { photoId, open, close } = usePhotoParam();
 
   const photos = result?.photos ?? [];
-  const loaded = result?.key === key;
+  const loaded = result?.query === query;
   const error = loaded ? result.error : null;
   const more = loaded && result.more;
 
   useEffect(() => {
     let current = true;
-    api<Photo[]>(`/photos${apiQuery(filters, { limit: PAGE, offset: 0 })}`).then(
-      (list) => current && setResult({ key, photos: list, more: list.length === PAGE, error: null }),
-      () => current && setResult({ key, photos: [], more: false, error: "Could not load the photos" }),
+    api<Photo[]>(pagePath(query, 0)).then(
+      (list) => current && setResult({ query, photos: list, more: list.length === PAGE, error: null }),
+      () => current && setResult({ query, photos: [], more: false, error: "Could not load the photos" }),
     );
     return () => {
       current = false;
     };
-  }, [filters, key]);
+  }, [query]);
 
   const loadMore = useCallback(() => {
     if (!more || loadingMore) return;
     setLoadingMore(true);
-    api<Photo[]>(`/photos${apiQuery(filters, { limit: PAGE, offset: photos.length })}`)
+    api<Photo[]>(pagePath(query, photos.length))
       .then(
         (list) =>
           setResult((shown) =>
-            shown?.key !== key
-              ? shown // the filters changed meanwhile
+            shown?.query !== query
+              ? shown // the query changed meanwhile
               : {
                   ...shown,
                   photos: [...shown.photos, ...list.filter((p) => !shown.photos.some((s) => s.id === p.id))],
                   more: list.length === PAGE,
                 },
           ),
-        () => setResult((shown) => (shown?.key === key ? { ...shown, error: "Could not load more photos" } : shown)),
+        () =>
+          setResult((shown) => (shown?.query === query ? { ...shown, error: "Could not load more photos" } : shown)),
       )
       .finally(() => setLoadingMore(false));
-  }, [more, loadingMore, key, filters, photos.length]);
+  }, [more, loadingMore, query, photos.length]);
 
   /** Show a photo as it is now, after a change to it. */
   const replace = useCallback((fresh: Photo) => {

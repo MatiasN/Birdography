@@ -7,12 +7,12 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import derivatives, exif, exiftool, storage, taxonomy, trash
+from app import derivatives, exif, exiftool, places, storage, taxonomy, trash
 from app.auth import create_user, password_problem, restore_user, set_password
 from app.config import settings
 from app.db import engine
 from app.models import Photo, PhotoFile, User
-from app.species import merge
+from app.species import merge, tag_from_keywords
 
 
 def drop_root() -> None:
@@ -45,6 +45,8 @@ def main():
     derived.add_argument("--photo", type=int, help="only this photo id")
     reread = commands.add_parser("reread-metadata", help="read EXIF again with ExifTool and update the catalog")
     reread.add_argument("--photo", type=int, help="only this photo id")
+    commands.add_parser("tag-from-keywords", help="give photos without a species those their keywords name")
+    commands.add_parser("group-photos", help="put photos that have a position and no place in one")
     verify = commands.add_parser("verify-files", help="check that every file in the catalog is on disk, intact")
     verify.add_argument("--checksums", action="store_true", help="also compare SHA-256 hashes (reads every file)")
     species = commands.add_parser("import-taxonomy", help="load or update the eBird species list (downloads it)")
@@ -89,6 +91,10 @@ def main():
         elif args.command == "verify-files":
             if verify_files(db, checksums=args.checksums):
                 raise SystemExit(1)
+        elif args.command == "tag-from-keywords":
+            print(f"{tag_from_keywords(db)} photos tagged")
+        elif args.command == "group-photos":
+            print(f"{places.group(db)} photos grouped")
         elif args.command == "merge-species":
             merge_species(db, args.source, args.target)
         elif args.command == "import-taxonomy":
@@ -168,8 +174,11 @@ def reread_metadata(db: Session, photo_id: int | None = None) -> int:
         exif.apply(photo, meta, keep_manual=True)
         if original.is_raw:
             original.width, original.height = exif.raw_dimensions(meta["exif"])
+        db.flush()
+        db.refresh(photo, ["lat", "lon"])
+        places.assign(db, photo, photo.lat, photo.lon)
+        db.commit()  # one by one: `assign` holds up the account's uploads until then
         updated += 1
-    db.commit()
     print(f"{updated} photos updated")
     return updated
 

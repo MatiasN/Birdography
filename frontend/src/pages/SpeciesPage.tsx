@@ -1,35 +1,22 @@
-import { ArrowLeftIcon, BirdIcon, ExternalLinkIcon, ImagesIcon, SearchXIcon } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { BirdIcon, ExternalLinkIcon, ImagesIcon, SearchXIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import BackLink from "@/components/BackLink";
 import EmptyState from "@/components/EmptyState";
 import ErrorAlert from "@/components/ErrorAlert";
+import Fact from "@/components/Fact";
 import PhotoGrid from "@/components/PhotoGrid";
 import PhotoPanel from "@/components/PhotoPanel";
 import { Button } from "@/components/ui/button";
 import { usePhotoList } from "@/hooks/usePhotoList";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
-import { apiQuery, catalogueLink, dayLabel, NO_FILTERS } from "@/lib/filters";
+import { catalogueLink, daysLabel } from "@/lib/filters";
 import { api, ApiError, plural, type RegionCount, type SpeciesCount, type SpeciesRecord } from "@/api";
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
-/** When the user photographed it: one day, the first and the last, or nothing without dates. */
-function days({ first_day: first, last_day: last }: SpeciesCount): string | null {
-  if (!first || !last) return null;
-  return first === last ? dayLabel(first) : `${dayLabel(first)} – ${dayLabel(last)}`;
-}
 
 /** What the page says about the species itself, and what the user's photos add up to. */
 function About({ species, mine, regions }: { species: SpeciesRecord; mine?: SpeciesCount; regions: RegionCount[] }) {
   const { name } = useSpeciesNames();
-  const photographed = mine && days(mine);
+  const photographed = mine && daysLabel(mine);
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -78,11 +65,11 @@ function About({ species, mine, regions }: { species: SpeciesRecord; mine?: Spec
 }
 
 function SpeciesPhotos({ species }: { species: SpeciesRecord }) {
-  const list = usePhotoList({ ...NO_FILTERS, species: [species.id] });
+  const query = `?species_id=${species.id}`;
+  const list = usePhotoList(query);
   const [mine, setMine] = useState<SpeciesCount>();
   const [regions, setRegions] = useState<RegionCount[]>([]);
 
-  const query = apiQuery({ ...NO_FILTERS, species: [species.id] });
   const load = useCallback(() => {
     // The answer also has the species photographed together with this one.
     void api<SpeciesCount[]>(`/photos/species${query}`).then(
@@ -98,7 +85,7 @@ function SpeciesPhotos({ species }: { species: SpeciesRecord }) {
   return (
     <div className="flex flex-1">
       <div className="flex min-w-0 flex-1 flex-col gap-5 p-4 md:p-6 xl:p-8">
-        <Back />
+        <BackLink to="/species">Your species</BackLink>
         <About species={species} mine={mine} regions={regions} />
         <ErrorAlert message={list.error} />
         {none && (
@@ -110,18 +97,6 @@ function SpeciesPhotos({ species }: { species: SpeciesRecord }) {
       </div>
       <PhotoPanel list={list} onChange={load} />
     </div>
-  );
-}
-
-function Back() {
-  return (
-    <Link
-      to="/species"
-      className="inline-flex items-center gap-1.5 self-start rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
-    >
-      <ArrowLeftIcon className="size-4" aria-hidden="true" />
-      Your species
-    </Link>
   );
 }
 
@@ -148,7 +123,7 @@ export default function SpeciesPage() {
   if (found.species) return <SpeciesPhotos key={id} species={found.species} />;
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 xl:p-8">
-      <Back />
+      <BackLink to="/species">Your species</BackLink>
       <ErrorAlert message={found.error} />
       {!found.error && (
         <EmptyState

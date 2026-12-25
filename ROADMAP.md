@@ -52,11 +52,11 @@ Turn the catalog into a field guide.
 
 - [x] Built-in species list: the eBird taxonomy loaded with English, Portuguese and scientific names, eBird code and taxonomic order, so the upload picker and the Species and Near me tabs know every species, not only the ones already photographed; downloaded by `import-taxonomy` (eBird's terms rule out shipping it), searched with your species first, a profile setting for which name comes first, and hand-added species mergeable into eBird ones, see [plan 0009](docs/plans/0009-real-sample-photos-and-ebird-taxonomy.md)
 - [x] Regions for every photo: continent, country and region (state, district) worked out from its position, using eBird region codes so they match the checklists of Phase 3; a region filter in the Catalogue, see [plan 0011](docs/plans/0011-regions-for-every-photo.md)
-- [ ] Group photos into location stops
-- [ ] Catalogue grouping: group by location (continent, country or region, then stop) or by species
-- [ ] Stop detail: all species photographed at a stop
+- [x] Group photos into location stops, called places in the app: within 1 km, named, renamed and merged by you, see [plan 0013](docs/plans/0013-places-and-grouping.md)
+- [x] Catalogue grouping: group by location (continent, country or region, then stop) or by species, under the filters, see [plan 0013](docs/plans/0013-places-and-grouping.md)
+- [x] Stop detail: all species photographed at a stop, its map, visits and photos, see [plan 0013](docs/plans/0013-places-and-grouping.md)
 - [x] Species page: photos and names in all three languages, with when and where you photographed it; the Species tab lists the species you have photographed, see [plan 0012](docs/plans/0012-species-pages.md)
-- [ ] Location search
+- [x] Location search: by the name of a place, its region or country, see [plan 0013](docs/plans/0013-places-and-grouping.md)
 - [ ] Near me tab: species likely around your position or a searched place (recent eBird observations; eBird API key in `.env`, results cached), each marked as photographed or not yet
 
 ## Phase 3: Gap tracking
@@ -74,7 +74,8 @@ Track what you still need to photograph.
 
 Make it fast and useful in the field.
 
-- [ ] Lightroom keywords on upload: read the keywords Lightroom saves into a photo, flat or nested (`dc:subject`, `lr:hierarchicalSubject`), or into the `.xmp` file beside a RAW; match them to species by English, Portuguese or scientific name, tag the photo with the matches, and list the keywords that look like a species but match none for you to resolve
+- [x] Lightroom keywords on upload: read the keywords Lightroom saves into a photo, flat or nested (`dc:subject`, `lr:hierarchicalSubject`), match them to species by English, Portuguese or scientific name, tag the photo with the matches and show the others in its details, see [plan 0014](docs/plans/0014-species-from-keywords.md)
+- [ ] Lightroom keywords of RAW files: upload the `.xmp` file beside a RAW with it, paired by name, and read its keywords the same way; American English names too, so "Gray Heron" matches
 - [ ] API access for other tools: personal access tokens, created and revoked on the profile page, and endpoints to look up a photo by its content hash and read or set its species, so a photo editor can keep its tags in step with Birdography
 - [ ] eBird CSV import/export; the import also fills `ebird_code` and `taxon_order` on species, and brings in your checklist history so locations and target species are filled in
 - [ ] PWA: offline cache, install to home screen

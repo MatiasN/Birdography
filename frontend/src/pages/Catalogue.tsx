@@ -6,16 +6,30 @@ import FilterBar from "@/components/FilterBar";
 import ErrorAlert from "@/components/ErrorAlert";
 import PhotoGrid from "@/components/PhotoGrid";
 import PhotoPanel from "@/components/PhotoPanel";
+import PlacesView from "@/components/PlacesView";
+import Segmented, { type SegmentedOption } from "@/components/Segmented";
+import SpeciesView from "@/components/SpeciesView";
 import { Button } from "@/components/ui/button";
 import { usePhotoList } from "@/hooks/usePhotoList";
 import { apiQuery, hasFilters, NO_FILTERS, readFilters, writeFilters, type Filters } from "@/lib/filters";
 import { api, plural, type Camera, type RegionCount, type Species, type Summary } from "@/api";
 
+type View = "photos" | "places" | "species";
+
+/** What the Catalogue shows for the filters: the photos, or the places or species they are of (`?view=`). */
+const VIEWS: SegmentedOption<View>[] = [
+  { value: "photos", label: "Photos" },
+  { value: "places", label: "Places" },
+  { value: "species", label: "Species" },
+];
+
 export default function Catalogue() {
   const [params, setParams] = useSearchParams();
   const filters = readFilters(params);
   const filtering = hasFilters(filters);
-  const list = usePhotoList(filters);
+  const query = apiQuery(filters); // "" without filters
+  const list = usePhotoList(query);
+  const view = VIEWS.find(({ value }) => value === params.get("view"))?.value ?? "photos";
   const { photos, loaded, error } = list;
 
   const [total, setTotal] = useState<Summary | null>(null);
@@ -27,13 +41,22 @@ export default function Catalogue() {
   /** A filter change is a new history entry, so Back undoes it; the open photo stays open. */
   const setFilters = useCallback((next: Filters) => setParams((now) => writeFilters(now, next)), [setParams]);
 
+  /** Another view is a new history entry too, without the photo that was open. */
+  const setView = (next: View) =>
+    setParams((now) => {
+      const changed = new URLSearchParams(now);
+      changed.delete("photo");
+      if (next === "photos") changed.delete("view");
+      else changed.set("view", next);
+      return changed;
+    });
+
   useEffect(() => {
     void api<Summary>("/photos/summary").then(setTotal, () => undefined);
     void api<Camera[]>("/photos/cameras").then(setCameras, () => undefined);
     void api<RegionCount[]>("/photos/regions").then(setRegions, () => undefined);
   }, []);
 
-  const query = apiQuery(filters); // "" without filters
   useEffect(() => {
     if (!query) return undefined;
     let current = true;
@@ -97,6 +120,11 @@ export default function Catalogue() {
             count={count}
           />
         )}
+        {!(empty && !filtering) && (
+          <div className="md:w-80">
+            <Segmented options={VIEWS} value={view} onChange={setView} label="Group by" />
+          </div>
+        )}
         {count && <p className="text-sm text-muted-foreground md:hidden">{count}</p>}
 
         <ErrorAlert message={error} />
@@ -133,7 +161,9 @@ export default function Catalogue() {
           </EmptyState>
         )}
 
-        <PhotoGrid list={list} />
+        {view === "photos" && <PhotoGrid list={list} />}
+        {!empty && view === "places" && <PlacesView query={query} />}
+        {!empty && view === "species" && <SpeciesView query={query} />}
       </div>
 
       <PhotoPanel list={list} />

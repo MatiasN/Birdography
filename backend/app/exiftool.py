@@ -79,8 +79,14 @@ def metadata(path: Path) -> dict:
     """All tags with group-1 prefixes (`EXIF:DateTimeOriginal`, `GPS:GPSLatitude`), numeric values unconverted."""
     (row,) = json.loads(_run("-j", "-n", "-G1", "--", str(path)))
     row.pop("SourceFile", None)
-    # PostgreSQL rejects NUL characters inside jsonb strings.
-    return {k: v.replace("\x00", "") if isinstance(v, str) else v for k, v in row.items()}
+    return {key: _without_nul(value) for key, value in row.items()}
+
+
+def _without_nul(value):
+    """PostgreSQL rejects NUL characters inside jsonb strings; a tag with several values is a list."""
+    if isinstance(value, list):
+        return [_without_nul(item) for item in value]
+    return value.replace("\x00", "") if isinstance(value, str) else value
 
 
 def _run(*args: str) -> bytes:

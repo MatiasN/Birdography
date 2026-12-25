@@ -45,6 +45,11 @@ export const speciesOtherNames = (species: Species, language: NameLanguage = "en
 /** A region of a country (a district, state or province), or a country that has none, under its eBird code. */
 export type Region = { code: string; name: string; country_code: string; country: string; continent: string };
 
+/** A place where the user takes photos, made from the photos' positions; without a name until the user gives one. */
+export type Place = { id: number; name: string | null; lat: number; lon: number; region: Region | null };
+
+export const placeName = (place: Pick<Place, "name">) => place.name ?? "Unnamed place";
+
 export type Photo = {
   id: number;
   uploaded_at: string;
@@ -66,7 +71,11 @@ export type Photo = {
   /** Worked out from the position; null without one, and out at sea. */
   region: Region | null;
   species: Species[];
+  /** Saved into the file by an editor such as Lightroom, without those that name one of `species`. */
+  keywords: string[];
   location_id: number | null;
+  /** The place it belongs to; null without a position, or taken out of its place. */
+  location: Pick<Place, "id" | "name"> | null;
   files: PhotoFile[];
 };
 
@@ -92,6 +101,9 @@ export type SpeciesCount = {
   first_day: string | null; // YYYY-MM-DD, on the camera's clock
   last_day: string | null;
 };
+
+/** A place with the photos taken there, from /photos/locations. */
+export type PlaceCount = Omit<SpeciesCount, "species"> & { location: Place; species: number };
 
 /** "1 photo", "12 photos". */
 export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;

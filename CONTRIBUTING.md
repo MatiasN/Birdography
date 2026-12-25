@@ -295,7 +295,7 @@ the restored install has been checked. The dev stack's data is disposable: `scri
 
 ## Catalogue filters
 
-`GET /photos`, `/photos/points`, `/photos/summary`, `/photos/species` and `/photos/regions` take the same filters, combined with AND:
+`GET /photos`, `/photos/points`, `/photos/summary`, `/photos/species`, `/photos/locations` and `/photos/regions` take the same filters, combined with AND:
 
 | Parameter | Matches |
 |---|---|
@@ -304,11 +304,12 @@ the restored install has been checked. The dev stack's data is disposable: `scri
 | `date_from`, `date_to` | the day on the camera's clock (`taken_at_local`), both days included |
 | `taken_from`, `taken_to` | the instant (`taken_at`), for API clients |
 | `located` | `true` with a position, `false` without |
+| `location_id` | a place, as listed by `GET /photos/locations` |
 | `region` | a region (`PT-11`), or a country with all its regions (`PT`), as listed by `GET /photos/regions` |
 
 `GET /photos/summary` answers `{photos, species}` for the filters. `GET /photos/species` lists the species of the
 matching photos in taxonomic order, with how many photos each has, the newest one and the first and last day; a photo
-of two species counts for both. `GET /photos/regions` lists where they were taken, with counts. `GET /photos/cameras` lists the user's cameras
+of two species counts for both. `GET /photos/locations` does the same for places, the latest visited first. `GET /photos/regions` lists where they were taken, with counts. `GET /photos/cameras` lists the user's cameras
 as `{make, model, photos}`, most used first. Brand and model come from EXIF `Make` and `Model`, with the
 brand written as people know it (`NIKON CORPORATION` → Nikon) and dropped from the model (`NIKON Z 8` → Z 8); the
 list is `BRANDS` in `app/exif.py`.
@@ -326,9 +327,19 @@ uv run --script scripts/build_regions.py    # downloads about 41 MB; the same in
 
 After changing the data, add a migration that updates `regions` and the photos' `region_code`. Sources, accuracy and decisions: [plan 0011](docs/plans/0011-regions-for-every-photo.md).
 
+## Places
+
+A photo with a position belongs to a place, a row of `locations`: the user's nearest one within 1 km, or a new one without a name. `app/places.py` decides when the position is written, and a place never moves afterwards. `PATCH /photos/{id}` with a `location_id` (or null) puts a photo elsewhere for good (`location_manual`). Places are named with `PATCH /locations/{id}` and joined with `POST /locations/{id}/merge-into/{target}`. Photos from before there were places get theirs with:
+
+```bash
+python -m app.cli group-photos
+```
+
+Decisions: [plan 0013](docs/plans/0013-places-and-grouping.md).
+
 ## Uploads
 
-`POST /photos` takes one file per request. The type is detected from the content, never the file name: unsupported content gets 415, files over the limit 413, a file already uploaded by anyone 409 (with `photo_id` when it is the user's own photo and not in the trash). An optional `species_ids` form field (repeatable) sets the photo's species in the same request; an unknown one gets 400 and nothing is stored. For a RAW+JPEG pair, the camera JPEG goes in the optional `companion` field: it becomes the photo's `preview` with its metadata removed (orientation kept). The main file must then be RAW (else 400) and the companion a JPEG (else 415) under the non-RAW limit (else 413). The Upload tab pairs files by name (`DSC_0001.NEF` + `DSC_0001.JPG`, any case) and, before sending, compares the two files' `DateTimeOriginal` (with its sub-second part), `Make` and `Model`, read in the browser by `src/lib/exif.ts` (JPEG, TIFF-based RAWs, CR3, RAF). A pair that looks like two shots waits, with a notice, until the user uploads it as a pair anyway or separates it; when the files can't be compared it says so and goes ahead. The server runs the same comparison (`exif.pair_warning`) and only logs a mismatch, storing the pair as sent. ExifTool tells the TIFF-based RAW formats (NEF, ARW, DNG, PEF…) apart from plain TIFF; it trusts the extension for those, so detection runs on an extension-less temp file under `UPLOAD_DIR/.tmp`.
+`POST /photos` takes one file per request. The type is detected from the content, never the file name: unsupported content gets 415, files over the limit 413, a file already uploaded by anyone 409 (with `photo_id` when it is the user's own photo and not in the trash). An optional `species_ids` form field (repeatable) sets the photo's species in the same request; an unknown one gets 400 and nothing is stored. Without it, species come from the file's [keywords](#keywords). For a RAW+JPEG pair, the camera JPEG goes in the optional `companion` field: it becomes the photo's `preview` with its metadata removed (orientation kept). The main file must then be RAW (else 400) and the companion a JPEG (else 415) under the non-RAW limit (else 413). The Upload tab pairs files by name (`DSC_0001.NEF` + `DSC_0001.JPG`, any case) and, before sending, compares the two files' `DateTimeOriginal` (with its sub-second part), `Make` and `Model`, read in the browser by `src/lib/exif.ts` (JPEG, TIFF-based RAWs, CR3, RAF). A pair that looks like two shots waits, with a notice, until the user uploads it as a pair anyway or separates it; when the files can't be compared it says so and goes ahead. The server runs the same comparison (`exif.pair_warning`) and only logs a mismatch, storing the pair as sent. ExifTool tells the TIFF-based RAW formats (NEF, ARW, DNG, PEF…) apart from plain TIFF; it trusts the extension for those, so detection runs on an extension-less temp file under `UPLOAD_DIR/.tmp`.
 
 Each photo stores up to three files: the `original`, a JPEG `preview` for formats browsers cannot show (RAW, HEIC, TIFF) and a 400 px `thumbnail`. Derived files keep only the orientation, no GPS or other metadata. If a preview or thumbnail cannot be made the upload still succeeds and the file endpoint falls back to the original. Regenerate missing ones with:
 
@@ -421,6 +432,16 @@ python -m app.cli reread-metadata [--photo ID]
 It rewrites the metadata columns from the stored originals, and the width and height of RAW originals, keeps dates and positions the user set by hand and skips photos whose original is missing.
 
 RAW width and height are the visible image, as the camera's own JPEG would be, not the sensor size with its margins: they come from `DefaultCropSize` (DNG, newer ARW), Nikon's `CropArea`, the EXIF image size, and only then ExifTool's `ImageSize`. Other formats get their dimensions from Pillow.
+
+### Keywords
+
+Keywords an editor saved into the file (`XMP-dc:Subject`, `XMP-lr:HierarchicalSubject`, `IPTC:Keywords`) are read from `photos.exif` by `app/keywords.py`. A photo uploaded without `species_ids` gets the species they name: `species.from_keywords` compares whole keywords with the three names, ignoring case, accents and hyphens. The API lists the rest as the photo's `keywords`. For photos uploaded before, or before `import-taxonomy`, give those without a species theirs with:
+
+```bash
+python -m app.cli tag-from-keywords
+```
+
+Limits and decisions: [plan 0014](docs/plans/0014-species-from-keywords.md).
 
 ### Time zone of the taken date
 

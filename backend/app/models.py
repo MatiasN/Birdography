@@ -22,6 +22,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column, relationship
 
+from app import keywords
+
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
     "uq": "uq_%(table_name)s_%(column_0_name)s",
@@ -67,16 +69,21 @@ class Species(Base):
 
 
 class Location(Base):
+    """A place where the user takes photos (a "stop"), made from their positions by `app/places.py` or by hand."""
+
     __tablename__ = "locations"
     __table_args__ = (Index("ix_locations_point", "point", postgresql_using="gist"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    name: Mapped[str] = mapped_column(String(200))
+    name: Mapped[str | None] = mapped_column(String(200))  # None until the user names a place made from photos
     point: Mapped[WKBElement] = mapped_column(Geography("POINT", srid=4326, spatial_index=False))
     lat: Mapped[float] = column_property(func.ST_Y(cast(point, Geometry(srid=4326))))
     lon: Mapped[float] = column_property(func.ST_X(cast(point, Geometry(srid=4326))))
+    region_code: Mapped[str | None] = mapped_column(ForeignKey("regions.code"))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    region: Mapped[Region | None] = relationship(lazy="joined")
 
 
 class Region(Base):
@@ -136,6 +143,8 @@ class Photo(Base):
     # The region at `point`, or the country where it has no regions; `exif.set_point` keeps the two together.
     region_code: Mapped[str | None] = mapped_column(ForeignKey("regions.code"), index=True)
     location_id: Mapped[int | None] = mapped_column(ForeignKey("locations.id", ondelete="SET NULL"), index=True)
+    # The user put the photo in its place (or in none), so its position no longer decides.
+    location_manual: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
 
     location: Mapped[Location | None] = relationship(lazy="joined")
@@ -153,11 +162,19 @@ class Photo(Base):
         return [link.species for link in self.species_links if link.species.deleted_at is None]
 
     @property
+    def active_location(self) -> Location | None:
+        """The location, or None while it is in the trash."""
+        return self.location if self.location is not None and self.location.deleted_at is None else None
+
+    @property
     def active_location_id(self) -> int | None:
-        """The location id, or None while the location is in the trash."""
-        if self.location is None or self.location.deleted_at is not None:
-            return None
-        return self.location_id
+        return self.active_location and self.location_id
+
+    @property
+    def keywords(self) -> list[str]:
+        """The keywords in the file that aren't the name of one of the photo's species."""
+        names = {n.casefold() for s in self.species for n in (s.scientific_name, s.name_en, s.name_pt) if n}
+        return [word for word in keywords.read(self.exif or {}) if word.casefold() not in names]
 
     def file(self, kind: str) -> PhotoFile | None:
         return next((f for f in self.files if f.kind == kind), None)
