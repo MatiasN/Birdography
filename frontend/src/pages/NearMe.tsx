@@ -11,7 +11,16 @@ import Segmented, { type SegmentedOption } from "@/components/Segmented";
 import { Button } from "@/components/ui/button";
 import { useAnswer } from "@/hooks/useAnswer";
 import { useMyPosition } from "@/hooks/useMyPosition";
-import { listed, readNear, writeNear, type Likely, type Near, type Sighting, type View } from "@/lib/near";
+import {
+  listed,
+  readNear,
+  writeNear,
+  type Likely,
+  type Near,
+  type Sighting,
+  type Sources,
+  type View,
+} from "@/lib/near";
 
 const VIEWS: SegmentedOption<View>[] = [
   { value: "usual", label: "Usual" },
@@ -22,7 +31,7 @@ const VIEWS: SegmentedOption<View>[] = [
 export default function NearMe() {
   const [params, setParams] = useSearchParams();
   const near = readNear(params);
-  const { position, radius, days, month, view } = near;
+  const { position, radius, days, month } = near;
 
   const set = useCallback(
     (changes: Partial<Near>) => setParams((now) => writeNear({ ...readNear(now), ...changes })),
@@ -31,9 +40,14 @@ export default function NearMe() {
   const look = useCallback((where: NonNullable<Near["position"]>) => set({ position: where }), [set]);
   const { locate, locating, problem } = useMyPosition(look);
 
+  // Until the server says whether it has live sightings, a link to them waits; without any, it shows what is usual.
+  const sources = useAnswer<Sources>("/near/sources");
+  const live = sources?.data?.live === true;
+  const view = sources && !live ? "usual" : near.view;
+
   const area = position && `lat=${position.lat}&lon=${position.lon}&radius=${radius}`;
   const likely = useAnswer<Likely>(area && view === "usual" ? `/near/likely?${area}&month=${month}` : null);
-  const lately = useAnswer<Sighting[]>(area && view === "lately" ? `/near?${area}&days=${days}` : null);
+  const lately = useAnswer<Sighting[]>(area && live && view === "lately" ? `/near?${area}&days=${days}` : null);
 
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 xl:p-8">
@@ -62,7 +76,9 @@ export default function NearMe() {
         <div className="flex min-w-0 flex-col gap-4">
           {position ? (
             <>
-              <Segmented label="Species" options={VIEWS} value={view} onChange={(next) => set({ view: next })} />
+              {live && (
+                <Segmented label="Species" options={VIEWS} value={view} onChange={(next) => set({ view: next })} />
+              )}
               {view === "usual" ? (
                 <LikelyView near={near} set={set} answer={likely} />
               ) : (

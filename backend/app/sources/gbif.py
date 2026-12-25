@@ -4,17 +4,14 @@ It needs no key. GBIF is told the area and the month, and nothing about the user
 there today: the dataset comes out once a year and ends with the year before.
 """
 
-import csv
-import functools
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
 from datetime import date
-from pathlib import Path
 
-from app.sources import SourceError
+from app.sources import SourceError, listed_name
 
 SEARCH = "https://api.gbif.org/v1/occurrence/search"
 DATASET = "4fa7b334-ce0d-4e88-aaae-2e0c138d049e"
@@ -22,7 +19,6 @@ ATTRIBUTION = "eBird Observation Dataset, Cornell Lab of Ornithology, via GBIF (
 YEARS = 10
 PAGE = 1000  # the most names GBIF puts in one answer
 TIMEOUT = 20  # seconds
-NAMES = Path(__file__).parents[1] / "ebird_names.csv"
 
 
 def around(lat: float, lon: float, radius_km: int, month: int) -> dict[str, int]:
@@ -43,26 +39,17 @@ def _species(**area) -> dict[str, int]:
         "facetLimit": PAGE,
         "limit": 0,  # only the counts, not the reports
     } | area
-    names = _names()
     found: Counter[str] = Counter()
     try:
         while True:
             page = _get(f"{SEARCH}?{urllib.parse.urlencode(query)}")["facets"][0]["counts"]
             for row in page:
-                found[names.get(row["name"], row["name"])] += row["count"]
+                found[listed_name(row["name"])] += row["count"]  # two of eBird's species can be one
             if len(page) < PAGE:
                 return dict(found.most_common())
             query["facetOffset"] = query.get("facetOffset", 0) + PAGE
     except (IndexError, KeyError, TypeError, ValueError) as err:
         raise SourceError("GBIF sent an answer Birdography doesn't understand") from err
-
-
-@functools.cache
-def _names() -> dict[str, str]:
-    """The species list's name of each species eBird calls something else, both in lower case. Two of eBird's species
-    can be one in the list: their reports are added up."""
-    with NAMES.open(encoding="utf-8", newline="") as file:
-        return {row["ebird_name"].lower(): row["scientific_name"].lower() for row in csv.DictReader(file)}
 
 
 def _get(url: str):

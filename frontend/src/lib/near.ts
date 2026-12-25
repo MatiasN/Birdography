@@ -2,8 +2,8 @@ import type { Species } from "@/api";
 
 /** One species reported to eBird around a position, with its latest sighting, from `GET /near`. */
 export type Sighting = {
-  /** `id` is null for a species that isn't in the list, as before the eBird species list is imported. */
-  species: Omit<Species, "id"> & { id: number | null; ebird_code: string };
+  /** `id` is null for a species that isn't in the list, as before the list is loaded. */
+  species: Omit<Species, "id"> & { id: number | null };
   photos: number;
   cover_photo_id: number | null;
   seen_on: string; // YYYY-MM-DD, the observer's day
@@ -14,6 +14,9 @@ export type Sighting = {
   hotspot: string | null;
   hotspot_id: string | null;
 };
+
+/** What `GET /near/sources` answers: whether this server can tell what was seen lately. */
+export type Sources = { live: boolean };
 
 /** What `GET /near/likely` answers: the species usually found around a position in a month, the most reported first. */
 export type Likely = {

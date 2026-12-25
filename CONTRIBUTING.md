@@ -220,7 +220,7 @@ In `.env` or the environment. A test (`tests/test_config.py`) fails when a backe
 | `BACKGROUND_DERIVATIVES_MB` | 20 | above this size, previews and thumbnails are generated after the upload response |
 | `EXIFTOOL_PATH` | `exiftool` | ExifTool binary, looked up on `PATH` |
 | `TRASH_DAYS` | 30 | trash retention |
-| `EBIRD_API_KEY` | empty | this installation's own eBird key, for the [Near me](#near-me) tab; free at https://ebird.org/api/keygen |
+| `EBIRD_API_KEY` | empty | this installation's own eBird key, for *Seen lately* in the [Near me](#near-me) tab; empty: not shown, and eBird is never called |
 
 **Docker Compose and the frontend container**
 
@@ -427,21 +427,26 @@ public API for the counts in eBird's yearly open dataset; no key is needed.
 `app/usual.py` keeps each answer in the `area_species` table, by place (rounded to about a kilometre), radius and month,
 without saying who asked. After 90 days it asks again, and uses the old answer when GBIF can't be reached.
 
-Species are matched by scientific name. `app/ebird_names.csv` has the ones eBird names differently from the species list;
+Species are matched by scientific name. `app/sources/ebird_names.csv` has the ones eBird names differently from the species list;
 after changing the list, a test says which of its rows no longer fit, and a migration should empty `area_species`, whose
 answers have the old names. The tests never call GBIF: they replace `urlopen`.
 
 ## Near me
 
-The tab's *Usual* view shows the [usual species](#usual-species); this section is about *Seen lately*.
+The tab shows the [usual species](#usual-species). With an eBird key it also has *Seen lately*: the species reported in
+the last days, and where.
 
-`GET /near?lat=&lon=&radius=&days=` lists the species reported to eBird around a position with the user's photos of each
-(`app/near.py`, `app/ebird.py`; [plan 0015](docs/plans/0015-near-me.md)). It needs `EBIRD_API_KEY`: get a free key at
-https://ebird.org/api/keygen, put it in `.env` and run `docker compose up -d` (a plain `restart` doesn't read `.env` again). In the
-dev stack it goes in `.dev/config.env`. Without a key it answers 503 with `"setup": true`, and 502 with a reason when eBird can't
-be reached or refuses the key.
+**The key is optional, and yours.** Get a free one at https://ebird.org/api/keygen, put it in `.env` as `EBIRD_API_KEY` and
+run `docker compose up -d` (a plain `restart` doesn't read `.env` again). In the dev stack it goes in `.dev/config.env`.
+eBird's terms then apply to your install: non-commercial use only, unless eBird agrees otherwise. Without a key the app
+never calls eBird's API, and nothing else depends on it.
 
-Answers are cached in the backend's memory for 30 minutes. The tests never call eBird: they replace `urlopen`.
+`GET /near/sources` says whether there are live sightings, and `GET /near?lat=&lon=&radius=&days=` lists them with the
+user's photos of each species (`app/near.py`, `app/sources/ebird.py`; [plan 0015](docs/plans/0015-near-me.md)). It answers
+503 without a key, and 502 with a reason when eBird can't be reached or refuses the key. Species are matched as the usual
+ones are, by scientific name.
+
+Answers are cached in the backend's memory for 30 minutes, and never stored. The tests never call eBird: they replace `urlopen`.
 
 "Use my position" only works over HTTPS or on `localhost`; browsers refuse it on other addresses. For a phone, see
 [HTTPS with Tailscale](#https-with-tailscale).
