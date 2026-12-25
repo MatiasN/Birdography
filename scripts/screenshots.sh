@@ -1,10 +1,11 @@
 #!/bin/sh
 # Screenshots of the real app for the README, into docs/screenshots/*.webp, taken from the dev stack
-# (scripts/dev.sh up, with its seeded photos). Uses the official Playwright image, so no browser is installed on
+# (scripts/dev.sh up, with its seeded photos). `scripts/screenshots.sh near-me species` takes only those. Uses the official Playwright image, so no browser is installed on
 # the host; the container shares the host network to reach the stack. Needs Docker and the dev stack running.
 #
 # The Upload screenshots show a RAW+JPEG pair that is held (never sent) and one small JPEG that is uploaded, so
-# each run adds three photos to the dev account. `scripts/dev.sh seed --replace` puts the account back as it was.
+# each run adds three photos to the dev account. The Places ones name some of its places. The Near me ones answer
+# with made-up sightings, so they need no eBird key. `scripts/dev.sh seed --replace` puts the account back as it was.
 set -eu
 
 PLAYWRIGHT_VERSION=1.65.1
@@ -56,4 +57,4 @@ docker run --rm --init --network host \
   -w /repo/scripts \
   "mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble" \
   sh -c "npm install --silent --no-audit --no-fund --prefix /tmp/pw playwright@${PLAYWRIGHT_VERSION} >/dev/null \
-         && node screenshots.mjs"
+         && exec node screenshots.mjs \"\$@\"" screenshots "$@"
