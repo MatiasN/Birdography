@@ -1,0 +1,110 @@
+"""The checklist of a country (plan 0016 step 5). GBIF itself is never called."""
+
+import pytest
+
+from app import usual
+from app.sources import SourceError
+from tests.conftest import login, make_jpeg
+
+LISBON, MADEIRA, BADAJOZ = (38.72, -9.14), (32.75, -17.0), (38.88, -6.97)
+
+
+@pytest.fixture
+def reports(monkeypatch):
+    """What GBIF has for the country; the countries asked are in `reports.asked`."""
+
+    class Reports(dict):
+        asked: list = []
+
+    reports = Reports()
+    reports.asked = []
+
+    def country(db, code):
+        reports.asked.append(code)
+        return dict(reports)
+
+    monkeypatch.setattr(usual, "country", country)
+    return reports
+
+
+def add(client, scientific, order=None):
+    body = {"scientific_name": scientific, "name_en": scientific, "taxon_order": order}
+    return client.post("/species", json=body).json()["id"]
+
+
+def upload(client, species, position=LISBON):
+    files = {"file": ("bird.jpg", make_jpeg(lat=position[0], lon=position[1]), "image/jpeg")}
+    return client.post("/photos", files=files, data={"species_ids": [str(species)]}).json()["id"]
+
+
+def rows(client, code="PT") -> dict[str, tuple[bool, int]]:
+    answer = client.get(f"/checklists/{code}").raise_for_status().json()
+    return {row["species"]["scientific_name"]: (row["rare"], row["photos"]) for row in answer["species"]}
+
+
+@pytest.mark.exiftool
+def test_the_species_of_a_country_with_my_photos_taken_there(client, reports):
+    blackbird, heron, kite = add(client, "Turdus merula", 3), add(client, "Ardea cinerea", 1), add(client, "Milvus", 2)
+    upload(client, heron)
+    newest = upload(client, heron, MADEIRA)  # another region of the country
+    upload(client, kite, BADAJOZ)  # another country
+    upload(login("other@example.com"), blackbird)  # someone else's
+    reports.update({"turdus merula": 100, "milvus": 50, "ardea cinerea": 10, "passer domesticus": 9})
+    answer = client.get("/checklists/PT").json()
+    assert answer["region"] == {
+        "code": "PT",
+        "name": "Portugal",
+        "country_code": "PT",
+        "country": "Portugal",
+        "continent": "Europe",
+    }
+    assert [row["species"]["id"] for row in answer["species"]] == [heron, kite, blackbird]  # in taxonomic order
+    assert [(row["photos"], row["cover_photo_id"]) for row in answer["species"]] == [(2, newest), (0, None), (0, None)]
+    assert answer["unlisted"] == 1
+    assert reports.asked == ["PT"]
+
+
+def test_rarities_are_marked(client, reports):
+    for name in "abcd":
+        add(client, name)
+    # Few records: less than 1 in 10,000 is rare
+    reports.update({"a": 49_990, "b": 5, "c": 4, "d": 1})
+    assert rows(client) == {"a": (False, 0), "b": (False, 0), "c": (True, 0), "d": (True, 0)}
+    # Many records: only under 500 reports, however small the share
+    reports.update({"a": 20_000_000, "b": 500, "c": 499})
+    assert rows(client) == {"a": (False, 0), "b": (False, 0), "c": (True, 0), "d": (True, 0)}
+
+
+@pytest.mark.exiftool
+def test_a_species_photographed_there_but_never_reported_is_added_as_a_rarity(client, reports):
+    heron, mine = add(client, "Ardea cinerea", 1), add(client, "Avis mea")
+    for species in (mine, heron):
+        upload(client, species)
+    reports.update({"ardea cinerea": 10})
+    assert list(rows(client).items()) == [("Ardea cinerea", (False, 1)), ("Avis mea", (True, 1))]
+
+
+def test_a_species_in_the_trash_is_left_out(client, reports):
+    client.delete(f"/species/{add(client, 'Ardea cinerea')}")
+    reports.update({"ardea cinerea": 10})
+    answer = client.get("/checklists/PT").json()
+    assert (answer["species"], answer["unlisted"]) == ([], 1)
+
+
+@pytest.mark.parametrize("code", ["PT-11", "ZZ", "pt"])
+def test_only_countries_have_one(client, reports, code):
+    assert client.get(f"/checklists/{code}").status_code == 404
+    assert reports.asked == []
+
+
+def test_gbif_cannot_answer(client, monkeypatch):
+    def country(*_):
+        raise SourceError("GBIF can't be reached right now. Try again in a while")
+
+    monkeypatch.setattr(usual, "country", country)
+    answer = client.get("/checklists/PT")
+    assert answer.status_code == 502 and "can't be reached" in answer.json()["detail"]
+
+
+def test_needs_a_login(anon):
+    assert anon.get("/checklists/PT").status_code == 401

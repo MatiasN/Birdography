@@ -52,6 +52,13 @@ def test_the_species_around_a_place_with_how_often_they_were_reported(api):
     assert query["year"] == f"{date.today().year - 10},{date.today().year}"
 
 
+def test_the_species_of_a_country(api):
+    assert gbif.country("PT") == dict(api.species)
+    (query,) = api.queries
+    assert query["country"] == "PT" and query["year"] == f"{date.today().year - 10},{date.today().year}"
+    assert "month" not in query and "geoDistance" not in query
+
+
 def test_nothing_reported_there(api):
     api.species = []
     assert gbif.around(**LISBON) == {}

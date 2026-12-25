@@ -29,6 +29,11 @@ def around(lat: float, lon: float, radius_km: int, month: int) -> dict[str, int]
     return _species(geoDistance=f"{round(lat, 2)},{round(lon, 2)},{radius_km}km", month=month)
 
 
+def country(code: str) -> dict[str, int]:
+    """The same for a whole country ("PT") and all months. Raises `SourceError`."""
+    return _species(country=code)
+
+
 def _species(**area) -> dict[str, int]:
     this_year = date.today().year
     query = {

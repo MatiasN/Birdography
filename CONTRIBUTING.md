@@ -431,6 +431,13 @@ Species are matched by scientific name. `app/sources/ebird_names.csv` has the on
 after changing the list, a test says which of its rows no longer fit, and a migration should empty `area_species`, whose
 answers have the old names. The tests never call GBIF: they replace `urlopen`.
 
+## Checklists
+
+`GET /checklists/{country}` ("PT") lists the species reported in a country in the last ten years, from the same data and
+kept the same way, with the user's photos taken there (`app/checklists.py`). `rare` marks those reported less than 1 in
+10,000 records and less than 500 times, and those the user photographed there but nobody reported: they aren't counted as
+missing. Regions of a country ("PT-11") answer 404 for now. No page uses it yet.
+
 ## Near me
 
 The tab shows the [usual species](#usual-species). With an eBird key it also has *Seen lately*: the species reported in

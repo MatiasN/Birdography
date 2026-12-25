@@ -32,6 +32,7 @@ def source(monkeypatch):
 
     source = Source()
     monkeypatch.setattr(gbif, "around", source.around)
+    monkeypatch.setattr(gbif, "country", source.around)
     return source
 
 
@@ -92,3 +93,10 @@ def test_no_answer_at_all(source):
     source.reports = None
     with pytest.raises(SourceError):
         around(*LISBON)
+
+
+def test_a_country_is_kept_as_well(source):
+    for _ in range(2):
+        with Session(engine) as db:
+            assert usual.country(db, "PT") == source.reports
+    assert source.asked == [("PT",)]

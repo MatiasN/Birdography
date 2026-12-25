@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Query
@@ -53,6 +54,13 @@ class SpeciesOut(SpeciesFields):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+
+
+def by_scientific_name(db: Session, names: Iterable[str]) -> dict[str, Species]:
+    """The species with these scientific names, given in lower case, by that name."""
+    name = func.lower(Species.scientific_name)
+    known = select(name, Species).where(name.in_(names), Species.deleted_at.is_(None))
+    return {row[0]: row.Species for row in db.execute(known)}
 
 
 def from_keywords(db: Session, words: list[str]) -> list[PhotoSpecies]:
