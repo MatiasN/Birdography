@@ -30,8 +30,11 @@ polyfill("scrollIntoView", () => undefined);
 // jsdom has window.scrollTo, but it only reports that it isn't implemented.
 window.scrollTo = () => undefined;
 
-/** A light-themed device unless a test stubs `matchMedia` itself (see `stubMatchMedia` in test/media.ts). */
-window.matchMedia ??= (query: string) =>
+/**
+ * A light-themed phone unless a test stubs `matchMedia` itself (see `stubMatchMedia` in test/media.ts). Always
+ * replaced: jsdom has its own since 31.3, which answers for a window 1024 px wide, the desktop layout.
+ */
+window.matchMedia = (query: string) =>
   ({
     matches: false,
     media: query,
@@ -43,8 +46,7 @@ window.matchMedia ??= (query: string) =>
     dispatchEvent: () => false,
   }) satisfies MediaQueryList;
 
-// Object URLs for the Upload tab's previews: jsdom has no blob URLs, so hand out stand-in names.
+// Object URLs for the Upload tab's previews: stand-in names. Always replaced: Vitest brings its own, which reads
+// jsdom's internals and breaks when they change (Vitest 5.1 with jsdom 31.3).
 let objectUrls = 0;
-if (!("createObjectURL" in URL)) {
-  Object.assign(URL, { createObjectURL: () => `blob:test/${++objectUrls}`, revokeObjectURL: () => undefined });
-}
+Object.assign(URL, { createObjectURL: () => `blob:test/${++objectUrls}`, revokeObjectURL: () => undefined });
