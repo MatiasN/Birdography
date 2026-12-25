@@ -2,7 +2,6 @@
 photographed."""
 
 import math
-from collections.abc import Iterable
 from datetime import date
 from typing import Literal
 
@@ -15,9 +14,10 @@ from app import usual
 from app.auth import CurrentUser
 from app.config import settings
 from app.db import DB, normalize
-from app.models import Region, Species
+from app.models import Region
 from app.photos import PhotoFilters, RegionOut, SpeciesBrief, list_photographed_species
 from app.sources import SourceError, ebird
+from app.species import by_scientific_name
 
 router = APIRouter(prefix="/near", tags=["near me"])
 EARTH_KM = 6371
@@ -89,7 +89,7 @@ def near(
         sightings = source.recent(lat, lon, radius, days)
     except SourceError as err:
         raise HTTPException(502, str(err)) from None
-    species = _by_name(db, [sighting.listed_name for sighting in sightings])
+    species = by_scientific_name(db, [sighting.listed_name for sighting in sightings])
     mine = {row["species"].id: row for row in list_photographed_species(db, user, PhotoFilters())}
     found = []
     for s in sightings:
@@ -112,13 +112,6 @@ def near(
             )
         )
     return sorted(found, key=lambda sighting: sighting.distance_km)
-
-
-def _by_name(db: DB, names: Iterable[str]) -> dict[str, Species]:
-    """The species of the list with these scientific names, in lower case, by that name."""
-    name = func.lower(Species.scientific_name)
-    known = select(name, Species).where(name.in_(names), Species.deleted_at.is_(None))
-    return {row[0]: row.Species for row in db.execute(known)}
 
 
 class LikelySpecies(BaseModel):
@@ -148,7 +141,7 @@ def likely(
         reports = usual.around(db, lat, lon, radius, month)
     except SourceError as err:
         raise HTTPException(502, str(err)) from None
-    species = _by_name(db, reports)
+    species = by_scientific_name(db, reports)
     mine = {row["species"].id: row for row in list_photographed_species(db, user, PhotoFilters())}
     top = max(reports.values(), default=0)
     found = [

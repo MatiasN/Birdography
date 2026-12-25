@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
 
-from app import auth, exiftool, locations, near, photos, species
+from app import auth, checklists, exiftool, locations, near, photos, species
 from app.config import settings
 from app.db import DB
 
@@ -41,7 +41,7 @@ def check_upload_dir() -> None:
 
 app = FastAPI(title="Birdography", lifespan=lifespan)
 app.include_router(auth.router)
-for module in (photos, species, locations, near):
+for module in (photos, species, locations, near, checklists):
     app.include_router(module.router, dependencies=[Depends(auth.get_current_user)])
 
 

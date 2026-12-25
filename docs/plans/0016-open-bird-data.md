@@ -1,6 +1,6 @@
 # Plan 0016: Open bird data, Likely near me and regional checklists
 
-Status: approved, steps 1a to 4 built, but 1b · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
+Status: approved, steps 1a to 4 and countries of 5 built, but 1b · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
 
 Birdography's own features move from the eBird API to data anyone may use for any purpose. Live eBird sightings stay as an
 option for installs with their own key. *Near me* becomes **Likely near me**: the
@@ -148,6 +148,13 @@ page, which has no *Seen lately* without it and no longer says how to get a key:
 Sightings are matched by scientific name, with the same table as GBIF's names, so eBird's codes are no longer used. Where
 the list joins two of eBird's species, the latest report counts. `Usual` and `Live` are two functions with one source
 each, not classes: another source would be the time for more.
+
+**Step 5, countries as built.** `GET /checklists/{region}` answers for countries, from the last 10 years like Likely near
+me (D4), kept in `area_species` under the country's code. Under 1 in 10,000 records isn't enough to call a species a
+rarity: in Brazil that is 1,023 of 1,837 species, and in the United States any with fewer than 80,000 reports. So a
+rarity must also have under 500 reports. That leaves about 310 regular species in Portugal, 400 in Spain, 300 in the
+United Kingdom and 860 in the United States. It still calls some scarce residents of Portugal rare, and in countries such
+as Brazil many species of places few people visit; the reports alone can't tell those from vagrants.
 
 ## 8. Decisions
 

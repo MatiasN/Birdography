@@ -1,5 +1,6 @@
 """The species usually found in an area, asked from GBIF once and then kept (plan 0016 §4)."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.dialects.postgresql import insert
@@ -12,14 +13,23 @@ KEEP = timedelta(days=90)  # the dataset changes once a year
 
 
 def around(db: Session, lat: float, lon: float, radius_km: int, month: int) -> dict[str, int]:
-    """`gbif.around`, from the database when it was asked in the last 90 days. An older answer is asked again, and still
-    used when GBIF can't answer. Raises `SourceError` when there is none at all."""
+    """`gbif.around`, kept."""
     lat, lon = round(lat, 2), round(lon, 2)  # as GBIF gets them, so that people near each other share an answer
-    area = f"{lat:.2f},{lon:.2f},{radius_km}km,{month}"
+    return _kept(db, f"{lat:.2f},{lon:.2f},{radius_km}km,{month}", lambda: gbif.around(lat, lon, radius_km, month))
+
+
+def country(db: Session, code: str) -> dict[str, int]:
+    """`gbif.country`, kept."""
+    return _kept(db, code, lambda: gbif.country(code))
+
+
+def _kept(db: Session, area: str, ask: Callable[[], dict[str, int]]) -> dict[str, int]:
+    """The answer from the database when it was asked in the last 90 days. An older one is asked again, and still used
+    when GBIF can't answer. Raises `SourceError` when there is none at all."""
     known = db.get(AreaSpecies, area)
     if known is None or known.fetched_at < datetime.now(UTC) - KEEP:
         try:
-            reports = gbif.around(lat, lon, radius_km, month)
+            reports = ask()
         except SourceError:
             if known is None:
                 raise
