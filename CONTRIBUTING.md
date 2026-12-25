@@ -218,6 +218,7 @@ In `.env` or the environment. A test (`tests/test_config.py`) fails when a backe
 | `BACKGROUND_DERIVATIVES_MB` | 20 | above this size, previews and thumbnails are generated after the upload response |
 | `EXIFTOOL_PATH` | `exiftool` | ExifTool binary, looked up on `PATH` |
 | `TRASH_DAYS` | 30 | trash retention |
+| `EBIRD_API_KEY` | empty | this installation's own eBird key, for the [Near me](#near-me) tab; free at https://ebird.org/api/keygen |
 
 **Docker Compose and the frontend container**
 
@@ -408,6 +409,18 @@ trash. Only species without an eBird code can be merged away.
 ranks species you have photographed first, then names starting with the text, then taxonomic order;
 `photographed=true` keeps only yours (the Catalogue's filter). Each account chooses which name comes first in the
 UI (English, Portuguese or scientific) on the profile page, saved with `PATCH /auth/me`.
+
+## Near me
+
+`GET /near?lat=&lon=&radius=&days=` lists the species reported to eBird around a position with the user's photos of each
+(`app/near.py`, `app/ebird.py`; [plan 0015](docs/plans/0015-near-me.md)). It needs `EBIRD_API_KEY`: get a free key at
+https://ebird.org/api/keygen, put it in `.env` and run `docker compose up -d` (a plain `restart` doesn't read `.env` again). In the
+dev stack it goes in `.dev/config.env`. Without a key it answers 503 with `"setup": true`, and 502 with a reason when eBird can't
+be reached or refuses the key.
+
+Answers are cached in the backend's memory for 30 minutes. The tests never call eBird: they replace `urlopen`.
+
+"Use my position" only works over HTTPS or on `localhost`; browsers refuse it on other addresses.
 
 ## Trash
 

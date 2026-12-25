@@ -2,7 +2,6 @@ import { Navigate, type RouteObject } from "react-router-dom";
 import Layout from "@/Layout";
 import Login from "@/pages/Login";
 import Catalogue from "@/pages/Catalogue";
-import { NearMe } from "@/pages/Placeholders";
 import PlacePage from "@/pages/PlacePage";
 import Profile from "@/pages/Profile";
 import SpeciesList from "@/pages/SpeciesList";
@@ -24,7 +23,8 @@ export const routes: RouteObject[] = [
       { path: "/upload", lazy: async () => ({ Component: (await import("@/pages/Upload")).default }) },
       // Loaded when the Map tab is first opened: Leaflet, supercluster and the clustering aren't needed elsewhere.
       { path: "/map", lazy: async () => ({ Component: (await import("@/pages/MapPage")).default }) },
-      { path: "/near-me", element: <NearMe /> },
+      // Loaded when first opened, like the Map: it brings Leaflet.
+      { path: "/near-me", lazy: async () => ({ Component: (await import("@/pages/NearMe")).default }) },
       { path: "/profile", element: <Profile /> },
     ],
   },

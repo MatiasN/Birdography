@@ -1,7 +1,7 @@
 /** Stand-in for react-leaflet: Leaflet needs layout and SVG/canvas APIs jsdom doesn't have. Use with
  * `vi.mock("react-leaflet", () => import("@/test/leaflet"))`.
  *
- * - CircleMarker and Marker render as elements carrying their props; a Marker is a button showing its icon's HTML.
+ * - Circle, CircleMarker and Marker render as elements carrying their props; a Marker is a button showing its icon's HTML.
  * - `clickMap(lat, lon)` fires the map click handler (useMapEvents `click`).
  * - `fakeMap` is the map instance (useMap): its view is set with `fakeMap.view(bounds, zoom)`,
  *   which fires `moveend` like a pan or zoom; `fitBounds`, `flyTo` and `invalidateSize` are spies. Reset it with `fakeMap.reset()`. */
@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { vi } from "vitest";
 
 type LatLng = [number, number];
-type Click = (event: { latlng: { lat: number; lng: number } }) => void;
+type Click = (event: { latlng: { lat: number; lng: number; wrap: () => { lng: number } } }) => void;
 type Handlers = { click?: Click; moveend?: () => void };
 
 let onClick: Click | undefined;
@@ -75,6 +75,12 @@ export function CircleMarker(props: { children?: ReactNode; center: LatLng; path
   );
 }
 
+export const Circle = ({ center, radius }: { center: LatLng; radius: number }) => (
+  <div data-testid="circle" data-center={center.join(",")} data-radius={radius} />
+);
+
+export const Tooltip = ({ children }: { children: ReactNode }) => <span role="tooltip">{children}</span>;
+
 export function Marker(props: {
   position: LatLng;
   icon: DivIcon;
@@ -106,5 +112,7 @@ export function useMapEvents(handlers: Handlers) {
 export function clickMap(lat: number, lng: number) {
   if (!onClick) throw new Error("no map is listening for clicks");
   const click = onClick;
-  act(() => click({ latlng: { lat, lng } }));
+  // Past the date line Leaflet's longitudes keep counting; wrap() brings them back.
+  const wrap = () => ({ lng: ((((lng + 180) % 360) + 360) % 360) - 180 });
+  act(() => click({ latlng: { lat, lng, wrap } }));
 }

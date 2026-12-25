@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -31,3 +31,8 @@ def visible_or_404(db: Session, model, row_id: int, detail: str, owner=None):
     if row is None:
         raise HTTPException(404, detail)
     return row
+
+
+def normalize(value):
+    """Case-, accent- and hyphen-insensitive form, so 'garca real' matches 'Garça-real'."""
+    return func.unaccent(func.lower(func.replace(value, "-", " ")))

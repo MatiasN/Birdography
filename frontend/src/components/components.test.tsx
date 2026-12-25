@@ -74,26 +74,24 @@ describe("ResponsivePanel on wide screens", () => {
 });
 
 describe("EmptyState", () => {
-  it("shows the icon, title, text, action and note", () => {
+  it("shows the icon, title, text and action", () => {
     render(
-      <EmptyState icon={BirdIcon} title="Your species" action={<button>Start</button>} note="Coming in Phase 2">
+      <EmptyState icon={BirdIcon} title="Your species" action={<button>Start</button>}>
         One page each.
       </EmptyState>,
     );
     expect(screen.getByRole("heading", { name: "Your species" })).toBeInTheDocument();
     expect(screen.getByText("One page each.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
-    expect(screen.getByText("Coming in Phase 2")).toBeInTheDocument();
   });
 
-  it("leaves out the action and note when there are none", () => {
+  it("leaves out the action when there is none", () => {
     render(
       <EmptyState icon={BirdIcon} title="Nothing yet">
         Text
       </EmptyState>,
     );
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.queryByText("Coming in Phase 2")).not.toBeInTheDocument();
   });
 });
 

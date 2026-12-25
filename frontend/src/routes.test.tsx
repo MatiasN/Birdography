@@ -39,8 +39,8 @@ describe("routes", () => {
     expect(router.state.location.pathname).toBe("/profile");
   });
 
-  it("/near-me is a placeholder saying what is coming", async () => {
-    mockApi({ "GET /auth/me": { body: me() } });
+  it("/near-me is the Near me tab, asking for a position first", async () => {
+    mockApi({ "GET /auth/me": { body: me() }, "GET /photos/locations": { body: [] } });
     open("/near-me");
     expect(await screen.findByRole("heading", { name: "What's around you" })).toBeInTheDocument();
   });

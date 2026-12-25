@@ -1,0 +1,301 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Sighting } from "@/lib/near";
+import NearMe from "@/pages/NearMe";
+import { deferred, makePlace, makeRegion, makeSighting, makeSpecies, mockApi, type Routes } from "@/test/api";
+import { clickMap } from "@/test/leaflet";
+
+vi.mock("react-leaflet", () => import("@/test/leaflet"));
+
+const FARO = "/near-me?lat=37.02&lon=-7.93";
+const NEAR = "GET /near?lat=37.02&lon=-7.93&radius=25&days=14";
+const HERON = makeSighting({ photos: 2, cover_photo_id: 9, distance_km: 0.4, count: 1 });
+const HOOPOE = makeSighting({
+  species: {
+    ...makeSpecies({ id: 3, scientific_name: "Upupa epops", name_en: "Eurasian Hoopoe", name_pt: "Poupa" }),
+    ebird_code: "hoopoe",
+  },
+  lat: 37.1,
+  lon: -8,
+  distance_km: 11.2,
+  count: null,
+  hotspot: null,
+  hotspot_id: null,
+});
+const place = (id: number, name: string | null, rest = {}) => ({
+  location: makePlace({ id, name, ...rest }),
+  photos: 1,
+  species: 1,
+  cover_photo_id: 1,
+  first_day: null,
+  last_day: null,
+});
+
+function open(path = "/near-me", extra: Routes = {}) {
+  const calls = mockApi({
+    "GET /photos/locations": { body: [] },
+    [NEAR]: { body: [HERON, HOOPOE] },
+    ...extra,
+  });
+  const router = createMemoryRouter([{ path: "/near-me", element: <NearMe /> }], { initialEntries: [path] });
+  render(<RouterProvider router={router} />);
+  return { calls, router, search: () => router.state.location.search };
+}
+
+const rows = () => within(screen.getByRole("list", { name: "Species reported" })).queryAllByRole("listitem");
+const loaded = (count: number) => waitFor(() => expect(rows()).toHaveLength(count));
+
+/** The browser's geolocation, answering with a position or an error code; and a page that may ask for it. */
+function geolocation(answer: { lat: number; lon: number } | { code: number }, secure = true) {
+  const unknown = { accuracy: 10, altitude: null, altitudeAccuracy: null, heading: null, speed: null };
+  const getCurrentPosition = vi.fn<Geolocation["getCurrentPosition"]>((found, failed) => {
+    if ("code" in answer) {
+      failed?.({ ...answer, message: "", PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+      return;
+    }
+    const coords = { latitude: answer.lat, longitude: answer.lon, ...unknown, toJSON: () => undefined };
+    found({ coords, timestamp: 0, toJSON: () => undefined });
+  });
+  vi.stubGlobal("isSecureContext", secure);
+  // jsdom has none, so there is nothing to put back.
+  Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition }, configurable: true });
+  return getCurrentPosition;
+}
+
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+describe("Near me", () => {
+  beforeEach(() => void geolocation({ lat: 37.0194, lon: -7.9304 }));
+
+  it("asks for nothing until there is a position", async () => {
+    const { calls } = open();
+    expect(screen.getByRole("heading", { name: "What's around you" })).toBeInTheDocument();
+    expect(screen.queryByTestId("circle")).not.toBeInTheDocument();
+    await waitFor(() => expect(calls.map((c) => c.path)).toEqual(["/photos/locations"]));
+  });
+
+  it("lists what was reported, each marked as photographed or not yet", async () => {
+    open(FARO);
+    expect(screen.getByText("Asking eBird…")).toBeInTheDocument();
+    await loaded(2);
+    const [heron, hoopoe] = rows();
+    expect(within(heron).getByRole("link", { name: "Grey Heron" })).toHaveAttribute("href", "/species/1");
+    expect(heron).toHaveTextContent("2 photos");
+    expect(heron).toHaveTextContent(/under 1 km · 1 bird · Ludo/);
+    expect(within(heron).getByRole("link", { name: "Ludo" })).toHaveAttribute(
+      "href",
+      "https://ebird.org/hotspot/L1024482",
+    );
+    expect(heron.querySelector("img")).toHaveAttribute("src", expect.stringContaining("/photos/9/"));
+    expect(hoopoe).toHaveTextContent("Not yet");
+    expect(hoopoe).toHaveTextContent(/11 km$/); // no count, and nothing about a spot that isn't public
+    expect(hoopoe.querySelector("img")).toBeNull();
+    expect(screen.getByText("2 species in 14 days · 1 missing")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "eBird.org" })).toHaveAttribute("href", "https://ebird.org");
+  });
+
+  it("maps the area and its spots, amber where a species is still to photograph", async () => {
+    open(FARO);
+    await loaded(2);
+    expect(screen.getByTestId("map")).toHaveAttribute("data-zoom", "9");
+    expect(screen.getByTestId("circle")).toHaveAttribute("data-radius", "25000");
+    const [ludo, other] = screen.getAllByTestId("marker");
+    expect(ludo).toHaveTextContent("Ludo: 1 species");
+    expect(other).toHaveTextContent("Not a hotspot: 1 species, 1 to photograph");
+    expect(ludo.dataset.color).not.toBe(other.dataset.color);
+  });
+
+  it("keeps the distance, the days, the filter and the order in the address", async () => {
+    const { search } = open(FARO, {
+      "GET /near?lat=37.02&lon=-7.93&radius=10&days=14": { body: [HERON, HOOPOE] },
+      "GET /near?lat=37.02&lon=-7.93&radius=10&days=7": {
+        body: [HERON, { ...HOOPOE, seen_on: "2026-12-24" }] satisfies Sighting[],
+      },
+    });
+    await loaded(2);
+    await userEvent.click(screen.getByRole("radio", { name: "10 km" }));
+    await userEvent.click(screen.getByRole("radio", { name: "7 d" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Nearest first/ }));
+    await waitFor(() => expect(rows()[0]).toHaveTextContent("Eurasian Hoopoe"));
+    await userEvent.click(screen.getByRole("button", { name: /^Latest first/ }));
+    expect(rows()[0]).toHaveTextContent("Grey Heron");
+    await userEvent.click(screen.getByRole("button", { name: /^Nearest first/ }));
+    await userEvent.click(screen.getByRole("radio", { name: "Missing" }));
+    await loaded(1);
+    expect(screen.getAllByTestId("marker")).toHaveLength(1);
+    expect(search()).toBe("?lat=37.02&lon=-7.93&radius=10&days=7&show=missing&order=latest");
+  });
+
+  it("says when a filter leaves nothing, or nothing was reported", async () => {
+    open(`${FARO}&show=missing`, { [NEAR]: { body: [HERON] } });
+    expect(await screen.findByText(/photographed every species reported here/)).toBeInTheDocument();
+  });
+
+  it("says when none of them is photographed", async () => {
+    open(`${FARO}&show=photographed`, { [NEAR]: { body: [HOOPOE] } });
+    expect(await screen.findByText(/haven't photographed any of the species/)).toBeInTheDocument();
+  });
+
+  it("says when nothing was reported", async () => {
+    open(FARO, { [NEAR]: { body: [] } });
+    expect(await screen.findByText(/Nobody reported a bird/)).toBeInTheDocument();
+  });
+
+  it("explains how to get a key when the server has none", async () => {
+    open(FARO, { [NEAR]: { status: 503, body: { detail: "This server has no eBird key", setup: true } } });
+    expect(await screen.findByRole("heading", { name: "One step left: an eBird key" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ebird.org/api/keygen" })).toBeInTheDocument();
+  });
+
+  it("shows why eBird can't answer", async () => {
+    open(FARO, { [NEAR]: { status: 502, body: { detail: "eBird can't be reached right now" } } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("eBird can't be reached right now");
+  });
+
+  it("shows eBird's names when the species list isn't loaded, without links", async () => {
+    const species = { ...HERON.species, id: null, name_pt: null };
+    open(FARO, { [NEAR]: { body: [{ ...HERON, species, photos: 0, cover_photo_id: null }] } });
+    await loaded(1);
+    expect(within(rows()[0]).queryByRole("link", { name: "Grey Heron" })).not.toBeInTheDocument();
+    expect(screen.getByText(/species list isn't loaded/)).toBeInTheDocument();
+  });
+
+  it("drops an answer to a question no longer asked", async () => {
+    const slow = deferred();
+    const failing = deferred();
+    open(FARO, {
+      [NEAR]: slow.promise,
+      "GET /near?lat=37.02&lon=-7.93&radius=10&days=14": failing.promise,
+      "GET /near?lat=37.02&lon=-7.93&radius=50&days=14": { body: [HOOPOE] },
+    });
+    await userEvent.click(screen.getByRole("radio", { name: "10 km" }));
+    await userEvent.click(screen.getByRole("radio", { name: "50 km" }));
+    await loaded(1);
+    slow.resolve({ body: [HERON, HOOPOE] });
+    failing.resolve({ status: 502, body: { detail: "Too late" } });
+    await pause(20);
+    expect(rows()).toHaveLength(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("choosing where to look", () => {
+  it("looks around the user's position, to about a kilometre", async () => {
+    geolocation({ lat: 37.0194, lon: -7.9304 });
+    const { search } = open();
+    await userEvent.click(screen.getByRole("button", { name: "Use my position" }));
+    await loaded(2);
+    expect(search()).toBe("?lat=37.02&lon=-7.93");
+  });
+
+  it("waits for the device, one question at a time", async () => {
+    geolocation({ lat: 0, lon: 0 }).mockImplementation(() => undefined);
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Use my position" }));
+    expect(screen.getByRole("button", { name: "Finding you…" })).toBeDisabled();
+  });
+
+  it.each([
+    [1, "didn't share your position"],
+    [2, "doesn't know where it is"],
+    [3, "took too long"],
+  ])("explains a position that can't be had (%i)", async (code, says) => {
+    geolocation({ code });
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Use my position" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(says);
+    expect(screen.getByRole("button", { name: "Use my position" })).toBeEnabled();
+  });
+
+  it("explains that a browser won't tell a site without HTTPS", async () => {
+    const asked = geolocation({ lat: 37, lon: -8 }, false);
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Use my position" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("served over HTTPS");
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("looks around a click on the map, also past the date line", async () => {
+    const { search } = open("/near-me", { "GET /near?lat=-17.5&lon=179&radius=25&days=14": { body: [] } });
+    clickMap(-17.5, -181);
+    await screen.findByText(/Nobody reported a bird/);
+    expect(search()).toBe("?lat=-17.5&lon=179");
+  });
+
+  it("finds the user's places and the regions of the world", async () => {
+    const faro = makeRegion({ code: "PT-08", name: "Faro" });
+    const { search } = open("/near-me", {
+      "GET /photos/locations": {
+        body: [
+          place(1, "Praia de Faro", { region: faro, lat: 37.02, lon: -7.93 }),
+          place(2, "Farol", { region: null }),
+          place(3, null),
+          place(4, "Salreu"),
+        ],
+      },
+      "GET /near/regions?q=faro": {
+        body: [
+          { region: faro, lat: 37.2, lon: -8.1 },
+          {
+            region: makeRegion({ code: "FO", name: "Faroe Islands", country_code: "FO", country: "Faroe Islands" }),
+            lat: 62,
+            lon: -7,
+          },
+        ],
+      },
+    });
+    const box = screen.getByRole("searchbox", { name: "Search for a place" });
+    await userEvent.type(box, "faro");
+    const found = within(await screen.findByRole("list", { name: "Places found" }));
+    await waitFor(() =>
+      expect(found.getAllByRole("button").map((b) => b.textContent)).toEqual([
+        "Praia de FaroYour place · Faro, Portugal",
+        "FarolYour place",
+        "FaroPortugal",
+        "Faroe IslandsEurope",
+      ]),
+    );
+    await userEvent.click(found.getByRole("button", { name: /Praia de Faro/ }));
+    expect(search()).toBe("?lat=37.02&lon=-7.93");
+    expect(box).toHaveValue("");
+    expect(screen.queryByRole("list", { name: "Places found" })).not.toBeInTheDocument();
+  });
+
+  it("points at the map when nothing has that name, also when the search fails", async () => {
+    open("/near-me", {
+      "GET /photos/locations": { status: 500 },
+      "GET /near/regions?q=xy": { body: [] },
+      "GET /near/regions?q=xyz": { status: 500 },
+    });
+    const box = screen.getByRole("searchbox", { name: "Search for a place" });
+    await userEvent.type(box, "xy");
+    expect(await screen.findByText(/tap it on the map/)).toBeInTheDocument();
+    await userEvent.type(box, "z");
+    expect(screen.queryByText(/tap it on the map/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/tap it on the map/)).toBeInTheDocument();
+  });
+
+  it("drops a search the user has typed past", async () => {
+    const slow = deferred();
+    const failing = deferred();
+    open("/near-me", {
+      "GET /near/regions?q=po": slow.promise,
+      "GET /near/regions?q=por": failing.promise,
+      "GET /near/regions?q=port": { body: [{ region: makeRegion({ name: "Porto" }), lat: 41, lon: -8 }] },
+    });
+    const box = screen.getByRole("searchbox", { name: "Search for a place" });
+    await userEvent.type(box, "po");
+    await pause(300);
+    await userEvent.type(box, "r");
+    await pause(300);
+    await userEvent.type(box, "t");
+    await screen.findByRole("button", { name: /Porto/ });
+    slow.resolve({ body: [] });
+    failing.resolve({ status: 500 });
+    await pause(20);
+    expect(screen.getByRole("button", { name: /Porto/ })).toBeInTheDocument();
+  });
+});

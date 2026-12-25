@@ -57,7 +57,7 @@ Turn the catalog into a field guide.
 - [x] Stop detail: all species photographed at a stop, its map, visits and photos, see [plan 0013](docs/plans/0013-places-and-grouping.md)
 - [x] Species page: photos and names in all three languages, with when and where you photographed it; the Species tab lists the species you have photographed, see [plan 0012](docs/plans/0012-species-pages.md)
 - [x] Location search: by the name of a place, its region or country, see [plan 0013](docs/plans/0013-places-and-grouping.md)
-- [ ] Near me tab: species likely around your position or a searched place (recent eBird observations; eBird API key in `.env`, results cached), each marked as photographed or not yet
+- [x] Near me tab: species likely around your position or a searched place (recent eBird observations; eBird API key in `.env`, results cached), each marked as photographed or not yet, see [plan 0015](docs/plans/0015-near-me.md)
 
 ## Phase 3: Gap tracking
 
@@ -66,7 +66,7 @@ Track what you still need to photograph.
 - [ ] Regional checklists: the species expected in a continent, country or region (eBird region species lists)
 - [ ] Species tab: pick a region and see the species you photographed there and the ones still missing
 - [ ] "Feeling lucky?" in Near me: one species you have not photographed that you are most likely to find nearby now, ranked by how often it is reported in recent checklists close to you and in this season, with the nearest spot where it was seen
-- [ ] "Missing" filter in Near me: only the species you have not photographed yet that were reported near you in the last 7 days, so a trip can be planned around them
+- [x] "Missing" filter in Near me: only the species you have not photographed yet that were reported near you in the last 7 days, so a trip can be planned around them, see [plan 0015](docs/plans/0015-near-me.md)
 - [ ] Life list in the Species tab: with no region picked ("everywhere"), the tab lists every species you have photographed
 - [ ] Stats on the profile page: totals at the top (species, photos, locations), progress over time, breakdown by family, most-photographed locations; account settings stay below
 
