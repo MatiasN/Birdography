@@ -133,6 +133,14 @@ def test_a_species_missing_from_the_list_keeps_ebirds_names(client, api):
     }
 
 
+def test_a_species_of_the_list_without_an_ebird_code_is_found_by_its_scientific_name(client, api):
+    heron = add(client, None, "Ardea cinerea", "Grey Heron", "Garça-real")
+    photo = upload(client, heron)
+    (seen,) = [row for row in client.get("/near", params=FARO).json() if row["species"]["id"] == heron]
+    assert (seen["photos"], seen["cover_photo_id"]) == (1, photo)
+    assert (seen["species"]["name_pt"], seen["species"]["ebird_code"]) == ("Garça-real", "graher1")
+
+
 def test_a_private_spot_is_not_named(client, api):
     api.rows = [HERON | {"locationPrivate": True, "locName": "12 Rua das Flores, Faro"}]
     (row,) = client.get("/near", params=FARO).json()

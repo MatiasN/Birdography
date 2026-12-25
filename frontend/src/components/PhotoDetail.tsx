@@ -95,7 +95,7 @@ function SpeciesSection({ photo, onChange }: Props) {
                 >
                   <SpeciesNames species={species} />
                 </Link>
-                {species.ebird_code === null && (
+                {species.ebird_code === null && !species.taxon_order && (
                   <Button
                     variant="ghost"
                     size="icon-sm"

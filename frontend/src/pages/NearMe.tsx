@@ -171,7 +171,7 @@ export default function NearMe() {
           {unlisted && (
             <p className="text-sm text-muted-foreground">
               These are eBird&apos;s own names: the species list isn&apos;t loaded on this server yet. Whoever runs it
-              can load it with <code>import-taxonomy</code>.
+              can load it with <code>import-species</code>.
             </p>
           )}
           {answer && !answer.error && shown.length === 0 && (

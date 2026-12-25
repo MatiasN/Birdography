@@ -220,6 +220,12 @@ describe("PhotoDetail's species", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
+  it("doesn't offer to merge a species of the list that has no eBird code", () => {
+    const crow = makeSpecies({ id: 7, scientific_name: "Corvus corone", name_en: "Carrion Crow", ebird_code: null });
+    renderDetail(makePhoto({ species: [{ ...crow, taxon_order: 6000 }] }));
+    expect(screen.queryByRole("button", { name: /^Merge/ })).not.toBeInTheDocument();
+  });
+
   it("merges a species added by hand into the one it really is", async () => {
     const mine = makeSpecies({ id: 7, scientific_name: "Robinia fakeus", name_en: "My robin", ebird_code: null });
     const robin = makeSpecies({ id: 8, scientific_name: "Erithacus rubecula", name_en: "European Robin" });

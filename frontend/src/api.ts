@@ -8,14 +8,16 @@ export type PhotoFile = {
   height: number | null;
 };
 
-/** A species as photos carry it; `/species` returns these fields and a few more (family, taxonomic order). */
+/** A species as photos carry it; `/species` returns these fields and a few more (family, order). */
 export type Species = {
   id: number;
   scientific_name: string;
   name_en: string | null;
   name_pt: string | null;
-  /** The eBird code; null for a species added by hand, which can be merged into an eBird one. */
+  /** The eBird code; null for a species added by hand, and for a few of the list. */
   ebird_code?: string | null;
+  /** The place in the species list; null for a species added by hand, which can be merged into one of the list. */
+  taxon_order?: number | null;
 };
 
 /** A species' full record, from `/species/{id}`. */

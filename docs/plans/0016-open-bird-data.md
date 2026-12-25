@@ -1,6 +1,6 @@
 # Plan 0016: Open bird data, Likely near me and regional checklists
 
-Status: proposed, nothing built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
+Status: approved, step 1a built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
 
 Birdography's own features move from the eBird API to data anyone may use for any purpose. Live eBird sightings stay as an
 option for installs with their own key. *Near me* becomes **Likely near me**: the
@@ -108,6 +108,13 @@ One pull request each.
 Until step 4 is merged, the species list and Near me still depend on the eBird API, and its non-commercial terms apply to
 every install. After it, they apply only to installs that set a key. An install that already ran `import-taxonomy` must
 also run the new import.
+
+**Step 1a, as built.** AviList v2026 (CC BY 4.0) is the list: the IOC's ended with version 15.2, in favour of AviList.
+Portuguese names are the IOC 15.2 multilingual edition's (CC BY 3.0), which credits *Aves do Mundo*; 208 of the 11,172
+species have none. The list ships with the app, since both licences allow it, so `import-species` needs no internet.
+AviList also gives Cornell's species codes under its own licence, so the codes stay, now from there, and D6's links need
+no other source. It has none for 28 species it draws differently from eBird, found by scientific name instead. It also
+joins some species eBird splits, such as Balearic and Yelkouan Shearwater, and Carrion and Hooded Crow.
 
 ## 8. Decisions
 

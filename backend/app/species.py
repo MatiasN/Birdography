@@ -77,7 +77,7 @@ def from_keywords(db: Session, words: list[str]) -> list[PhotoSpecies]:
 
 
 def tag_from_keywords(db: Session) -> int:
-    """Give photos without a species those their keywords name: after `import-taxonomy`, or for photos uploaded
+    """Give photos without a species those their keywords name: after `import-species`, or for photos uploaded
     before keywords were read. Returns how many got one."""
     tagged = 0
     for photo in db.scalars(select(Photo).where(~Photo.species_links.any(), Photo.exif.is_not(None))):
@@ -148,7 +148,7 @@ def create_species(data: SpeciesIn, db: DB):
         clash = or_(clash, Species.ebird_code == data.ebird_code)
     existing = db.scalar(select(Species).where(clash))
     if existing is None:
-        species = Species(**data.model_dump())
+        species = Species(**data.model_dump(), names_manual=True)
         db.add(species)
         try:
             db.commit()
@@ -184,8 +184,8 @@ def merge(db: Session, source_id: int, target_id: int) -> tuple[Species, Species
         raise LookupError(NOT_FOUND)
     if source.id == target.id:
         raise ValueError("A species cannot be merged into itself")
-    if source.ebird_code:
-        raise ValueError("Only a species added by hand (without an eBird code) can be merged into another")
+    if source.ebird_code or source.taxon_order is not None:
+        raise ValueError("Only a species added by hand can be merged into another, not one of the species list")
     has_target = select(PhotoSpecies.photo_id).where(PhotoSpecies.species_id == target.id)
     moved = db.execute(
         update(PhotoSpecies)

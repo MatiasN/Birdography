@@ -378,26 +378,28 @@ The client address is the one nginx forwards. Behind another reverse proxy, set 
 
 ## Species list
 
-The built-in species list is the [eBird taxonomy](https://science.ebird.org/en/use-ebird-data/the-ebird-taxonomy):
-every species with its English (UK) and Portuguese (Portugal) names, scientific name, eBird code, family, order and
-taxonomic order. It is not shipped with Birdography, since eBird's terms don't allow redistributing it, so it is
-downloaded from the eBird API (no key needed) when you load it:
+The built-in species list ships with the app in `backend/app/species.csv.gz`: every species with its scientific, English
+and Portuguese (Portugal) names, family, order, taxonomic order and Cornell's species code (eBird's). Load it once
+after installing, and again after an update that changes it:
 
 ```bash
-docker compose exec backend python -m app.cli import-taxonomy               # download and load or update
-docker compose exec backend python -m app.cli import-taxonomy --dir /path   # use en_UK.json / pt_PT.json saved there
+docker compose exec backend python -m app.cli import-species
 ```
 
-Run it once after installing, and again when eBird publishes a new taxonomy (each autumn) to pick up new species,
-renames and name changes. It only needs internet when it downloads. With `--dir`, files already in the folder are
-used and downloads are saved there, so an install without internet can load files copied over from another
-machine (`https://api.ebird.org/v2/ref/taxonomy/ebird?fmt=json&locale=en_UK`, and the same with `pt_PT`). Only
-`category: species` entries are loaded, not subspecies groups, hybrids or "sp." entries.
+It comes from open data ([plan 0016](docs/plans/0016-open-bird-data.md)): species, order, codes and English names from
+[AviList](https://www.avilist.org), Portuguese names from the
+[IOC World Bird List](https://www.worldbirdnames.org)'s multilingual edition. Their licences ask for credit, which the
+README and the command give. `backend/scripts/build_species.py` builds the file from the two spreadsheets, downloaded by
+hand, and prints the species left without a Portuguese name.
 
-Species already in the catalogue are matched by eBird code, else by scientific name; a match added by hand takes
-eBird's code and names. Species eBird doesn't have are left as they are and listed in the output, as are codes no
-longer in the taxonomy (kept, never deleted). Running it again with the same taxonomy changes nothing. The dev stack
-loads it on `scripts/dev.sh up`, downloading once into `.dev/taxonomy/`.
+Species already in the catalogue are matched by code, else by scientific name, and keep their ids, so photos keep their
+species. Names from an earlier eBird import are replaced, and cleared where the list has none; names you typed stay
+(`species.names_manual`), and only a missing one is filled in. Species the list doesn't have are left as they are and
+named in the output. Running it again changes nothing. AviList gives no code to 28 species it draws differently from
+eBird, such as the Carrion Crow: those keep the code they had, if any, and Near me finds them by scientific name.
+
+`import-taxonomy [--dir DIR]` still loads eBird's own list instead, downloaded from its API under eBird's
+non-commercial terms; plan 0016 removes it in step 4. Don't mix the two: each replaces the other's names.
 
 A species added by hand that turns out to be one of the list can be merged into it: from the photo details (the
 merge button next to a hand-added species), `POST /species/{id}/merge-into/{target}`, or
@@ -407,7 +409,7 @@ python -m app.cli merge-species SOURCE_ID TARGET_ID
 ```
 
 Its photos, in every account, move to the target (a photo that has both keeps the target once), and it goes to the
-trash. Only species without an eBird code can be merged away.
+trash. Only species added by hand can be merged away.
 
 `GET /species?q=` searches the three names, ignoring case, accents and hyphens ("garca real" finds Garça-real), and
 ranks species you have photographed first, then names starting with the text, then taxonomic order;
@@ -474,7 +476,7 @@ RAW width and height are the visible image, as the camera's own JPEG would be, n
 
 ### Keywords
 
-Keywords an editor saved into the file (`XMP-dc:Subject`, `XMP-lr:HierarchicalSubject`, `IPTC:Keywords`) are read from `photos.exif` by `app/keywords.py`. A photo uploaded without `species_ids` gets the species they name: `species.from_keywords` compares whole keywords with the three names, ignoring case, accents and hyphens. The API lists the rest as the photo's `keywords`. For photos uploaded before, or before `import-taxonomy`, give those without a species theirs with:
+Keywords an editor saved into the file (`XMP-dc:Subject`, `XMP-lr:HierarchicalSubject`, `IPTC:Keywords`) are read from `photos.exif` by `app/keywords.py`. A photo uploaded without `species_ids` gets the species they name: `species.from_keywords` compares whole keywords with the three names, ignoring case, accents and hyphens. The API lists the rest as the photo's `keywords`. For photos uploaded before, or before `import-species`, give those without a species theirs with:
 
 ```bash
 python -m app.cli tag-from-keywords
