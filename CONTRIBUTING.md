@@ -422,7 +422,29 @@ be reached or refuses the key.
 
 Answers are cached in the backend's memory for 30 minutes. The tests never call eBird: they replace `urlopen`.
 
-"Use my position" only works over HTTPS or on `localhost`; browsers refuse it on other addresses.
+"Use my position" only works over HTTPS or on `localhost`; browsers refuse it on other addresses. For a phone, see
+[HTTPS with Tailscale](#https-with-tailscale).
+
+## HTTPS with Tailscale
+
+[Tailscale](https://tailscale.com/) gives the server an HTTPS address that only your own devices can open, without a
+domain or an open port. "Use my position" then works on a phone.
+
+1. Install Tailscale on the server and on the phone, signed in to the same account.
+2. In the admin console's DNS page, turn on MagicDNS and HTTPS Certificates. The server's name then appears in the
+   public list of certificates, so rename it first if it says too much.
+3. In `.env`, set `SECURE_COOKIES=true` and `BIND_ADDRESS=127.0.0.1`, so the app is reached only through Tailscale (or on
+   the server itself), and run `docker compose -f docker-compose.yml up -d`.
+4. On the server, run `tailscale serve --bg 3000` (your `HTTP_PORT`). It prints the address,
+   `https://<server>.<tailnet>.ts.net`, and keeps serving after a restart. `tailscale serve reset` stops it.
+5. Open that address on the phone and log in.
+
+All requests now reach the app from one address, so failed logins on one device can block the others for a while. To
+count each device on its own, find that address at the start of the lines of `docker compose logs frontend` (usually the
+Docker network's gateway, such as `172.18.0.1`), set `TRUSTED_PROXIES` to it and run step 3's command again.
+
+Use `tailscale serve`, not `tailscale funnel`: Funnel puts the app on the public internet. More in
+[Tailscale's docs](https://tailscale.com/docs/features/tailscale-serve).
 
 ## Trash
 

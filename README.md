@@ -146,7 +146,8 @@ the backend does not start with the placeholders. Database migrations run when t
 Open http://localhost:3000, or `http://<this machine's address>:3000` from a phone on the same network, and log
 in. Only the web UI is published; the API is behind it at `/api/` and the database is not reachable from outside.
 Set `BIND_ADDRESS=127.0.0.1` to keep the UI to this machine. To serve it over HTTPS, put a reverse proxy in front
-and set `SECURE_COOKIES=true` and `TRUSTED_PROXIES`.
+and set `SECURE_COOKIES=true` and `TRUSTED_PROXIES`; for your own devices,
+[Tailscale](CONTRIBUTING.md#https-with-tailscale) is the simplest way.
 
 **Where your data is.** Photos are in `./data/photos` (`UPLOAD_DIR`) and the database in the `db-data` volume.
 Back both up with `scripts/backup.sh` and bring them back with `scripts/restore.sh`.
