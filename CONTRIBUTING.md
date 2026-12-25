@@ -350,6 +350,8 @@ Each photo stores up to three files: the `original`, a JPEG `preview` for format
 python -m app.cli backfill-derivatives [--photo ID]
 ```
 
+Browsers keep previews and thumbnails for a year (`Cache-Control: immutable`), since a stored file never changes. `Vary: Cookie` ties their copy to the session: after a login, a logout or the daily cookie renewal they ask again, and the `ETag` (the file's SHA-256) gets them a short 304 instead of the picture. An original standing in for a preview or thumbnail that isn't there yet is checked every time, so the real one shows up once it is made.
+
 Design and decisions: [plan 0002](docs/plans/0002-phase1-photo-upload-api.md).
 
 ## Accounts
