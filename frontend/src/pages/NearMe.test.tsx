@@ -2,27 +2,49 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Sighting } from "@/lib/near";
+import { MONTHS, type Likely, type Sighting } from "@/lib/near";
 import NearMe from "@/pages/NearMe";
-import { deferred, makePlace, makeRegion, makeSighting, makeSpecies, mockApi, type Routes } from "@/test/api";
+import {
+  deferred,
+  makeLikely,
+  makePlace,
+  makeRegion,
+  makeSighting,
+  makeSpecies,
+  mockApi,
+  type Routes,
+} from "@/test/api";
 import { clickMap } from "@/test/leaflet";
 
 vi.mock("react-leaflet", () => import("@/test/leaflet"));
 
-const FARO = "/near-me?lat=37.02&lon=-7.93";
+const FARO = "/near-me?lat=37.02&lon=-7.93&view=lately";
 const NEAR = "GET /near?lat=37.02&lon=-7.93&radius=25&days=14";
 const HERON = makeSighting({ photos: 2, cover_photo_id: 9, distance_km: 0.4, count: 1 });
 const HOOPOE = makeSighting({
-  species: {
-    ...makeSpecies({ id: 3, scientific_name: "Upupa epops", name_en: "Eurasian Hoopoe", name_pt: "Poupa" }),
-    ebird_code: "hoopoe",
-  },
+  species: makeSpecies({ id: 3, scientific_name: "Upupa epops", name_en: "Eurasian Hoopoe", name_pt: "Poupa" }),
   lat: 37.1,
   lon: -8,
   distance_km: 11.2,
   count: null,
   hotspot: null,
   hotspot_id: null,
+});
+const THIS_MONTH = new Date().getMonth() + 1;
+const USUAL_PATH = "/near/likely?lat=37.02&lon=-7.93";
+const USUAL = `GET ${USUAL_PATH}&radius=25&month=${THIS_MONTH}`;
+const BLACKBIRD = makeLikely({
+  species: makeSpecies({ id: 5, scientific_name: "Turdus merula", name_en: "Common Blackbird", name_pt: "Melro" }),
+  photos: 1,
+  cover_photo_id: 12,
+});
+const KITE = makeLikely({
+  species: makeSpecies({ id: 6, scientific_name: "Milvus milvus", name_en: "Red Kite", name_pt: "Milhafre-real" }),
+  likely: "possible",
+});
+const SNIPE = makeLikely({
+  species: makeSpecies({ id: 7, scientific_name: "Lymnocryptes minimus", name_en: "Jack Snipe", name_pt: "Narceja" }),
+  likely: "possible",
 });
 const place = (id: number, name: string | null, rest = {}) => ({
   location: makePlace({ id, name, ...rest }),
@@ -36,7 +58,9 @@ const place = (id: number, name: string | null, rest = {}) => ({
 function open(path = "/near-me", extra: Routes = {}) {
   const calls = mockApi({
     "GET /photos/locations": { body: [] },
+    "GET /near/sources": { body: { live: true } },
     [NEAR]: { body: [HERON, HOOPOE] },
+    [USUAL]: { body: { species: [BLACKBIRD, KITE, SNIPE], unlisted: 0 } satisfies Likely },
     ...extra,
   });
   const router = createMemoryRouter([{ path: "/near-me", element: <NearMe /> }], { initialEntries: [path] });
@@ -46,6 +70,12 @@ function open(path = "/near-me", extra: Routes = {}) {
 
 const rows = () => within(screen.getByRole("list", { name: "Species reported" })).queryAllByRole("listitem");
 const loaded = (count: number) => waitFor(() => expect(rows()).toHaveLength(count));
+
+/** The names under one of the headings, such as "Likely". */
+const names = (region: string) =>
+  within(screen.getByRole("region", { name: region }))
+    .getAllByRole("listitem")
+    .map((row) => within(row).getByRole("link").textContent);
 
 /** The browser's geolocation, answering with a position or an error code; and a page that may ask for it. */
 function geolocation(answer: { lat: number; lon: number } | { code: number }, secure = true) {
@@ -66,14 +96,14 @@ function geolocation(answer: { lat: number; lon: number } | { code: number }, se
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-describe("Near me", () => {
+describe("Near me: seen lately", () => {
   beforeEach(() => void geolocation({ lat: 37.0194, lon: -7.9304 }));
 
   it("asks for nothing until there is a position", async () => {
     const { calls } = open();
     expect(screen.getByRole("heading", { name: "What's around you" })).toBeInTheDocument();
     expect(screen.queryByTestId("circle")).not.toBeInTheDocument();
-    await waitFor(() => expect(calls.map((c) => c.path)).toEqual(["/photos/locations"]));
+    await waitFor(() => expect(calls.map((c) => c.path).toSorted()).toEqual(["/near/sources", "/photos/locations"]));
   });
 
   it("lists what was reported, each marked as photographed or not yet", async () => {
@@ -125,7 +155,7 @@ describe("Near me", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Missing" }));
     await loaded(1);
     expect(screen.getAllByTestId("marker")).toHaveLength(1);
-    expect(search()).toBe("?lat=37.02&lon=-7.93&radius=10&days=7&show=missing&order=latest");
+    expect(search()).toBe("?lat=37.02&lon=-7.93&view=lately&radius=10&days=7&show=missing&order=latest");
   });
 
   it("says when a filter leaves nothing, or nothing was reported", async () => {
@@ -143,11 +173,15 @@ describe("Near me", () => {
     expect(await screen.findByText(/Nobody reported a bird/)).toBeInTheDocument();
   });
 
-  it("explains how to get a key when the server has none", async () => {
-    open(FARO, { [NEAR]: { status: 503, body: { detail: "This server has no eBird key", setup: true } } });
-    expect(await screen.findByRole("heading", { name: "One step left: an eBird key" })).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "ebird.org/api/keygen" })).toBeInTheDocument();
+  it.each([
+    ["has no live sightings", { body: { live: false } }],
+    ["doesn't say", { status: 500 }],
+  ])("shows what is usual instead when the server %s, and never asks for sightings", async (_, answer) => {
+    const { calls } = open(FARO, { "GET /near/sources": answer });
+    expect(await screen.findByRole("link", { name: "Common Blackbird" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Seen lately" })).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("eBird.org");
+    expect(calls.map((c) => c.path)).not.toContainEqual(expect.stringMatching(/^\/near\?/));
   });
 
   it("shows why eBird can't answer", async () => {
@@ -171,6 +205,7 @@ describe("Near me", () => {
       "GET /near?lat=37.02&lon=-7.93&radius=10&days=14": failing.promise,
       "GET /near?lat=37.02&lon=-7.93&radius=50&days=14": { body: [HOOPOE] },
     });
+    await screen.findByRole("radio", { name: "Seen lately" });
     await userEvent.click(screen.getByRole("radio", { name: "10 km" }));
     await userEvent.click(screen.getByRole("radio", { name: "50 km" }));
     await loaded(1);
@@ -182,12 +217,86 @@ describe("Near me", () => {
   });
 });
 
+describe("Near me: usual species", () => {
+  const HERE = "/near-me?lat=37.02&lon=-7.93";
+
+  it("lists them by how likely they are, each marked as photographed or not yet", async () => {
+    open(HERE);
+    expect(screen.getByText("Looking up what is usual here…")).toBeInTheDocument();
+    const link = await screen.findByRole("link", { name: "Common Blackbird" });
+    expect(link).toHaveAttribute("href", "/species/5");
+    expect(names("Very likely")).toEqual(["Common Blackbird"]);
+    expect(names("Possible")).toEqual(["Red Kite", "Jack Snipe"]);
+    expect(screen.queryByRole("region", { name: "Likely" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Very likely" })).toHaveTextContent("1 photo");
+    expect(screen.getByRole("region", { name: "Possible" })).toHaveTextContent("Not yet");
+    expect(screen.getByText(`3 species in ${MONTHS[THIS_MONTH - 1]} · 2 missing`)).toBeInTheDocument();
+    expect(screen.getByTestId("circle")).toBeInTheDocument();
+    expect(screen.queryByTestId("marker")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "GBIF" })).toHaveAttribute("href", "https://doi.org/10.15468/aomfnb");
+  });
+
+  it("looks at another month, distance or view, all kept in the address", async () => {
+    const other = (THIS_MONTH % 12) + 1;
+    const { search } = open(HERE, {
+      [`GET ${USUAL_PATH}&radius=25&month=${other}`]: { body: { species: [KITE], unlisted: 0 } },
+      [`GET ${USUAL_PATH}&radius=50&month=${other}`]: { body: { species: [SNIPE], unlisted: 0 } },
+      "GET /near?lat=37.02&lon=-7.93&radius=50&days=14": { body: [HOOPOE] },
+    });
+    await screen.findByRole("link", { name: "Common Blackbird" });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Month" }), MONTHS[other - 1]);
+    expect(await screen.findByText(`1 species in ${MONTHS[other - 1]} · 1 missing`)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "50 km" }));
+    await screen.findByRole("link", { name: "Jack Snipe" });
+    await userEvent.click(screen.getByRole("radio", { name: "Seen lately" }));
+    await loaded(1);
+    expect(search()).toBe(`?lat=37.02&lon=-7.93&view=lately&radius=50&month=${other}`);
+  });
+
+  it("leaves only the missing or the photographed ones", async () => {
+    open(HERE);
+    await screen.findByRole("link", { name: "Common Blackbird" });
+    await userEvent.click(screen.getByRole("radio", { name: "Missing" }));
+    expect(screen.queryByRole("link", { name: "Common Blackbird" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Photographed" }));
+    expect(names("Very likely")).toEqual(["Common Blackbird"]);
+    expect(screen.queryByRole("region", { name: "Possible" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["missing", BLACKBIRD, /photographed every species usually found here/],
+    ["photographed", KITE, /haven't photographed any of the species usually found/],
+  ])("says when the %s filter leaves nothing", async (show, row, says) => {
+    open(`${HERE}&show=${show}`, { [USUAL]: { body: { species: [row], unlisted: 0 } } });
+    expect(await screen.findByText(says)).toBeInTheDocument();
+  });
+
+  it.each([
+    [1, "1 more reported here isn't in the species list."],
+    [2, "2 more reported here aren't in the species list."],
+  ])("counts those the species list doesn't have (%i)", async (unlisted, says) => {
+    open(HERE, { [USUAL]: { body: { species: [KITE], unlisted } } });
+    expect(await screen.findByText(says)).toBeInTheDocument();
+  });
+
+  it("says when the species list isn't loaded", async () => {
+    open(HERE, { [USUAL]: { body: { species: [], unlisted: 270 } } });
+    expect(await screen.findByText(/270 species reported here, but the species list isn't loaded/)).toBeInTheDocument();
+    expect(screen.queryByText("Nothing to show here")).not.toBeInTheDocument();
+  });
+
+  it("shows why GBIF can't answer", async () => {
+    open(HERE, { [USUAL]: { status: 502, body: { detail: "GBIF can't be reached right now" } } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("GBIF can't be reached right now");
+  });
+});
+
 describe("choosing where to look", () => {
   it("looks around the user's position, to about a kilometre", async () => {
     geolocation({ lat: 37.0194, lon: -7.9304 });
     const { search } = open();
     await userEvent.click(screen.getByRole("button", { name: "Use my position" }));
-    await loaded(2);
+    await screen.findByRole("link", { name: "Common Blackbird" });
     expect(search()).toBe("?lat=37.02&lon=-7.93");
   });
 
@@ -219,9 +328,11 @@ describe("choosing where to look", () => {
   });
 
   it("looks around a click on the map, also past the date line", async () => {
-    const { search } = open("/near-me", { "GET /near?lat=-17.5&lon=179&radius=25&days=14": { body: [] } });
+    const { search } = open("/near-me", {
+      [`GET /near/likely?lat=-17.5&lon=179&radius=25&month=${THIS_MONTH}`]: { body: { species: [], unlisted: 0 } },
+    });
     clickMap(-17.5, -181);
-    await screen.findByText(/Nobody reported a bird/);
+    await screen.findByText(/No reports from this area/);
     expect(search()).toBe("?lat=-17.5&lon=179");
   });
 

@@ -40,7 +40,11 @@ describe("routes", () => {
   });
 
   it("/near-me is the Near me tab, asking for a position first", async () => {
-    mockApi({ "GET /auth/me": { body: me() }, "GET /photos/locations": { body: [] } });
+    mockApi({
+      "GET /auth/me": { body: me() },
+      "GET /photos/locations": { body: [] },
+      "GET /near/sources": { body: { live: false } },
+    });
     open("/near-me");
     expect(await screen.findByRole("heading", { name: "What's around you" })).toBeInTheDocument();
   });
