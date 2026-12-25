@@ -1,7 +1,9 @@
-"""The Near me tab: the species reported around a position lately, and which of them the user has photographed."""
+"""The species around a position, those usually found there and those reported lately, and which of them the user has
+photographed."""
 
 import math
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
@@ -9,14 +11,18 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
 
-from app import ebird
+from app import ebird, usual
 from app.auth import CurrentUser
 from app.db import DB, normalize
 from app.models import Region, Species
-from app.photos import PhotoFilters, RegionOut, list_photographed_species
+from app.photos import PhotoFilters, RegionOut, SpeciesBrief, list_photographed_species
+from app.sources import SourceError
 
 router = APIRouter(prefix="/near", tags=["near me"])
 EARTH_KM = 6371
+# How a species' reports compare with those of the most reported one there. Not a chance of seeing it: that needs the
+# number of outings, which GBIF doesn't give.
+LEVELS = (("very_likely", 1 / 4), ("likely", 1 / 20), ("possible", 1 / 100), ("rare", 0))
 
 
 class NearSpecies(BaseModel):
@@ -104,6 +110,51 @@ def near(
         for s in sightings
     ]
     return sorted(found, key=lambda sighting: sighting.distance_km)
+
+
+class LikelySpecies(BaseModel):
+    species: SpeciesBrief
+    likely: Literal["very_likely", "likely", "possible", "rare"]
+    photos: int  # how many the user has of it; 0 is a species still to photograph
+    cover_photo_id: int | None  # the newest one
+
+
+class Likely(BaseModel):
+    species: list[LikelySpecies]  # the most reported first
+    unlisted: int  # species reported there that the species list doesn't have
+
+
+@router.get("/likely", response_model=Likely, responses={502: {"description": "GBIF can't answer; `detail` says why"}})
+def likely(
+    db: DB,
+    user: CurrentUser,
+    lat: float = Query(ge=-90, le=90),
+    lon: float = Query(ge=-180, le=180),
+    radius: int = Query(25, ge=1, le=50, description="kilometres"),
+    month: int = Query(ge=1, le=12),
+):
+    """The species usually found around a position in a month, from ten years of reports: what is usual, not what is
+    there today. GBIF gets the position to two decimals (about a kilometre) and nothing about the user."""
+    try:
+        reports = usual.around(db, lat, lon, radius, month)
+    except SourceError as err:
+        raise HTTPException(502, str(err)) from None
+    name = func.lower(Species.scientific_name)
+    known = select(name, Species).where(name.in_(reports), Species.deleted_at.is_(None))
+    species = {row[0]: row.Species for row in db.execute(known)}
+    mine = {row["species"].id: row for row in list_photographed_species(db, user, PhotoFilters())}
+    top = max(reports.values(), default=0)
+    found = [
+        LikelySpecies(
+            species=species[name],
+            likely=next(level for level, least in LEVELS if count >= top * least),
+            photos=mine[species[name].id]["photos"] if species[name].id in mine else 0,
+            cover_photo_id=mine[species[name].id]["cover_photo_id"] if species[name].id in mine else None,
+        )
+        for name, count in reports.items()
+        if name in species
+    ]
+    return Likely(species=found, unlisted=len(reports) - len(found))
 
 
 def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

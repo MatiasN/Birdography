@@ -124,6 +124,11 @@ as Carrion and Hooded Crow, their reports are added up. Answers hold at most 1,0
 parts. `area_species` has one row per area, with the reports of all its species, stored by name: a species added to the list
 later is then found in answers kept before.
 
+**Step 3, the API as built.** `GET /near/likely` compares each species' reports with those of the most reported one there:
+*Very likely* from a quarter, *Likely* from a twentieth, *Possible* from a hundredth. Below that is a fourth level, *Rarely
+reported*. Around Lisbon in December that is half of the 274 species, many of them with one report in ten years, and
+calling those possible would mislead.
+
 ## 8. Decisions
 
 | # | Decision | Alternative |

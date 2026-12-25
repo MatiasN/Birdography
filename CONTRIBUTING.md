@@ -419,8 +419,9 @@ UI (English, Portuguese or scientific) on the profile page, saved with `PATCH /a
 ## Usual species
 
 `app/sources/gbif.py` answers which species are usually found around a place in a month, and how often each was reported
-there in the last ten years ([plan 0016](docs/plans/0016-open-bird-data.md)). It asks [GBIF](https://www.gbif.org)'s
-public API for the counts in eBird's yearly open dataset; no key is needed. No page uses it yet.
+there in the last ten years ([plan 0016](docs/plans/0016-open-bird-data.md)). `GET /near/likely?lat=&lon=&radius=&month=`
+gives them with the user's photos of each, and how likely each is compared with the most reported one there. It asks [GBIF](https://www.gbif.org)'s
+public API for the counts in eBird's yearly open dataset; no key is needed.
 
 `app/usual.py` keeps each answer in the `area_species` table, by place (rounded to about a kilometre), radius and month,
 without saying who asked. After 90 days it asks again, and uses the old answer when GBIF can't be reached.
