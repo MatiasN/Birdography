@@ -422,8 +422,12 @@ UI (English, Portuguese or scientific) on the profile page, saved with `PATCH /a
 there in the last ten years ([plan 0016](docs/plans/0016-open-bird-data.md)). It asks [GBIF](https://www.gbif.org)'s
 public API for the counts in eBird's yearly open dataset; no key is needed. No page uses it yet.
 
+`app/usual.py` keeps each answer in the `area_species` table, by place (rounded to about a kilometre), radius and month,
+without saying who asked. After 90 days it asks again, and uses the old answer when GBIF can't be reached.
+
 Species are matched by scientific name. `app/ebird_names.csv` has the ones eBird names differently from the species list;
-after changing the list, a test says which of its rows no longer fit. The tests never call GBIF: they replace `urlopen`.
+after changing the list, a test says which of its rows no longer fit, and a migration should empty `area_species`, whose
+answers have the old names. The tests never call GBIF: they replace `urlopen`.
 
 ## Near me
 

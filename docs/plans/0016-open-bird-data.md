@@ -1,6 +1,6 @@
 # Plan 0016: Open bird data, Likely near me and regional checklists
 
-Status: approved, steps 1a and part of 2 built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
+Status: approved, steps 1a and 2 built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
 
 Birdography's own features move from the eBird API to data anyone may use for any purpose. Live eBird sightings stay as an
 option for installs with their own key. *Near me* becomes **Likely near me**: the
@@ -121,7 +121,8 @@ count by the name eBird gave (`verbatimScientificName`), and those match the spe
 species in the whole dataset have another name there, among them the Eurasian Wren. `backend/app/ebird_names.csv` lists
 those 77 with their name in the species list, so all of them are found. Where the list joins two of eBird's species, such
 as Carrion and Hooded Crow, their reports are added up. Answers hold at most 1,000 species, so larger ones are fetched in
-parts.
+parts. `area_species` has one row per area, with the reports of all its species, stored by name: a species added to the list
+later is then found in answers kept before.
 
 ## 8. Decisions
 
