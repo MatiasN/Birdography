@@ -220,7 +220,7 @@ In `.env` or the environment. A test (`tests/test_config.py`) fails when a backe
 | `BACKGROUND_DERIVATIVES_MB` | 20 | above this size, previews and thumbnails are generated after the upload response |
 | `EXIFTOOL_PATH` | `exiftool` | ExifTool binary, looked up on `PATH` |
 | `TRASH_DAYS` | 30 | trash retention |
-| `EBIRD_API_KEY` | empty | this installation's own eBird key, for the [Near me](#near-me) tab; free at https://ebird.org/api/keygen |
+| `EBIRD_API_KEY` | empty | this installation's own eBird key, for *Seen lately* in the [Near me](#near-me) tab; empty: not shown, and eBird is never called |
 
 **Docker Compose and the frontend container**
 
@@ -393,13 +393,14 @@ README and the command give. `backend/scripts/build_species.py` builds the file 
 hand, and prints the species left without a Portuguese name.
 
 Species already in the catalogue are matched by code, else by scientific name, and keep their ids, so photos keep their
-species. Names from an earlier eBird import are replaced, and cleared where the list has none; names you typed stay
-(`species.names_manual`), and only a missing one is filled in. Species the list doesn't have are left as they are and
-named in the output. Running it again changes nothing. AviList gives no code to 28 species it draws differently from
-eBird, such as the Carrion Crow: those keep the code they had, if any, and Near me finds them by scientific name.
+species. What you typed stays (`species.names_manual`), and only a missing name is filled in. Running it again changes
+nothing.
 
-`import-taxonomy [--dir DIR]` still loads eBird's own list instead, downloaded from its API under eBird's
-non-commercial terms; plan 0016 removes it in step 4. Don't mix the two: each replaces the other's names.
+Older versions loaded eBird's list from its API (`import-taxonomy`, now gone). `import-species` replaces what came from
+there: names, codes and order become the list's, and are cleared where it has none. AviList gives no code to 28 species
+it draws differently from eBird, such as the Carrion Crow. Species only eBird has, such as the Hooded Crow, are kept with
+their names and photos, without a code or a place in the order, and named in the output; they can be merged into one of
+the list.
 
 A species added by hand that turns out to be one of the list can be merged into it: from the photo details (the
 merge button next to a hand-added species), `POST /species/{id}/merge-into/{target}`, or
@@ -409,7 +410,7 @@ python -m app.cli merge-species SOURCE_ID TARGET_ID
 ```
 
 Its photos, in every account, move to the target (a photo that has both keeps the target once), and it goes to the
-trash. Only species added by hand can be merged away.
+trash. Species of the list can't be merged away.
 
 `GET /species?q=` searches the three names, ignoring case, accents and hyphens ("garca real" finds Garça-real), and
 ranks species you have photographed first, then names starting with the text, then taxonomic order;
@@ -426,21 +427,26 @@ public API for the counts in eBird's yearly open dataset; no key is needed.
 `app/usual.py` keeps each answer in the `area_species` table, by place (rounded to about a kilometre), radius and month,
 without saying who asked. After 90 days it asks again, and uses the old answer when GBIF can't be reached.
 
-Species are matched by scientific name. `app/ebird_names.csv` has the ones eBird names differently from the species list;
+Species are matched by scientific name. `app/sources/ebird_names.csv` has the ones eBird names differently from the species list;
 after changing the list, a test says which of its rows no longer fit, and a migration should empty `area_species`, whose
 answers have the old names. The tests never call GBIF: they replace `urlopen`.
 
 ## Near me
 
-The tab's *Usual* view shows the [usual species](#usual-species); this section is about *Seen lately*.
+The tab shows the [usual species](#usual-species). With an eBird key it also has *Seen lately*: the species reported in
+the last days, and where.
 
-`GET /near?lat=&lon=&radius=&days=` lists the species reported to eBird around a position with the user's photos of each
-(`app/near.py`, `app/ebird.py`; [plan 0015](docs/plans/0015-near-me.md)). It needs `EBIRD_API_KEY`: get a free key at
-https://ebird.org/api/keygen, put it in `.env` and run `docker compose up -d` (a plain `restart` doesn't read `.env` again). In the
-dev stack it goes in `.dev/config.env`. Without a key it answers 503 with `"setup": true`, and 502 with a reason when eBird can't
-be reached or refuses the key.
+**The key is optional, and yours.** Get a free one at https://ebird.org/api/keygen, put it in `.env` as `EBIRD_API_KEY` and
+run `docker compose up -d` (a plain `restart` doesn't read `.env` again). In the dev stack it goes in `.dev/config.env`.
+eBird's terms then apply to your install: non-commercial use only, unless eBird agrees otherwise. Without a key the app
+never calls eBird's API, and nothing else depends on it.
 
-Answers are cached in the backend's memory for 30 minutes. The tests never call eBird: they replace `urlopen`.
+`GET /near/sources` says whether there are live sightings, and `GET /near?lat=&lon=&radius=&days=` lists them with the
+user's photos of each species (`app/near.py`, `app/sources/ebird.py`; [plan 0015](docs/plans/0015-near-me.md)). It answers
+503 without a key, and 502 with a reason when eBird can't be reached or refuses the key. Species are matched as the usual
+ones are, by scientific name.
+
+Answers are cached in the backend's memory for 30 minutes, and never stored. The tests never call eBird: they replace `urlopen`.
 
 "Use my position" only works over HTTPS or on `localhost`; browsers refuse it on other addresses. For a phone, see
 [HTTPS with Tailscale](#https-with-tailscale).

@@ -1,8 +1,8 @@
-"""Recent sightings from the eBird API, for the Near me tab (plan 0015).
+"""What was seen lately, from the eBird API (plans 0015 and 0016): an option for installs with their own key.
 
-Needs the installation's own key (`EBIRD_API_KEY`, free at https://ebird.org/api/keygen). It goes in a header, never
-in an address, so it can't end up in a log. Answers are kept in memory for a while: birds don't move that fast, and
-eBird asks its users not to burden the servers.
+The key (`EBIRD_API_KEY`, free at https://ebird.org/api/keygen) is under eBird's terms: non-commercial use only. It goes
+in a header, never in an address, so it can't end up in a log. Answers are kept in memory for a while, never in the
+database: birds don't move that fast, and eBird asks its users not to burden the servers.
 """
 
 import json
@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from app.config import settings
+from app.sources import SourceError, listed_name
 
 RECENT = "https://api.ebird.org/v2/data/obs/geo/recent"
 TIMEOUT = 20  # seconds
@@ -23,20 +24,12 @@ MAX_RADIUS_KM = 50  # eBird's own limits
 MAX_DAYS = 30
 
 
-class EbirdError(Exception):
-    """eBird can't answer; the message says why, for the user."""
-
-
-class NoKey(EbirdError):
-    """This installation has no eBird key."""
-
-
 @dataclass(frozen=True)
 class Sighting:
     """The latest report of a species."""
 
-    code: str
-    scientific_name: str
+    listed_name: str  # in the species list, in lower case
+    scientific_name: str  # eBird's names for it
     name: str
     seen_on: date  # the observer's local date
     count: int | None  # None when only its presence was noted
@@ -80,20 +73,19 @@ def recent(lat: float, lon: float, radius_km: int, days: int) -> list[Sighting]:
     """The latest sighting of every species reported within `radius_km` in the last `days`, newest first.
 
     The position is rounded to two decimals, about a kilometre: all eBird takes, and people standing near each other
-    share an answer. Raises `NoKey` and `EbirdError`."""
-    if not settings.ebird_api_key:
-        raise NoKey("This server has no eBird key")
+    share an answer. Raises `SourceError`."""
     key = (round(lat, 2), round(lon, 2), radius_km, days)
     if (known := cache.get(key)) is not None:
         return known
     query = {"lat": key[0], "lng": key[1], "dist": radius_km, "back": days, "cat": "species", "sppLocale": "en_UK"}
     try:
-        # One report per species; the first is the newest, should there be more.
+        # One report per species of eBird's, and two of those can be one here: the first is the newest.
         found: dict[str, Sighting] = {}
         for row in _get(f"{RECENT}?{urllib.parse.urlencode(query)}"):
-            found.setdefault(row["speciesCode"], _sighting(row))
+            sighting = _sighting(row)
+            found.setdefault(sighting.listed_name, sighting)
     except (KeyError, TypeError, ValueError) as err:
-        raise EbirdError("eBird sent an answer Birdography doesn't understand") from err
+        raise SourceError("eBird sent an answer Birdography doesn't understand") from err
     cache.put(key, list(found.values()))
     return list(found.values())
 
@@ -101,7 +93,7 @@ def recent(lat: float, lon: float, radius_km: int, days: int) -> list[Sighting]:
 def _sighting(row: dict) -> Sighting:
     private = row["locationPrivate"]
     return Sighting(
-        code=row["speciesCode"],
+        listed_name=listed_name(row["sciName"]),
         scientific_name=row["sciName"],
         name=row["comName"],
         seen_on=datetime.fromisoformat(row["obsDt"]).date(),  # "2026-12-24 08:30", or only the day
@@ -121,7 +113,7 @@ def _get(url: str):
             return json.load(response)
     except urllib.error.HTTPError as err:
         if err.code in (401, 403):
-            raise EbirdError("eBird refused this server's key: check EBIRD_API_KEY") from err
-        raise EbirdError(f"eBird answered with an error ({err.code}). Try again in a while") from err
+            raise SourceError("eBird refused this server's key: check EBIRD_API_KEY") from err
+        raise SourceError(f"eBird answered with an error ({err.code}). Try again in a while") from err
     except (urllib.error.URLError, TimeoutError) as err:
-        raise EbirdError("eBird can't be reached right now. Try again in a while") from err
+        raise SourceError("eBird can't be reached right now. Try again in a while") from err

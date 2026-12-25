@@ -1,34 +1,20 @@
-import { ArrowDownUpIcon, KeyRoundIcon, SearchXIcon } from "lucide-react";
+import { ArrowDownUpIcon, SearchXIcon } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import ErrorAlert from "@/components/ErrorAlert";
 import { Distance, Numbers, Showing, type Choosing } from "@/components/NearChoices";
 import SightingRow from "@/components/SightingRow";
 import { Button } from "@/components/ui/button";
-import { ApiError, errorText, plural } from "@/api";
+import { errorText, plural } from "@/api";
 import type { Answer } from "@/hooks/useAnswer";
 import { DAYS, filtered, listed, type Sighting } from "@/lib/near";
 
-/** How to give the server an eBird key: sightings need one. */
-function Setup() {
-  return (
-    <EmptyState icon={KeyRoundIcon} title="One step left: an eBird key" heading="h2">
-      Sightings come from eBird, which needs a free key for each server. Whoever runs this one can get it at{" "}
-      <a href="https://ebird.org/api/keygen" target="_blank" rel="noreferrer" className="underline underline-offset-2">
-        ebird.org/api/keygen
-      </a>
-      , add it to the server&apos;s <code>.env</code> file as <code>EBIRD_API_KEY</code>, and run{" "}
-      <code>docker compose up -d</code>.
-    </EmptyState>
-  );
-}
-
-/** The species reported to eBird around the position lately, each with its latest sighting (plan 0015). */
+/** The species reported to eBird around the position lately, each with its latest sighting (plan 0015). Only on a
+ * server with an eBird key. */
 export default function LatelyView({ near, set, answer }: Choosing & { answer: Answer<Sighting[]> | null }) {
   const sightings = answer?.data ?? [];
   const shown = listed(sightings, near);
   const missing = filtered(sightings, "missing").length;
   const unlisted = sightings.length > 0 && sightings.every(({ species }) => species.id === null);
-  const setup = answer?.failure instanceof ApiError && answer.failure.body.setup === true;
 
   return (
     <>
@@ -47,10 +33,7 @@ export default function LatelyView({ near, set, answer }: Choosing & { answer: A
       </div>
 
       {!answer && <p className="text-sm text-muted-foreground">Asking eBird…</p>}
-      {setup && <Setup />}
-      {answer?.data === null && !setup && (
-        <ErrorAlert message={errorText(answer.failure, "Could not load the sightings")} />
-      )}
+      {answer?.data === null && <ErrorAlert message={errorText(answer.failure, "Could not load the sightings")} />}
 
       {answer?.data && (
         <div className="flex items-center justify-between gap-2">
@@ -87,7 +70,7 @@ export default function LatelyView({ near, set, answer }: Choosing & { answer: A
       )}
       <ul aria-label="Species reported" className="space-y-2">
         {shown.map((sighting) => (
-          <SightingRow key={sighting.species.ebird_code} sighting={sighting} />
+          <SightingRow key={sighting.species.scientific_name} sighting={sighting} />
         ))}
       </ul>
 

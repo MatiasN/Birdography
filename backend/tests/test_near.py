@@ -8,8 +8,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from app import ebird
 from app.config import settings
+from app.sources import ebird
 from tests.conftest import login, make_jpeg
 
 FARO = {"lat": 37.0194, "lon": -7.9304}
@@ -64,8 +64,8 @@ def api(monkeypatch):
     ebird.cache.clear()
 
 
-def add(client, code, scientific, en, pt=None):
-    body = {"scientific_name": scientific, "name_en": en, "name_pt": pt, "ebird_code": code}
+def add(client, scientific, en, pt=None):
+    body = {"scientific_name": scientific, "name_en": en, "name_pt": pt}
     return client.post("/species", json=body).json()["id"]
 
 
@@ -75,10 +75,10 @@ def upload(client, species):
 
 
 def test_sightings_nearest_first_marked_with_the_users_photos(client, api):
-    heron = add(client, "graher1", "Ardea cinerea", "Grey Heron", "Garça-real")
+    heron = add(client, "Ardea cinerea", "Grey Heron", "Garça-real")
     upload(client, heron)
     newest = upload(client, heron)
-    upload(login("other@example.org"), add(client, "purswa1", "Porphyrio porphyrio", "Western Swamphen"))
+    upload(login("other@example.org"), add(client, "Porphyrio porphyrio", "Western Swamphen"))
 
     swamphen, seen = client.get("/near", params=FARO).json()
     assert seen == {
@@ -87,7 +87,6 @@ def test_sightings_nearest_first_marked_with_the_users_photos(client, api):
             "scientific_name": "Ardea cinerea",
             "name_en": "Grey Heron",
             "name_pt": "Garça-real",
-            "ebird_code": "graher1",
         },
         "photos": 2,
         "cover_photo_id": newest,
@@ -121,24 +120,30 @@ def test_what_ebird_is_asked(client, api):
 
 
 def test_a_species_missing_from_the_list_keeps_ebirds_names(client, api):
-    trashed = add(client, "graher1", "Ardea cinerea", "Grey Heron")
+    trashed = add(client, "Ardea cinerea", "Heron")
     client.delete(f"/species/{trashed}")
-    species = {row["species"]["ebird_code"]: row["species"] for row in client.get("/near", params=FARO).json()}
-    assert species["graher1"] == {
+    species = {row["species"]["scientific_name"]: row["species"] for row in client.get("/near", params=FARO).json()}
+    assert species["Ardea cinerea"] == {
         "id": None,
         "scientific_name": "Ardea cinerea",
         "name_en": "Grey Heron",
         "name_pt": None,
-        "ebird_code": "graher1",
     }
 
 
-def test_a_species_of_the_list_without_an_ebird_code_is_found_by_its_scientific_name(client, api):
-    heron = add(client, None, "Ardea cinerea", "Grey Heron", "Garça-real")
-    photo = upload(client, heron)
-    (seen,) = [row for row in client.get("/near", params=FARO).json() if row["species"]["id"] == heron]
-    assert (seen["photos"], seen["cover_photo_id"]) == (1, photo)
-    assert (seen["species"]["name_pt"], seen["species"]["ebird_code"]) == ("Garça-real", "graher1")
+def test_species_ebird_names_differently_are_found_under_the_lists_name(client, api):
+    wren = add(client, "Nannus troglodytes", "Eurasian Wren", "Carriça")
+    crow = add(client, "Corvus corone", "Carrion Crow", "Gralha-preta")
+    photo = upload(client, wren)
+    api.rows = [
+        report("winwre4", "Troglodytes troglodytes", "Eurasian Wren"),
+        report("hoocro1", "Corvus cornix", "Hooded Crow", obsDt="2026-12-24", locName="Quinta"),
+        report("carcro1", "Corvus corone", "Carrion Crow", obsDt="2026-12-20"),  # one species in the list
+    ]
+    seen = {row["species"]["id"]: row for row in client.get("/near", params=FARO).json()}
+    assert set(seen) == {wren, crow}
+    assert (seen[wren]["species"]["scientific_name"], seen[wren]["cover_photo_id"]) == ("Nannus troglodytes", photo)
+    assert (seen[crow]["species"]["name_en"], seen[crow]["hotspot"]) == ("Carrion Crow", "Quinta")  # the latest
 
 
 def test_a_private_spot_is_not_named(client, api):
@@ -175,11 +180,13 @@ def test_the_cache_forgets_old_answers_and_then_the_oldest():
     assert [cache.get((key,)) for key in "bcd"] == [[], None, []]
 
 
-def test_without_a_key_the_answer_says_so(client, api, monkeypatch):
+def test_without_a_key_there_are_no_live_sightings_and_ebird_is_never_asked(client, api, monkeypatch):
+    assert client.get("/near/sources").json() == {"live": True}
     monkeypatch.setattr(settings, "ebird_api_key", "")
+    assert client.get("/near/sources").json() == {"live": False}
     response = client.get("/near", params=FARO)
     assert response.status_code == 503
-    assert response.json() == {"detail": "This server has no eBird key", "setup": True}
+    assert response.json() == {"detail": "This server has no source of live sightings"}
     assert api.requests == []
 
 
@@ -218,6 +225,7 @@ def test_limits(client, api, params):
 
 def test_needs_a_login(anon, api):
     assert anon.get("/near", params=FARO).status_code == 401
+    assert anon.get("/near/sources").status_code == 401
     assert anon.get("/near/regions", params={"q": "faro"}).status_code == 401
 
 

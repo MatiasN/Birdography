@@ -9,7 +9,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import exif, photos
+from app import exif, photos, species_list
 from app.auth import create_user, passwords
 from app.config import settings
 from app.db import engine
@@ -104,14 +104,15 @@ def test_every_sample_is_there_with_its_credit():
     assert files == set(seed.SAMPLES)
     credits = (seed.SAMPLES_DIR / "CREDITS.md").read_text()
     assert all(f"`{name}`" in credits for name in files)
-    assert len({s.ebird_code for s in seed.SPECIES}) == len({s.scientific_name for s in seed.SPECIES}) == 13
+    assert len(seed.SPECIES) == 13
+    assert set(seed.SPECIES) <= {entry["scientific_name"] for entry in species_list.read()}
 
 
 def test_photos_are_tagged_with_the_species_their_sample_shows():
     shots = [seed.shot(n, seed.hotspots(OPTIONS), OPTIONS) for n in range(1, 401)]
     untagged = [s for s in shots if not s.species]
     assert 15 < len(untagged) < 55  # 8% of 400
-    assert all(s.species == (seed.SAMPLES[s.sample].scientific_name,) for s in shots if s.species)
+    assert all(s.species == (seed.SAMPLES[s.sample],) for s in shots if s.species)
     assert {s.sample for s in shots} == set(seed.SAMPLES)
     assert 150 < sum(s.mirror for s in shots) < 250
     for s in shots:
@@ -214,9 +215,8 @@ def test_seeds_through_the_upload_path(dev, capsys):
     with Session(engine) as db:
         names = {s.scientific_name: s for s in db.scalars(select(Species))}
     assert len(names) == len(seed.SPECIES)
-    kingfisher = names["Alcedo atthis"]
-    assert (kingfisher.name_pt, kingfisher.ebird_code, kingfisher.family) == ("Guarda-rios", "comkin1", "Alcedinidae")
-    assert kingfisher.taxon_order == 9981
+    (listed,) = [entry for entry in species_list.read() if entry["scientific_name"] == "Alcedo atthis"]
+    assert {key: getattr(names["Alcedo atthis"], key) for key in listed} == listed
     expected = [list(seed.pick_sample(n, 42)["species"]) for n in (1, 2, 3)]
     assert [[names_by_id(names)[i] for i in [s.id for s in p.species]] for p in seeded] == expected
     assert "now has 3 photos (3 added)" in capsys.readouterr().out
@@ -296,11 +296,11 @@ def test_existing_species_are_reused_and_trashed_ones_skipped(dev):
     with Session(engine) as db:
         db.add(Species(scientific_name="Alcedo atthis", name_en="Kingfisher (mine)"))
         db.add(Species(scientific_name="Ardea cinerea", name_en="Grey Heron", deleted_at=datetime.now(UTC)))
-        db.add(Species(scientific_name="Cygnus olor x", name_en="Renamed in eBird", ebird_code="whoswa"))
+        db.add(Species(scientific_name="Cygnus olor x", name_en="Renamed in the list", ebird_code="whoswa"))
         db.commit()
         found = seed.ensure_species(db)
         kingfisher = db.scalar(select(Species).where(Species.scientific_name == "Alcedo atthis"))
         count = db.query(Species).count()
     assert kingfisher.name_en == "Kingfisher (mine)"  # not overwritten
     assert "Ardea cinerea" not in found and len(found) == len(seed.SPECIES) - 1
-    assert count == len(seed.SPECIES)  # the swan was found by its eBird code, not added again
+    assert count == len(seed.SPECIES)  # the swan was found by its code, not added again
