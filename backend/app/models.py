@@ -70,6 +70,16 @@ class Species(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class AreaSpecies(Base):
+    """The species usually found in an area, as `app/usual.py` last got them. The same for every account."""
+
+    __tablename__ = "area_species"
+
+    area: Mapped[str] = mapped_column(String(100), primary_key=True)  # "38.72,-9.14,25km,12": place, radius, month
+    reports: Mapped[dict[str, int]] = mapped_column(JSONB)  # how many, by scientific name in lower case
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Location(Base):
     """A place where the user takes photos (a "stop"), made from their positions by `app/places.py` or by hand."""
 

@@ -24,7 +24,7 @@ from app.config import settings  # noqa: E402
 from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
 
-TABLES = "photo_species, photo_files, photos, locations, species, users"
+TABLES = "photo_species, photo_files, photos, locations, species, area_species, users"
 RAW_DIR = Path(__file__).parent / "fixtures" / "raw"
 
 pillow_heif.register_heif_opener()

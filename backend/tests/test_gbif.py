@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from app import species_list
+from app import sources, species_list
 from app.sources import SourceError, gbif
 
 LISBON = {"lat": 38.7223, "lon": -9.1393, "radius_km": 25, "month": 12}
@@ -71,7 +71,7 @@ def test_species_get_the_name_the_list_gives_them(api):
 
 def test_the_table_of_names_fits_the_species_list():
     listed = {entry["scientific_name"] for entry in species_list.read()}
-    with gbif.NAMES.open(encoding="utf-8", newline="") as file:
+    with sources.NAMES.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
     assert len({row["ebird_name"] for row in rows}) == len(rows) == 77
     assert not listed & {row["ebird_name"] for row in rows}

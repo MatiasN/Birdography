@@ -31,7 +31,7 @@ class Report:
     updated: int = 0
     unchanged: int = 0
     unnamed: int = 0  # species of the list without a Portuguese name
-    unlisted: list[str] = field(default_factory=list)  # species the list doesn't have, left as they are
+    unlisted: list[str] = field(default_factory=list)  # species the list doesn't have, which are kept
     skipped: list[str] = field(default_factory=list)  # renames that clash with another species
 
     def lines(self) -> list[str]:
@@ -40,7 +40,7 @@ class Report:
             f"{self.unnamed} have no Portuguese name yet",
         ]
         for title, names in (
-            ("Not in the list, left as they are", self.unlisted),
+            ("Not in the list, kept (`merge-species` moves their photos to another species)", self.unlisted),
             ("Skipped: the new scientific name belongs to another species", self.skipped),
         ):
             if names:
@@ -64,9 +64,9 @@ def read() -> list[dict]:
 
 def _changes(row: Species, entry: dict) -> dict:
     """What the list changes in a species that is there already. Names typed by hand stay, and only gaps are filled.
-    A code the list lacks stays too: AviList leaves it out where it draws a species differently from eBird."""
+    So does a code typed by hand; one the list lacks came from eBird's API, with an import of before, and goes."""
     kept = {key for key in ("name_en", "name_pt") if row.names_manual and getattr(row, key)}
-    if entry["ebird_code"] is None:
+    if entry["ebird_code"] is None and row.names_manual:
         kept.add("ebird_code")
     return {key: value for key, value in entry.items() if key not in kept and getattr(row, key) != value}
 
@@ -75,7 +75,8 @@ def load(db: Session, entries: list[dict]) -> Report:
     """Add and update species from the list, in one transaction.
 
     A species is found by its eBird code, which survives renames, else by its scientific name (any case). It keeps its
-    id, so photos keep their species. One in the trash is updated but stays there. Nothing is deleted.
+    id, so photos keep their species. One in the trash is updated but stays there. Nothing is deleted: a species the
+    list doesn't have only loses the code and place in the order that an import from eBird's API gave it.
     """
     report = Report(unnamed=sum(entry["name_pt"] is None for entry in entries))
     rows = db.scalars(select(Species)).all()
@@ -100,6 +101,10 @@ def load(db: Session, entries: list[dict]) -> Report:
             report.updated += 1
         else:
             report.unchanged += 1
-    report.unlisted = [row.scientific_name for row in rows if row.id not in seen]
+    for row in rows:
+        if row.id not in seen:
+            report.unlisted.append(row.scientific_name)
+            if not row.names_manual:
+                row.ebird_code = row.taxon_order = None
     db.commit()
     return report
