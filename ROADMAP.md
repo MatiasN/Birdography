@@ -95,5 +95,5 @@ Improvements without a phase, to pick up between features. They come from a revi
 - [ ] Faster thumbnails: let the JPEG decoder read large photos at a reduced size (Pillow's `draft`), about 40% less time for a 24 MP photo in a quick test
 - [ ] Type checking in CI for the backend (mypy or ty), after fixing what it finds: 24 reports from mypy on a first run, not looked at yet
 - [ ] Reproducible builds: Docker base images pinned by digest and kept up to date by Dependabot, and the eBird taxonomy version recorded when it is imported
-- [ ] Browser caching for previews and thumbnails: they never change, but nothing tells the browser so
+- [x] Browser caching for previews and thumbnails: they never change, so the browser keeps them for as long as the session lasts, and then checks instead of downloading them again
 - [ ] More than one backend worker, for busier installs: the login throttle's counters have to move out of the process first
