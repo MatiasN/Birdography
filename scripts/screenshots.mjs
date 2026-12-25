@@ -30,7 +30,10 @@ async function open(viewport, { dark = false } = {}) {
 
 /** PNG → WebP, encoded by Chromium itself, so no image library is needed. */
 async function save(page, name) {
-  await page.waitForTimeout(600); // tiles and map tiles settle
+  await page.waitForFunction(() => !document.querySelector(".leaflet-tile:not(.leaflet-tile-loaded)"), null, {
+    timeout: 30000,
+  }); // every map tile; one that fails never counts as loaded, so a map with holes stops the script
+  await page.waitForTimeout(600); // photos and fading map tiles settle
   const png = await page.screenshot();
   const dataUrl = await page.evaluate(
     ([b64, quality]) =>
@@ -170,7 +173,7 @@ await shots(
 // The Catalogue by place. Some of the seeded places get a name first, as a user would give them; the seeder puts the
 // same photos in the same positions every time.
 const PLACES = [
-  ["Guadiana river bend", 37.502, -7.673],
+  ["Vascão river bend", 37.502, -7.673],
   ["Santa Clara reservoir", 37.534, -8.387],
   ["Cork oak trail", 37.512, -7.69],
   ["Pedrógão dam", 38.073, -7.644],
@@ -191,15 +194,36 @@ function kilometres([lat1, lon1], [lat2, lon2]) {
 
 const get = async (page, path) => (await page.request.get(`${BASE}/api${path}`)).json();
 
-await shots("places", "/catalogue?view=places", async (page, path) => {
+/** Names the places of PLACES, and returns the id of the first: the one with the most photos. */
+async function namePlaces(page) {
   const places = await get(page, "/photos/locations");
+  const ids = [];
   for (const [name, lat, lon] of PLACES) {
     const found = places.find(({ location }) => kilometres([lat, lon], [location.lat, location.lon]) < 0.4);
     if (found) await page.request.patch(`${BASE}/api/locations/${found.location.id}`, { data: { name } });
+    ids.push(found?.location.id);
   }
+  return ids[0];
+}
+
+await shots("places", "/catalogue?view=places", async (page, path) => {
+  await namePlaces(page);
   await page.goto(BASE + path);
   await covers(page).first().waitFor();
 });
+
+// A place's own page.
+await shots(
+  "place-page",
+  "/catalogue/places",
+  async (page, path) => {
+    await page.goto(`${BASE}${path}/${await namePlaces(page)}`);
+    await tiles(page).first().waitFor();
+    await page.getByRole("list", { name: "Species here" }).waitFor();
+    await page.locator(".leaflet-tile-loaded").first().waitFor({ timeout: 15000 });
+  },
+  { phone: false },
+);
 
 // Near me, around Faro. The sightings are made up, so no eBird key is needed and the picture stays the same; which
 // species are photographed, and their photos, are the dev account's own.
