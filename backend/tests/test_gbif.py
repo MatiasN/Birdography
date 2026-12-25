@@ -1,0 +1,100 @@
+"""The usual species of an area, from GBIF (plan 0016 step 2). GBIF itself is never called."""
+
+import csv
+import io
+import json
+import urllib.error
+from datetime import date
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from app import species_list
+from app.sources import SourceError, gbif
+
+LISBON = {"lat": 38.7223, "lon": -9.1393, "radius_km": 25, "month": 12}
+
+
+@pytest.fixture
+def api(monkeypatch):
+    """GBIF, answering with the names and counts of `api.species` or raising `api.error`; the queries it got are in
+    `api.queries`."""
+
+    class Api:
+        species = [("turdus merula", 5641), ("passer domesticus", 5370), ("turdus torquatus", 1)]
+        answer = None
+        error = None
+
+        def __init__(self):
+            self.queries = []
+
+        def open(self, request, timeout):
+            query = {key: values[0] for key, values in parse_qs(urlsplit(request.full_url).query).items()}
+            self.queries.append(query)
+            if self.error:
+                raise self.error
+            start = int(query.get("facetOffset", 0))
+            page = self.species[start : start + int(query["facetLimit"])]
+            facet = {"field": "VERBATIM_SCIENTIFIC_NAME", "counts": [{"name": n, "count": c} for n, c in page]}
+            return io.BytesIO(json.dumps(self.answer or {"count": 1, "facets": [facet]}).encode())
+
+    api = Api()
+    monkeypatch.setattr("urllib.request.urlopen", api.open)
+    return api
+
+
+def test_the_species_around_a_place_with_how_often_they_were_reported(api):
+    assert gbif.around(**LISBON) == {"turdus merula": 5641, "passer domesticus": 5370, "turdus torquatus": 1}
+    (query,) = api.queries
+    assert query["datasetKey"] == gbif.DATASET
+    assert query["geoDistance"] == "38.72,-9.14,25km"  # no closer than about a kilometre
+    assert query["month"] == "12"
+    assert query["year"] == f"{date.today().year - 10},{date.today().year}"
+
+
+def test_nothing_reported_there(api):
+    api.species = []
+    assert gbif.around(**LISBON) == {}
+
+
+def test_more_species_than_fit_in_one_answer(api):
+    api.species = [(f"species {n}", 5000 - n) for n in range(2000)]
+    assert gbif.around(**LISBON) == dict(api.species)
+    assert [query.get("facetOffset") for query in api.queries] == [None, "1000", "2000"]
+
+
+def test_species_get_the_name_the_list_gives_them(api):
+    # A wren in another genus, and two crows that are one species in the list, which so becomes the most reported
+    api.species = [("troglodytes troglodytes", 9), ("corvus corone", 8), ("corvus cornix", 4)]
+    assert list(gbif.around(**LISBON).items()) == [("corvus corone", 12), ("nannus troglodytes", 9)]
+
+
+def test_the_table_of_names_fits_the_species_list():
+    listed = {entry["scientific_name"] for entry in species_list.read()}
+    with gbif.NAMES.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert len({row["ebird_name"] for row in rows}) == len(rows) == 77
+    assert not listed & {row["ebird_name"] for row in rows}
+    assert {row["scientific_name"] for row in rows} <= listed
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (urllib.error.HTTPError("https://api.gbif.org", 429, "Too Many Requests", {}, None), "too many requests"),
+        (urllib.error.HTTPError("https://api.gbif.org", 503, "Unavailable", {}, None), r"an error \(503\)"),
+        (urllib.error.URLError("no route"), "can't be reached"),
+        (TimeoutError(), "can't be reached"),
+    ],
+)
+def test_gbif_cannot_answer(api, error, message):
+    api.error = error
+    with pytest.raises(SourceError, match=message):
+        gbif.around(**LISBON)
+
+
+@pytest.mark.parametrize("answer", [{"error": "?"}, {"facets": []}, {"facets": [{"counts": [{"name": "x"}]}]}, [1]])
+def test_an_answer_that_makes_no_sense(api, answer):
+    api.answer = answer
+    with pytest.raises(SourceError, match="doesn't understand"):
+        gbif.around(**LISBON)
