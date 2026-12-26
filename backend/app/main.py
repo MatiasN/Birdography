@@ -21,6 +21,7 @@ async def lifespan(app: FastAPI):
         msg = "ExifTool not found (EXIFTOOL_PATH=%r); uploads get no metadata, RAW no preview"
         log.warning(msg, settings.exiftool_path)
     yield
+    exiftool.stop()
 
 
 def check_upload_dir() -> None:

@@ -498,6 +498,8 @@ Run `purge-trash` periodically (cron on the host, for example). Nothing schedule
 
 Date, camera settings and GPS are read from every upload with ExifTool and the full tag set is kept in `photos.exif`. Uploads are never refused because ExifTool can't read them: the photo is stored without metadata and the backend logs a warning. To read them again, for photos uploaded while ExifTool was missing, timed out or failed on the file, or after an ExifTool upgrade:
 
+The backend keeps one ExifTool process running and sends it one call at a time (`app/exiftool.py`), because starting it takes longer than most answers. A call that takes over 20 seconds, or a crash, ends that process, and the next call starts another.
+
 ```bash
 python -m app.cli reread-metadata [--photo ID]
 ```
