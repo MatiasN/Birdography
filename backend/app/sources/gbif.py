@@ -17,6 +17,7 @@ SEARCH = "https://api.gbif.org/v1/occurrence/search"
 DATASET = "4fa7b334-ce0d-4e88-aaae-2e0c138d049e"
 ATTRIBUTION = "eBird Observation Dataset, Cornell Lab of Ornithology, via GBIF (doi.org/10.15468/aomfnb), CC BY 4.0"
 REGION_NAMES = Path(__file__).parent / "ebird_regions.csv"
+UNKNOWN = {"CP"}  # Clipperton has a code of its own at eBird, but GBIF refuses a question with it
 YEARS = 10
 PAGE = 1000  # the most names GBIF puts in one answer
 SAYS = {429: "GBIF is getting too many requests right now. Try again in a while"}
@@ -32,7 +33,13 @@ def around(lat: float, lon: float, radius_km: int, month: int) -> dict[str, int]
 
 def country(code: str) -> dict[str, int]:
     """The same for a whole country ("PT") and all months. Raises `SourceError`."""
-    return _species(country=code)
+    return countries([code])
+
+
+def countries(codes: list[str]) -> dict[str, int]:
+    """The same for several countries together, such as a continent. Raises `SourceError`."""
+    known = [code for code in codes if code not in UNKNOWN]
+    return _species(country=known) if known else {}  # without a country it would be the whole world
 
 
 def region(code: str, name: str) -> dict[str, int]:

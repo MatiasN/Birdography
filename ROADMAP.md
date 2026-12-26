@@ -77,7 +77,7 @@ Track what you still need to photograph.
 
 - [x] Open bird data: the species list and sightings from sources free for any use (AviList and the IOC's Portuguese names, and eBird's yearly dataset on GBIF) instead of the eBird API, which becomes an optional source of live sightings for installs with their own key, see [plan 0016](docs/plans/0016-open-bird-data.md)
 - [x] "Likely near me", now what Near me shows first: the species usually found around a place in a given month, most reported first, each marked as photographed or not, see [plan 0016](docs/plans/0016-open-bird-data.md)
-- [ ] Regional checklists: the species expected in a continent, country or region, with rarities apart, see [plan 0016](docs/plans/0016-open-bird-data.md)
+- [x] Regional checklists: the species expected in a continent, country or region, with rarities apart, in the API (the Species tab shows them next), see [plan 0016](docs/plans/0016-open-bird-data.md)
 - [ ] Species tab: pick a region and see the species you photographed there and the ones still missing
 - [ ] "Feeling lucky?" in Near me: one species you have not photographed that you are most likely to find nearby now, ranked by how often it is reported in recent checklists close to you and in this season, with the nearest spot where it was seen
 - [ ] Drop a pin in Near me: a visible pin on the map at the spot being looked at, placed with a click or tap and movable by dragging it. A click already moves the search there, but only the circle around it shows where

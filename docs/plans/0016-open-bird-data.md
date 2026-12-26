@@ -1,6 +1,6 @@
 # Plan 0016: Open bird data, Likely near me and regional checklists
 
-Status: approved, steps 1a to 4 and countries of 5 built, but 1b · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
+Status: approved, steps 1a to 5 built, but 1b · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
 
 Birdography's own features move from the eBird API to data anyone may use for any purpose. Live eBird sightings stay as an
 option for installs with their own key. *Near me* becomes **Likely near me**: the
@@ -163,8 +163,13 @@ avoids GADM's licence, which doesn't allow redistribution. Of our 3,441 regions,
 reports are. Compared with the codes in Cornell's auk package, as in plan 0011, all but a few of the names in both agree; the
 rest are places the two divide differently. About 240 regions have no reports: eBird follows Vietnam's 34 provinces of 2025,
 and has 87 of Slovenia's municipalities where the map has 194. The rule for rarities is the countries', and leaves 225
-regular species in Lisboa, 168 in Bragança and 119 in Madeira. Continents are left: they come next, or with the picker of
-step 6.
+regular species in Lisboa, 168 in Bragança and 119 in Madeira.
+
+**Step 5, continents as built.** `GET /checklists/Europe` asks for the continent's countries together, not with GBIF's
+continent filter: that one goes by the position, so it puts the Canary Islands' reports in Africa, while the photos taken
+there are in Spain, so in Europe (plan 0011, D4). The rule for rarities stays, and its 500 reports are what counts at this
+size. That leaves 596 of the 1,225 species names reported in Europe, 1,720 of 2,560 in Africa and 2,876 of 3,569 in South
+America. The first answer takes GBIF up to 4 seconds. The `region` filter of the photos takes a continent too.
 
 ## 8. Decisions
 

@@ -152,7 +152,7 @@ class PhotoFilters:
     date_to: date | None = None
     located: bool | None = None  # with a position (true) or without (false)
     location_id: int | None = None  # a place, as in /photos/locations
-    region: str | None = None  # a region ("PT-11"), or a country with all its regions ("PT")
+    region: str | None = None  # a region ("PT-11"), a country with all its regions ("PT"), or a continent ("Europe")
 
     def apply(self, query, user: User):
         query = query.where(Photo.owner_id == user.id, Photo.deleted_at.is_(None))
@@ -172,7 +172,9 @@ class PhotoFilters:
             query = query.where(Photo.location_id == self.location_id)
         if self.region:
             inside = Photo.region_code.startswith(f"{self.region}-", autoescape=True)
-            query = query.where((Photo.region_code == self.region) | inside)
+            countries = select(Region.code).where(Region.continent == self.region)
+            on_continent = Photo.region_code.in_(select(Region.code).where(Region.country_code.in_(countries)))
+            query = query.where((Photo.region_code == self.region) | inside | on_continent)
         return query
 
 
