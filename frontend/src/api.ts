@@ -166,6 +166,10 @@ export class ApiError extends Error {
   }
 }
 
+/** Whether what was asked for doesn't exist (any more), or can't: anything else is a failure that may pass. */
+export const isGone = (problem: unknown) =>
+  problem instanceof ApiError && (problem.status === 404 || problem.status === 422);
+
 /** What to tell the user about a failed request: the API's message, or `fallback` (a lost connection). */
 export const errorText = (problem: unknown, fallback: string) =>
   problem instanceof ApiError ? problem.message : fallback;

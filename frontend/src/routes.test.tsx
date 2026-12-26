@@ -93,6 +93,29 @@ describe("routes", () => {
     expect(within(tabs).getByRole("link", { name: "Upload" })).toBeInTheDocument(); // no count once done
   });
 
+  it("a page whose script is gone says so and offers to reload, leaving the tabs", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined); // React Router reports the failed import
+    const reload = vi.fn<() => void>();
+    vi.stubGlobal("location", { reload });
+    vi.doMock("@/pages/NearMe", () => {
+      throw new TypeError("Failed to fetch dynamically imported module");
+    });
+    vi.resetModules();
+    mockApi({ "GET /auth/me": { body: me() }, "GET /photos/species": { body: [] } });
+    const router = open("/species");
+    await screen.findByRole("heading", { name: "No species yet." });
+    await act(() => router.navigate("/near-me"));
+    expect(await screen.findByRole("heading", { name: "This page couldn't be loaded" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Tabs" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    expect(reload).toHaveBeenCalledOnce();
+
+    await act(() => router.navigate("/species")); // the other tabs still work
+    expect(await screen.findByRole("heading", { name: "No species yet." })).toBeInTheDocument();
+    vi.doUnmock("@/pages/NearMe");
+    vi.restoreAllMocks();
+  });
+
   it("/map is the map, inside the layout", async () => {
     mockApi({
       "GET /auth/me": { body: me() },

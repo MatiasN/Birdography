@@ -36,7 +36,7 @@ const SAVED = "#047857";
 const PICKED = "#b45309";
 
 function ClickToPick({ onPick }: { onPick: (point: Point) => void }) {
-  useMapEvents({ click: (event) => onPick({ lat: event.latlng.lat, lon: event.latlng.lng }) });
+  useMapEvents({ click: ({ latlng }) => onPick({ lat: latlng.lat, lon: latlng.wrap().lng }) });
   return null;
 }
 
