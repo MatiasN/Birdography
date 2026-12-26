@@ -5,7 +5,7 @@ from typing import Annotated, BinaryIO, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import distinct, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.exc import IntegrityError
@@ -110,6 +110,13 @@ class PhotoUpdate(BaseModel):
     # Where the photo was taken, chosen on a map. Both or neither; explicit nulls revert to the camera's GPS.
     lat: float | None = Field(None, ge=-90, le=90)
     lon: float | None = Field(None, ge=-180, le=180)
+
+    @field_validator("taken_at_local")
+    @classmethod
+    def _possible(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.year not in exif.YEARS:
+            raise ValueError(f"The year must be between {exif.YEARS[0]} and {exif.YEARS[-1]}")
+        return value
 
     @model_validator(mode="after")
     def _coordinates_go_together(self):

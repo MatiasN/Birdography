@@ -30,6 +30,10 @@ CAMERA_FIELDS = (
     "aperture",
     "focal_length_mm",
 )
+# A date outside these years is a camera's or a typing mistake. Python can't hold what a time zone makes of the first
+# and the last days it knows, so a photo with one could be stored but not read back.
+YEARS = range(1800, 9999)
+MAX_INTEGER = 2**31 - 1  # what an Integer column holds
 
 
 def read(path: Path, position: Position | None = None) -> dict:
@@ -51,10 +55,8 @@ def parse(tags: dict, position: Position | None = None) -> dict:
     """
     local = _local_time(_first(tags, "ExifIFD:DateTimeOriginal", "ExifIFD:CreateDate"))
     offset = _offset_minutes(tags.get("ExifIFD:OffsetTimeOriginal")) if local else None
-    # Composite values are signed and cover EXIF, XMP and QuickTime GPS alike.
-    lat, lon = _float(tags.get("Composite:GPSLatitude")), _float(tags.get("Composite:GPSLongitude"))
-    if position is None and lat is not None and lon is not None:
-        position = (lat, lon)
+    lat, lon = _gps(tags) or (None, None)
+    position = position or _gps(tags)
     if local and offset is None and position is not None:
         offset = timezones.offset_minutes(*position, local)
     lens_keys = ["ExifIFD:LensModel", *(k for k in tags if k.endswith(":LensModel"))]
@@ -65,9 +67,9 @@ def parse(tags: dict, position: Position | None = None) -> dict:
         **camera(tags.get("IFD0:Make"), tags.get("IFD0:Model")),
         "lens": _lens(_first(tags, *lens_keys)),
         "iso": _int(tags.get("ExifIFD:ISO")),
-        "shutter_seconds": _decimal(tags.get("ExifIFD:ExposureTime"), places=6),
-        "aperture": _decimal(tags.get("ExifIFD:FNumber"), places=1),
-        "focal_length_mm": _decimal(tags.get("ExifIFD:FocalLength"), places=1),
+        "shutter_seconds": _decimal(tags.get("ExifIFD:ExposureTime"), places=6, limit=10_000),
+        "aperture": _decimal(tags.get("ExifIFD:FNumber"), places=1, limit=1_000),
+        "focal_length_mm": _decimal(tags.get("ExifIFD:FocalLength"), places=1, limit=100_000),
         "lat": lat,
         "lon": lon,
     }
@@ -143,9 +145,10 @@ def _local_time(value):
     if not isinstance(value, str):
         return None
     try:
-        return datetime.strptime(value[:19], "%Y:%m:%d %H:%M:%S")
+        local = datetime.strptime(value[:19], "%Y:%m:%d %H:%M:%S")
     except ValueError:  # includes cameras writing '0000:00:00 00:00:00'
         return None
+    return local if local.year in YEARS else None
 
 
 def _offset_minutes(value):
@@ -155,6 +158,8 @@ def _offset_minutes(value):
     try:
         minutes = int(value[1:3]) * 60 + int(value[4:6])
     except ValueError:
+        return None
+    if minutes >= 24 * 60:
         return None
     return -minutes if value[0] == "-" else minutes
 
@@ -200,35 +205,40 @@ def camera(make, model) -> dict:
     if model and (model_word in BRANDS or model_word == make_word):
         model = model[len(model_word) :].strip() or None
     return {
-        "camera": " ".join(part for part in (brand, model) if part) or None,
-        "camera_make": brand,
-        "camera_model": model,
+        "camera": _cut(" ".join(part for part in (brand, model) if part), 200),
+        "camera_make": _cut(brand, 100),
+        "camera_model": _cut(model, 200),
     }
+
+
+def _cut(text: str | None, length: int) -> str | None:
+    """What fits in the column; nothing at all is None."""
+    return (text or "")[:length].strip() or None
 
 
 def _lens(value):
     """Sony writes '----' for a lens it cannot identify; anything without a letter or digit is no lens."""
     text = str(value).strip() if value is not None else ""
-    return text if any(c.isalnum() for c in text) else None
+    return _cut(text, 200) if any(c.isalnum() for c in text) else None
 
 
 def _int(value):
     """800 -> 800; '800 800' (two ISO values) -> 800."""
     try:
-        return int(str(value).split()[0]) if value not in (None, "") else None
-    except ValueError:
+        number = int(str(value).split()[0])
+    except IndexError, ValueError:
         return None
+    return number if 0 <= number <= MAX_INTEGER else None
 
 
-def _decimal(value, places):
-    """A positive number quantised to `places`; zero means the camera did not know (manual lenses)."""
+def _decimal(value, places, limit):
+    """A positive number quantised to `places`; zero means the camera did not know (manual lenses). None from `limit`
+    on, where the column ends."""
     try:
-        result = Decimal(str(value)) if value not in (None, "") else None
-    except InvalidOperation:
+        result = Decimal(str(value)).quantize(Decimal(1).scaleb(-places))
+        return result if 0 < result < limit else None
+    except InvalidOperation:  # not a number, or far too large
         return None
-    if result is None or not result.is_finite() or result <= 0:
-        return None
-    return result.quantize(Decimal(1).scaleb(-places))
 
 
 def _numbers(value) -> list[float]:
@@ -240,16 +250,19 @@ def _numbers(value) -> list[float]:
 
 
 def _size(numbers: list[float], scale=(1, 1)) -> tuple[int, int] | None:
-    if len(numbers) != 2 or min(numbers) <= 0:
+    sides = [number * factor for number, factor in zip(numbers, scale, strict=False)]
+    if len(numbers) != 2 or not all(1 <= side <= MAX_INTEGER for side in sides):
         return None
-    return round(numbers[0] * scale[0]), round(numbers[1] * scale[1])
+    return round(sides[0]), round(sides[1])
 
 
-def _float(value):
+def _gps(tags: dict) -> Position | None:
+    """The camera's position. Composite values are signed and cover EXIF, XMP and QuickTime GPS alike."""
     try:
-        return float(value) if value not in (None, "") else None
-    except TypeError, ValueError:
+        lat, lon = float(tags["Composite:GPSLatitude"]), float(tags["Composite:GPSLongitude"])
+    except KeyError, TypeError, ValueError:
         return None
+    return (lat, lon) if -90 <= lat <= 90 and -180 <= lon <= 180 else None
 
 
 def pair_warning(raw_tags: dict, jpeg_tags: dict) -> str | None:
