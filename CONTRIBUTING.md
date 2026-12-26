@@ -413,7 +413,7 @@ python -m app.cli merge-species SOURCE_ID TARGET_ID
 ```
 
 Its photos, in every account, move to the target (a photo that has both keeps the target once), and it goes to the
-trash. Species of the list can't be merged away.
+trash. Species of the list can't be merged away. `DELETE /species/{id}` follows the same rule, and also refuses a species another account's photos show.
 
 `GET /species?q=` searches the three names, ignoring case, accents and hyphens ("garca real" finds Garça-real), and
 ranks species you have photographed first, then names starting with the text, then taxonomic order;

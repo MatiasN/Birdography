@@ -61,7 +61,7 @@ Turn the catalog into a field guide.
 
 ## Phase 2.5: Hardening
 
-Fixes from a review of all the code on 2026-12-26, to do before Phase 3 goes on. One pull request each, in this order; what each one covers, and how it was confirmed, is in [plan 0017](docs/plans/0017-hardening.md).
+Fixes from a review of all the code on 2026-12-26, to do before Phase 3 goes on; what each one covers, and how it was confirmed, is in [plan 0017](docs/plans/0017-hardening.md).
 
 - [x] The server stays up: slow downloads and slow answers from GBIF no longer hold database connections, login emails have a length limit, and login takes as long for an unknown email as for a known one (step 1)
 - [x] An odd file never fails an upload, nor breaks the photo list: metadata out of range, impossible dates, damaged and very large pictures (step 2)
