@@ -80,6 +80,7 @@ Track what you still need to photograph.
 - [ ] Regional checklists: the species expected in a continent, country or region, with rarities apart, see [plan 0016](docs/plans/0016-open-bird-data.md)
 - [ ] Species tab: pick a region and see the species you photographed there and the ones still missing
 - [ ] "Feeling lucky?" in Near me: one species you have not photographed that you are most likely to find nearby now, ranked by how often it is reported in recent checklists close to you and in this season, with the nearest spot where it was seen
+- [ ] Drop a pin in Near me: a visible pin on the map at the spot being looked at, placed with a click or tap and movable by dragging it. A click already moves the search there, but only the circle around it shows where
 - [x] "Missing" filter in Near me: only the species you have not photographed yet that were reported near you in the last 7 days, so a trip can be planned around them, see [plan 0015](docs/plans/0015-near-me.md)
 - [ ] Life list in the Species tab: with no region picked ("everywhere"), the tab lists every species you have photographed
 - [ ] Stats on the profile page: totals at the top (species, photos, locations), progress over time, breakdown by family, most-photographed locations; account settings stay below
