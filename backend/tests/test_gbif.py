@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from app import sources, species_list
+from app import regions, sources, species_list
 from app.sources import SourceError, gbif
 
 LISBON = {"lat": 38.7223, "lon": -9.1393, "radius_km": 25, "month": 12}
@@ -31,6 +31,7 @@ def api(monkeypatch):
         def open(self, request, timeout):
             query = {key: values[0] for key, values in parse_qs(urlsplit(request.full_url).query).items()}
             self.queries.append(query)
+            self.region_names = parse_qs(urlsplit(request.full_url).query).get("stateProvince")
             if self.error:
                 raise self.error
             start = int(query.get("facetOffset", 0))
@@ -57,6 +58,33 @@ def test_the_species_of_a_country(api):
     (query,) = api.queries
     assert query["country"] == "PT" and query["year"] == f"{date.today().year - 10},{date.today().year}"
     assert "month" not in query and "geoDistance" not in query
+
+
+@pytest.mark.parametrize(
+    ("code", "name", "ebird_names"),
+    [
+        ("PT-11", "Lisboa", ["Lisboa"]),
+        ("PT-30", "Madeira", ["Região Autónoma da Madeira"]),
+        ("DK-84", "Hovedstaden", ["Bornholm", "København", "Nordsjælland"]),  # eBird has three regions there
+    ],
+)
+def test_the_species_of_a_region_by_the_names_ebird_has_for_it(api, code, name, ebird_names):
+    assert gbif.region(code, name) == dict(api.species)
+    (query,) = api.queries
+    assert query["country"] == code[:2] and api.region_names == ebird_names
+    assert "month" not in query and "geoDistance" not in query
+
+
+def test_the_table_of_region_names_fits_the_regions():
+    known = {row["code"]: row["name"] for row in regions.read()}
+    with gbif.REGION_NAMES.open(encoding="utf-8", newline="") as file:
+        rows = [(row["code"], row["ebird_name"]) for row in csv.DictReader(file)]
+    assert {code for code, _ in rows} <= {code for code in known if "-" in code}
+    names = [(code[:2], name) for code, name in rows]
+    assert len(set(names)) == len(names)  # the reports of a name are counted in one region
+    # Nor does a name in the table belong to a region that goes without a row
+    without_row = {(code[:2], name) for code, name in known.items() if code not in dict(rows)}
+    assert not without_row & set(names)
 
 
 def test_nothing_reported_there(api):

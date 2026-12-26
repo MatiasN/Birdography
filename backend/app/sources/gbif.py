@@ -4,18 +4,22 @@ It needs no key. GBIF is told the area and the month, and nothing about the user
 there today: the dataset comes out once a year and ends with the year before.
 """
 
+import csv
+import functools
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date
+from pathlib import Path
 
 from app.sources import SourceError, listed_name
 
 SEARCH = "https://api.gbif.org/v1/occurrence/search"
 DATASET = "4fa7b334-ce0d-4e88-aaae-2e0c138d049e"
 ATTRIBUTION = "eBird Observation Dataset, Cornell Lab of Ornithology, via GBIF (doi.org/10.15468/aomfnb), CC BY 4.0"
+REGION_NAMES = Path(__file__).parent / "ebird_regions.csv"
 YEARS = 10
 PAGE = 1000  # the most names GBIF puts in one answer
 TIMEOUT = 20  # seconds
@@ -34,6 +38,23 @@ def country(code: str) -> dict[str, int]:
     return _species(country=code)
 
 
+def region(code: str, name: str) -> dict[str, int]:
+    """The same for a region of a country ("PT-11", "Lisboa"). Raises `SourceError`.
+
+    The reports carry eBird's name of the region instead of its code: `name`, or those the table has for it, which are
+    several where eBird divides the country further."""
+    return _species(country=code[:2], stateProvince=_region_names().get(code, [name]))
+
+
+@functools.cache
+def _region_names() -> dict[str, list[str]]:
+    names = defaultdict(list)
+    with REGION_NAMES.open(encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            names[row["code"]].append(row["ebird_name"])
+    return dict(names)
+
+
 def _species(**area) -> dict[str, int]:
     this_year = date.today().year
     query = {
@@ -47,7 +68,7 @@ def _species(**area) -> dict[str, int]:
     found: Counter[str] = Counter()
     try:
         while True:
-            page = _get(f"{SEARCH}?{urllib.parse.urlencode(query)}")["facets"][0]["counts"]
+            page = _get(f"{SEARCH}?{urllib.parse.urlencode(query, doseq=True)}")["facets"][0]["counts"]
             for row in page:
                 found[listed_name(row["name"])] += row["count"]  # two of eBird's species can be one
             if len(page) < PAGE:

@@ -436,10 +436,22 @@ answers have the old names. The tests never call GBIF: they replace `urlopen`.
 
 ## Checklists
 
-`GET /checklists/{country}` ("PT") lists the species reported in a country in the last ten years, from the same data and
-kept the same way, with the user's photos taken there (`app/checklists.py`). `rare` marks those reported less than 1 in
+`GET /checklists/{code}` lists the species reported in a country ("PT") or a region of one ("PT-11") in the last ten years,
+from the same data and kept the same way, with the user's photos taken there (`app/checklists.py`). `rare` marks those reported less than 1 in
 10,000 records and less than 500 times, and those the user photographed there but nobody reported: they aren't counted as
-missing. Regions of a country ("PT-11") answer 404 for now. No page uses it yet.
+missing. No page uses it yet.
+
+The reports have eBird's name of the region instead of its code. `app/sources/ebird_regions.csv` has the names that differ
+from those in `regions`, several for a region that eBird divides further. A script builds it, with the corrections made by
+hand; run it after changing the regions, against a running database:
+
+```bash
+cd backend
+uv run python scripts/build_region_names.py    # asks GBIF about 1,500 times, in some 15 minutes
+```
+
+About 240 of the 3,443 regions have no reports under any name, mostly where eBird's division is older or newer than the
+map's (half of Slovenia's municipalities, Vietnam's provinces before 2025). Their checklist has only the user's own photos.
 
 ## Near me
 
