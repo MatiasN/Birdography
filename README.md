@@ -74,7 +74,9 @@ puts the ones you have photographed first, and the profile page sets which name 
 you added by hand and later recognise can be merged into the real one, photos and all.
 
 **A page per species.** The Species tab shows every species you have photographed, in field-guide order or by date or
-number of photos. Each has a page with its three names, when and where you photographed it, and the photos.
+number of photos. Each has a page with its three names, when and where you photographed it, and the photos. Pick a
+continent, a country or a region to see its checklist instead: the species reported there, which of them you have
+photographed there and which are missing, with rarities apart.
 
 <p align="center">
   <img src="docs/screenshots/species.webp" alt="The Species tab with every species photographed, light theme" width="49%">

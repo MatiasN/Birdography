@@ -2,6 +2,7 @@ import { SearchXIcon } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import ErrorAlert from "@/components/ErrorAlert";
 import { Distance, Showing, type Choosing } from "@/components/NearChoices";
+import { GbifCredit, Unlisted } from "@/components/Reports";
 import SpeciesRow from "@/components/SpeciesRow";
 import { errorText, plural } from "@/api";
 import type { Answer } from "@/hooks/useAnswer";
@@ -45,18 +46,7 @@ export default function LikelyView({ near, set, answer }: Choosing & { answer: A
           {plural(species.length, "species", "species")} in {month} · {missing} missing
         </p>
       )}
-      {unlisted > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {species.length === 0 ? (
-            <>
-              {plural(unlisted, "species", "species")} reported here, but the species list isn&apos;t loaded on this
-              server yet. Whoever runs it can load it with <code>import-species</code>.
-            </>
-          ) : (
-            `${unlisted} more reported here ${unlisted === 1 ? "isn't" : "aren't"} in the species list.`
-          )}
-        </p>
-      )}
+      <Unlisted species={species.length} unlisted={unlisted} />
       {answer?.data && shown.length === 0 && unlisted + species.length === 0 && (
         <EmptyState icon={SearchXIcon} title="Nothing to show here" heading="h2">
           No reports from this area in {month}. Try further away, or another month.
@@ -90,16 +80,7 @@ export default function LikelyView({ near, set, answer }: Choosing & { answer: A
 
       <p className="text-xs text-muted-foreground">
         What is usual here, from the last ten years, not what is here today. Common, easily seen birds are reported
-        more, so take the order as a guide. Data: eBird Observation Dataset, Cornell Lab of Ornithology, via{" "}
-        <a
-          href="https://doi.org/10.15468/aomfnb"
-          target="_blank"
-          rel="noreferrer"
-          className="underline underline-offset-2"
-        >
-          GBIF
-        </a>
-        , CC BY 4.0.
+        more, so take the order as a guide. <GbifCredit />
       </p>
     </>
   );

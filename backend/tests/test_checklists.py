@@ -164,5 +164,20 @@ def test_gbif_cannot_answer(client, monkeypatch):
     assert answer.status_code == 502 and "can't be reached" in answer.json()["detail"]
 
 
+def test_finding_a_country_or_region(client):
+    def codes(q):
+        return [area["code"] for area in client.get("/checklists", params={"q": q}).raise_for_status().json()]
+
+    assert codes("evora") == ["PT-07"]
+    portugal = codes("portugal")  # the country, which has no shape of its own, then its regions
+    assert portugal[0] == "PT" and len(portugal) > 15 and all(code.startswith("PT-") for code in portugal[1:])
+    assert codes("po")[:2] == ["PL", "PT"]  # Poland and Portugal, before Singapore and the regions
+    assert codes("faro") == ["FO", "PT-08"]
+    assert len(codes("an")) == 30
+    assert codes("100%") == []
+    assert client.get("/checklists", params={"q": "f"}).status_code == 422
+
+
 def test_needs_a_login(anon):
+    assert anon.get("/checklists", params={"q": "faro"}).status_code == 401
     assert anon.get("/checklists/PT").status_code == 401

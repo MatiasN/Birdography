@@ -35,7 +35,7 @@ type MenuProps = {
 };
 
 /** A filter button opening its choices in a popover; while the filter is on it shows the value and a clear button. */
-function FilterMenu({ icon: Icon, label, name, active, onClear, children }: MenuProps) {
+export function FilterMenu({ icon: Icon, label, name, active, onClear, children }: MenuProps) {
   const [open, setOpen] = useState(false);
   return (
     <div
@@ -76,7 +76,15 @@ function FilterMenu({ icon: Icon, label, name, active, onClear, children }: Menu
 }
 
 /** A choice in a filter's popover. */
-function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
+export function Choice({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
     <button
       type="button"

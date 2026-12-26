@@ -1,6 +1,6 @@
 # Plan 0016: Open bird data, Likely near me and regional checklists
 
-Status: approved, steps 1a to 5 built, but 1b · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
+Status: approved, built but for 1b and *Feeling lucky?* (step 6) · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking) · Date: 2026-12-25
 
 Birdography's own features move from the eBird API to data anyone may use for any purpose. Live eBird sightings stay as an
 option for installs with their own key. *Near me* becomes **Likely near me**: the
@@ -173,6 +173,12 @@ under 100 in Europe, none is regular in a country of it with 20 reports or more 
 names of the 1,225 reported in Europe, 2,137 of 2,560 in Africa and 3,288 of 3,569 in South America, some frequent
 vagrants among them. The first answer takes GBIF up to 4 seconds. The `region` filter of the photos takes a continent
 too.
+
+**Step 6, the region picker as built.** The picker is a button beside the tab's title. It lists the continents and finds
+countries and regions by name (`GET /checklists?q=`); Near me's search can't be used, since it leaves out countries whose
+regions have the shapes, such as Portugal. The region and *All · Missing · Photographed* are kept in the address.
+*Missing* leaves rarities out; the other two list them after the regular species. *Everywhere* is the page as it was,
+which is the life list.
 
 ## 8. Decisions
 
