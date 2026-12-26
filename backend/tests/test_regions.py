@@ -115,10 +115,12 @@ def test_a_country_without_regions_is_its_own_region(client):
     assert (region["code"], region["name"], region["country"]) == ("GI", "Gibraltar", "Gibraltar")
 
 
-def test_region_filter_takes_a_region_or_a_whole_country(client):
+def test_region_filter_takes_a_region_a_whole_country_or_a_continent(client):
     lisbon = upload(client, LISBON)["id"]
     evora = upload(client, (38.57, -7.91))["id"]
     badajoz = upload(client, BADAJOZ)["id"]
+    gibraltar = upload(client, (36.14, -5.35))["id"]  # a country without regions
+    kruger = upload(client, (-24, 31.5))["id"]
     upload(client)
 
     def ids(region):
@@ -127,6 +129,9 @@ def test_region_filter_takes_a_region_or_a_whole_country(client):
     assert ids("PT-11") == [lisbon]
     assert ids("PT") == [lisbon, evora]
     assert ids("ES") == [badajoz]
+    assert ids("Europe") == [lisbon, evora, badajoz, gibraltar]
+    assert ids("Africa") == [kruger]
+    assert ids("Asia") == ids("europe") == []
     assert ids("PT-1") == []  # not a prefix of PT-11
     assert ids("%") == []
     assert client.get("/photos/summary", params={"region": "PT"}).json()["photos"] == 2

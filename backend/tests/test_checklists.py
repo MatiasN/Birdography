@@ -1,4 +1,4 @@
-"""The checklist of a country or a region of one (plan 0016 step 5). GBIF itself is never called."""
+"""The checklist of a continent, a country or a region of one (plan 0016 step 5). GBIF itself is never called."""
 
 import pytest
 
@@ -6,12 +6,12 @@ from app import usual
 from app.sources import SourceError
 from tests.conftest import login, make_jpeg
 
-LISBON, MADEIRA, BADAJOZ = (38.72, -9.14), (32.75, -17.0), (38.88, -6.97)
+LISBON, MADEIRA, BADAJOZ, KRUGER = (38.72, -9.14), (32.75, -17.0), (38.88, -6.97), (-24, 31.5)
 
 
 @pytest.fixture
 def reports(monkeypatch):
-    """What GBIF has for the country or region; those asked are in `reports.asked`."""
+    """What GBIF has for the continent, country or region; those asked are in `reports.asked`."""
 
     class Reports(dict):
         asked: list = []
@@ -23,11 +23,16 @@ def reports(monkeypatch):
         reports.asked.append(code)
         return dict(reports)
 
+    def continent(db, name, countries):
+        reports.asked.append((name, countries))
+        return dict(reports)
+
     def region(db, code, name):
         reports.asked.append((code, name))
         return dict(reports)
 
     monkeypatch.setattr(usual, "country", country)
+    monkeypatch.setattr(usual, "continent", continent)
     monkeypatch.setattr(usual, "region", region)
     return reports
 
@@ -56,6 +61,7 @@ def test_the_species_of_a_country_with_my_photos_taken_there(client, reports):
     upload(login("other@example.com"), blackbird)  # someone else's
     reports.update({"turdus merula": 100, "milvus": 50, "ardea cinerea": 10, "passer domesticus": 9})
     answer = client.get("/checklists/PT").json()
+    assert answer["continent"] == "Europe"
     assert answer["region"] == {
         "code": "PT",
         "name": "Portugal",
@@ -83,6 +89,29 @@ def test_the_species_of_a_region_with_my_photos_taken_in_it(client, reports):
     assert reports.asked == [("PT-11", "Lisboa")]
 
 
+@pytest.mark.exiftool
+def test_the_species_of_a_continent_with_my_photos_taken_on_it(client, reports):
+    heron, kite, stork = add(client, "Ardea cinerea", 1), add(client, "Milvus", 2), add(client, "Ciconia", 3)
+    upload(client, heron)
+    newest = upload(client, heron, BADAJOZ)  # another country of the continent
+    upload(client, kite, KRUGER)  # another continent
+    upload(client, stork, KRUGER)
+    reports.update({"ardea cinerea": 10, "milvus": 5})
+    answer = client.get("/checklists/Europe").json()
+    assert (answer["continent"], answer["region"]) == ("Europe", None)
+    assert [row["species"]["id"] for row in answer["species"]] == [heron, kite]
+    assert [(row["photos"], row["cover_photo_id"]) for row in answer["species"]] == [(2, newest), (0, None)]
+    ((name, countries),) = reports.asked
+    assert name == "Europe" and countries == sorted(countries)
+    assert {"PT", "ES"} < set(countries) and "ZA" not in countries
+
+
+def test_a_continent_with_a_space_in_its_name(client, reports):
+    assert client.get("/checklists/North%20America").json()["continent"] == "North America"
+    ((_, countries),) = reports.asked
+    assert {"CA", "MX", "US"} < set(countries)
+
+
 def test_rarities_are_marked(client, reports):
     for name in "abcd":
         add(client, name)
@@ -92,6 +121,16 @@ def test_rarities_are_marked(client, reports):
     # Many records: only under 500 reports, however small the share
     reports.update({"a": 20_000_000, "b": 500, "c": 499})
     assert rows(client) == {"a": (False, 0), "b": (False, 0), "c": (True, 0), "d": (True, 0)}
+
+
+def test_a_continent_has_fewer_rarities(client, reports):
+    for name in "abcd":
+        add(client, name)
+    reports.update({"a": 20_000_000, "b": 499, "c": 100, "d": 99})
+    assert rows(client, "Europe") == {"a": (False, 0), "b": (False, 0), "c": (False, 0), "d": (True, 0)}
+    # Few records: less than 1 in 10,000, as in a country
+    reports.update({"a": 49_990, "b": 5, "c": 4, "d": 1})
+    assert rows(client, "Europe") == {"a": (False, 0), "b": (False, 0), "c": (True, 0), "d": (True, 0)}
 
 
 @pytest.mark.exiftool
@@ -110,7 +149,7 @@ def test_a_species_in_the_trash_is_left_out(client, reports):
     assert (answer["species"], answer["unlisted"]) == ([], 1)
 
 
-@pytest.mark.parametrize("code", ["PT-99", "ZZ", "pt"])
+@pytest.mark.parametrize("code", ["PT-99", "ZZ", "pt", "europe", "Atlantis"])
 def test_there_is_no_such_place(client, reports, code):
     assert client.get(f"/checklists/{code}").status_code == 404
     assert reports.asked == []

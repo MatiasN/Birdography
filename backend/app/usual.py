@@ -23,6 +23,11 @@ def country(db: Session, code: str) -> dict[str, int]:
     return _kept(db, code, lambda: gbif.country(code))
 
 
+def continent(db: Session, name: str, countries: list[str]) -> dict[str, int]:
+    """`gbif.countries` for those of a continent, kept under its name."""
+    return _kept(db, name, lambda: gbif.countries(countries))
+
+
 def region(db: Session, code: str, name: str) -> dict[str, int]:
     """`gbif.region`, kept."""
     return _kept(db, code, lambda: gbif.region(code, name))

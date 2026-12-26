@@ -33,6 +33,7 @@ def api(monkeypatch):
             query = {key: values[0] for key, values in parse_qs(urlsplit(request.full_url).query).items()}
             self.queries.append(query)
             self.region_names = parse_qs(urlsplit(request.full_url).query).get("stateProvince")
+            self.countries = parse_qs(urlsplit(request.full_url).query).get("country")
             if self.error:
                 raise self.error
             start = int(query.get("facetOffset", 0))
@@ -59,6 +60,17 @@ def test_the_species_of_a_country(api):
     (query,) = api.queries
     assert query["country"] == "PT" and query["year"] == f"{date.today().year - 10},{date.today().year}"
     assert "month" not in query and "geoDistance" not in query
+
+
+def test_the_species_of_several_countries_together(api):
+    assert gbif.countries(["CA", "CP", "US"]) == dict(api.species)
+    assert len(api.queries) == 1
+    assert api.countries == ["CA", "US"]  # GBIF refuses the whole question when Clipperton is in it
+
+
+def test_a_country_gbif_does_not_know_has_no_reports(api):
+    assert gbif.country("CP") == {}
+    assert api.queries == []
 
 
 @pytest.mark.parametrize(

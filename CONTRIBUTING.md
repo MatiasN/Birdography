@@ -308,7 +308,7 @@ the restored install has been checked. The dev stack's data is disposable: `scri
 | `taken_from`, `taken_to` | the instant (`taken_at`), for API clients |
 | `located` | `true` with a position, `false` without |
 | `location_id` | a place, as listed by `GET /photos/locations` |
-| `region` | a region (`PT-11`), or a country with all its regions (`PT`), as listed by `GET /photos/regions` |
+| `region` | a region (`PT-11`), a country with all its regions (`PT`), or a continent (`Europe`), as listed by `GET /photos/regions` |
 
 `GET /photos/summary` answers `{photos, species}` for the filters. `GET /photos/species` lists the species of the
 matching photos in taxonomic order, with how many photos each has, the newest one and the first and last day; a photo
@@ -436,10 +436,14 @@ answers have the old names. The tests never call GBIF: they replace `urlopen`.
 
 ## Checklists
 
-`GET /checklists/{code}` lists the species reported in a country ("PT") or a region of one ("PT-11") in the last ten years,
+`GET /checklists/{code}` lists the species reported in a continent ("Europe"), a country ("PT") or a region of one ("PT-11") in the last ten years,
 from the same data and kept the same way, with the user's photos taken there (`app/checklists.py`). `rare` marks those reported less than 1 in
-10,000 records and less than 500 times, and those the user photographed there but nobody reported: they aren't counted as
-missing. No page uses it yet.
+10,000 records and less than 500 times (100 on a continent), and those the user photographed there but nobody reported:
+they aren't counted as missing. No page uses it yet.
+
+A continent is asked as the list of its countries in `regions`, so its reports and the user's photos follow the same
+borders. GBIF's own continents differ: they put the Canary Islands in Africa, and the photos taken there are in Spain, so
+in Europe.
 
 The reports have eBird's name of the region instead of its code. `app/sources/ebird_regions.csv` has the names that differ
 from those in `regions`, several for a region that eBird divides further. A script builds it, with the corrections made by
