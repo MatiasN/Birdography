@@ -167,9 +167,12 @@ regular species in Lisboa, 168 in Bragança and 119 in Madeira.
 
 **Step 5, continents as built.** `GET /checklists/Europe` asks for the continent's countries together, not with GBIF's
 continent filter: that one goes by the position, so it puts the Canary Islands' reports in Africa, while the photos taken
-there are in Spain, so in Europe (plan 0011, D4). The rule for rarities stays, and its 500 reports are what counts at this
-size. That leaves 596 of the 1,225 species names reported in Europe, 1,720 of 2,560 in Africa and 2,876 of 3,569 in South
-America. The first answer takes GBIF up to 4 seconds. The `region` filter of the photos takes a continent too.
+there are in Spain, so in Europe (plan 0011, D4). A rarity must have under 100 reports on a continent, not
+500, or the birds of a small part of it would be rarities: Zino's Petrel of Madeira has 455 in Europe. Of the species
+under 100 in Europe, none is regular in a country of it with 20 reports or more there. That leaves 769 regular species
+names of the 1,225 reported in Europe, 2,137 of 2,560 in Africa and 3,288 of 3,569 in South America, some frequent
+vagrants among them. The first answer takes GBIF up to 4 seconds. The `region` filter of the photos takes a continent
+too.
 
 ## 8. Decisions
 

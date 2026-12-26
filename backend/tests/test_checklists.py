@@ -123,6 +123,16 @@ def test_rarities_are_marked(client, reports):
     assert rows(client) == {"a": (False, 0), "b": (False, 0), "c": (True, 0), "d": (True, 0)}
 
 
+def test_a_continent_has_fewer_rarities(client, reports):
+    for name in "abcd":
+        add(client, name)
+    reports.update({"a": 20_000_000, "b": 499, "c": 100, "d": 99})
+    assert rows(client, "Europe") == {"a": (False, 0), "b": (False, 0), "c": (False, 0), "d": (True, 0)}
+    # Few records: less than 1 in 10,000, as in a country
+    reports.update({"a": 49_990, "b": 5, "c": 4, "d": 1})
+    assert rows(client, "Europe") == {"a": (False, 0), "b": (False, 0), "c": (True, 0), "d": (True, 0)}
+
+
 @pytest.mark.exiftool
 def test_a_species_photographed_there_but_never_reported_is_added_as_a_rarity(client, reports):
     heron, mine = add(client, "Ardea cinerea", 1), add(client, "Avis mea")

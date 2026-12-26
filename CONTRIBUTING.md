@@ -438,8 +438,8 @@ answers have the old names. The tests never call GBIF: they replace `urlopen`.
 
 `GET /checklists/{code}` lists the species reported in a continent ("Europe"), a country ("PT") or a region of one ("PT-11") in the last ten years,
 from the same data and kept the same way, with the user's photos taken there (`app/checklists.py`). `rare` marks those reported less than 1 in
-10,000 records and less than 500 times, and those the user photographed there but nobody reported: they aren't counted as
-missing. No page uses it yet.
+10,000 records and less than 500 times (100 on a continent), and those the user photographed there but nobody reported:
+they aren't counted as missing. No page uses it yet.
 
 A continent is asked as the list of its countries in `regions`, so its reports and the user's photos follow the same
 borders. GBIF's own continents differ: they put the Canary Islands in Africa, and the photos taken there are in Spain, so

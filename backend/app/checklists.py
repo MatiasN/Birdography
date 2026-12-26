@@ -19,6 +19,8 @@ router = APIRouter(prefix="/checklists", tags=["checklists"])
 # records are many; the number alone, of most species of a country few people report from.
 RARE_SHARE = 1 / 10_000
 RARE_REPORTS = 500  # in ten years
+# Lower for a continent, or the birds of a small part of it would be rarities, such as Madeira's petrels in Europe
+RARE_REPORTS_CONTINENT = 100
 
 
 class ChecklistSpecies(BaseModel):
@@ -58,7 +60,7 @@ def checklist(region: str, db: DB, user: CurrentUser):
     except SourceError as err:
         raise HTTPException(502, str(err)) from None
     listed = by_scientific_name(db, reports)
-    rare = min(sum(reports.values()) * RARE_SHARE, RARE_REPORTS)
+    rare = min(sum(reports.values()) * RARE_SHARE, RARE_REPORTS if area else RARE_REPORTS_CONTINENT)
     mine = taken_by_species(db, user, PhotoFilters(region=region))
     # Those photographed first, as rarities; a report of the species then says better
     found = {species_id: (taken.species, True) for species_id, taken in mine.items()}
