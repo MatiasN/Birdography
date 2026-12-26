@@ -1,4 +1,5 @@
-"""The species of a country, from ten years of reports, and which of them the user photographed there (plan 0016 §6)."""
+"""The species of a country or a region of one, from ten years of reports, and which of them the user photographed
+there (plan 0016 §6)."""
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -37,18 +38,22 @@ class Checklist(BaseModel):
     responses={502: {"description": "GBIF can't answer; `detail` says why"}},
 )
 def checklist(region: str, db: DB, user: CurrentUser):
-    """The species of a country ("PT"), with the user's photos taken there. A species photographed there that was never
-    reported is in it too, as a rarity. GBIF gets the country and nothing about the user."""
-    country = db.get(Region, region)
-    if country is None or country.code != country.country_code:
-        raise HTTPException(404, "There is no country with this code")
+    """The species of a country ("PT") or of a region of one ("PT-11"), with the user's photos taken there. A species
+    photographed there that was never reported is in it too, as a rarity. GBIF gets the country and the region, and
+    nothing about the user."""
+    area = db.get(Region, region)
+    if area is None:
+        raise HTTPException(404, "There is no country or region with this code")
     try:
-        reports = usual.country(db, country.code)
+        if area.code == area.country_code:
+            reports = usual.country(db, area.code)
+        else:
+            reports = usual.region(db, area.code, area.name)
     except SourceError as err:
         raise HTTPException(502, str(err)) from None
     listed = by_scientific_name(db, reports)
     rare = min(sum(reports.values()) * RARE_SHARE, RARE_REPORTS)
-    mine = {row["species"].id: row for row in list_photographed_species(db, user, PhotoFilters(region=country.code))}
+    mine = {row["species"].id: row for row in list_photographed_species(db, user, PhotoFilters(region=area.code))}
     # Those photographed first, as rarities; a report of the species then says better
     found = {row["species"].id: (row["species"], True) for row in mine.values()}
     found |= {species.id: (species, reports[name] < rare) for name, species in listed.items()}
@@ -63,4 +68,4 @@ def checklist(region: str, db: DB, user: CurrentUser):
     ]
     # In taxonomic order, those without a place in it last
     rows.sort(key=lambda row: (row.species.taxon_order is None, row.species.taxon_order, row.species.scientific_name))
-    return Checklist(region=country, species=rows, unlisted=len(reports) - len(listed))
+    return Checklist(region=area, species=rows, unlisted=len(reports) - len(listed))

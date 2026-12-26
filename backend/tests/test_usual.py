@@ -33,6 +33,7 @@ def source(monkeypatch):
     source = Source()
     monkeypatch.setattr(gbif, "around", source.around)
     monkeypatch.setattr(gbif, "country", source.around)
+    monkeypatch.setattr(gbif, "region", source.around)
     return source
 
 
@@ -100,3 +101,11 @@ def test_a_country_is_kept_as_well(source):
         with Session(engine) as db:
             assert usual.country(db, "PT") == source.reports
     assert source.asked == [("PT",)]
+
+
+def test_a_region_is_kept_apart_from_its_country(source):
+    with Session(engine) as db:
+        usual.country(db, "PT")
+        for _ in range(2):
+            assert usual.region(db, "PT-11", "Lisboa") == source.reports
+    assert source.asked == [("PT",), ("PT-11", "Lisboa")]
