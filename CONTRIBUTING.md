@@ -231,7 +231,7 @@ In `.env` or the environment. A test (`tests/test_config.py`) fails when a backe
 | `PUID`, `PGID` | 1000 | user and group the backend runs as and the photo files belong to; not 0 |
 | `API_PORT` | 8000 | port the API is published on, on `127.0.0.1`, by the development override only |
 | `TRUSTED_PROXIES` | empty | addresses or CIDRs of a reverse proxy in front of the frontend (space or comma separated), whose `X-Forwarded-For` is then trusted |
-| `CLIENT_MAX_BODY_SIZE` | `115m` | nginx request limit; keep it above `MAX_RAW_UPLOAD_MB` + `MAX_UPLOAD_MB`, since a RAW+JPEG pair is one request. A pair over it gets nginx's own 413, which the Upload tab shows as "Too large for the server's request limit" with *Separate* to send the two files one by one |
+| `CLIENT_MAX_BODY_SIZE` | `115m` | nginx limit for an upload (any other request may have 1 MB); keep it above `MAX_RAW_UPLOAD_MB` + `MAX_UPLOAD_MB`, since a RAW+JPEG pair is one request. A pair over it gets nginx's own 413, which the Upload tab shows as "Too large for the server's request limit" with *Separate* to send the two files one by one |
 | `API_URL` | `http://localhost:8000` | where `npm run dev` proxies `/api` (Vite only) |
 | `ENV_FILE` | `.env` | file the `db` and `backend` containers read their settings from; `scripts/dev.sh` points it at `.dev/config.env` |
 

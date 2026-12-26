@@ -9,7 +9,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import exif, photos, species_list
+from app import exif, ingest, species_list
 from app.auth import create_user, passwords
 from app.config import settings
 from app.db import engine
@@ -258,10 +258,10 @@ def test_skips_numbers_already_uploaded_by_anyone(dev):
 
 def test_other_rejections_stop_the_seed(dev, monkeypatch):
     def reject(*args):
-        raise photos.Rejected(415, "Unsupported file type")
+        raise ingest.Rejected(415, "Unsupported file type")
 
     monkeypatch.setattr(seed, "ingest", reject)
-    with pytest.raises(photos.Rejected), Session(engine) as db:
+    with pytest.raises(ingest.Rejected), Session(engine) as db:
         seed.seed(db, create_user(db, EMAIL, PASSWORD), OPTIONS)
 
 

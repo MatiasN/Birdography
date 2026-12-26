@@ -69,7 +69,7 @@ Fixes from a review of all the code on 2026-12-26, to do before Phase 3 goes on.
 - [x] GBIF or eBird dropping the connection is handled like any other failure, and Near me and the checklists share the code for "your photos of each species" (step 4)
 - [x] The app's files are compressed (537 kB of JavaScript becomes 172) and kept by browsers, and a missing one answers 404 (step 5)
 - [x] Pages say when something failed, instead of staying blank or claiming that a species is gone (step 6)
-- [ ] `photos.py` split: storing an upload in a file of its own (step 7)
+- [x] `photos.py` split: storing an upload in a file of its own (step 7)
 
 ## Phase 3: Gap tracking
 

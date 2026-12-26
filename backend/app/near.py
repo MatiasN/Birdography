@@ -15,7 +15,8 @@ from app.auth import CurrentUser
 from app.config import settings
 from app.db import DB, contains, normalize, starts_with
 from app.models import Region
-from app.photos import NONE_TAKEN, PhotoFilters, RegionOut, SpeciesBrief, taken_by_species
+from app.photos import NONE_TAKEN, PhotoFilters, taken_by_species
+from app.shapes import RegionOut, SpeciesBrief
 from app.sources import SourceError, ebird
 from app.species import by_scientific_name
 
