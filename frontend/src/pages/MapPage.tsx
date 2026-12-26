@@ -5,11 +5,12 @@ import { ImagesIcon, MapPinOffIcon, UploadIcon, ZoomInIcon } from "lucide-react"
 import { Link } from "react-router-dom";
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import EmptyState from "@/components/EmptyState";
+import ErrorAlert from "@/components/ErrorAlert";
 import ResponsivePanel from "@/components/ResponsivePanel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { usePhotoParam } from "@/hooks/usePhotoParam";
-import { api, fileUrl, photoTitle, type Photo, type Summary } from "@/api";
+import { api, fileUrl, isGone, photoTitle, type Photo, type Summary } from "@/api";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 import {
   countLabel,
@@ -148,8 +149,19 @@ export default function MapPage() {
 
   const index = useMemo(() => (points ? new PhotoClusters(points) : null), [points]);
 
-  const load = useCallback(() => api<Point[]>("/photos/points").then(setPoints), []);
-  useEffect(() => void load(), [load]);
+  const [pointsFailed, setPointsFailed] = useState(false);
+  const [failedId, setFailedId] = useState<number | null>(null); // an open photo that couldn't be loaded
+
+  const load = useCallback(() => {
+    api<Point[]>("/photos/points").then(
+      (found) => {
+        setPoints(found);
+        setPointsFailed(false);
+      },
+      () => setPointsFailed(true),
+    );
+  }, []);
+  useEffect(load, [load]);
 
   // With nothing to show, whether the account has photos at all decides what the empty map suggests.
   const empty = points?.length === 0;
@@ -158,9 +170,17 @@ export default function MapPage() {
   }, [empty]);
 
   // The open photo comes from the URL (?photo=), so a link or a reload opens it too.
-  useEffect(() => {
-    if (photoId !== null) api<Photo>(`/photos/${photoId}`).then(setPhoto, closePhoto); // gone: drop it from the URL
+  const loadPhoto = useCallback(() => {
+    if (photoId === null) return;
+    api<Photo>(`/photos/${photoId}`).then(
+      (found) => {
+        setPhoto(found);
+        setFailedId(null);
+      },
+      (problem) => (isGone(problem) ? closePhoto() : setFailedId(photoId)), // gone: drop it from the URL
+    );
   }, [photoId, closePhoto]);
+  useEffect(loadPhoto, [loadPhoto]);
   const shown = photo?.id === photoId ? photo : null; // the fetched photo, once it matches the URL
 
   const closeGroup = useCallback(() => setGroup(null), []);
@@ -168,7 +188,13 @@ export default function MapPage() {
   function changed(fresh: Photo) {
     setPhoto(fresh);
     setGroup(null); // its photos may have moved
-    void load();
+    load();
+  }
+
+  const photoFailed = photoId !== null && failedId === photoId;
+  function retry() {
+    if (pointsFailed) load();
+    if (photoFailed) loadPhoto();
   }
 
   const zoomIn = group?.zoomIn;
@@ -184,6 +210,12 @@ export default function MapPage() {
           {index && <Markers index={index} onPhoto={openPhoto} onGroup={setGroup} />}
         </MapContainer>
 
+        {(pointsFailed || photoFailed) && (
+          <div className="absolute inset-x-0 top-0 z-[1010] mx-auto flex max-w-md items-center gap-2 p-4">
+            <ErrorAlert message={pointsFailed ? "Could not load the photos on the map" : "Could not load the photo"} />
+            <Button onClick={retry}>Try again</Button>
+          </div>
+        )}
         {index?.size === 0 && total !== null && <NothingOnTheMap total={total} />}
       </div>
 

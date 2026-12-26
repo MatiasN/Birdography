@@ -101,7 +101,7 @@ describe("PhotoDetail", () => {
   });
 
   it("places a photo without a position from a click on the map", async () => {
-    const saved = makePhoto({ lat: 38.5, lon: -9.1, point_manual: true });
+    const saved = makePhoto({ lat: 38.5, lon: -9.25, point_manual: true });
     const calls = mockApi({ "PATCH /photos/1": { body: saved } });
     const { onChange } = renderDetail(makePhoto({ lat: null, lon: null }));
     expect(screen.getByText("No position. Click the map where this photo was taken.")).toBeInTheDocument();
@@ -110,13 +110,21 @@ describe("PhotoDetail", () => {
     const use = screen.getByRole("button", { name: "Use this spot" });
     expect(use).toBeDisabled();
 
-    clickMap(38.5, -9.1);
-    expect(markers()).toEqual([["38.5,-9.1", "#b45309"]]);
+    clickMap(38.5, -9.25);
+    expect(markers()).toEqual([["38.5,-9.25", "#b45309"]]);
     await userEvent.click(use);
-    expect(calls[0]).toEqual({ method: "PATCH", path: "/photos/1", body: { lat: 38.5, lon: -9.1 } });
+    expect(calls[0]).toEqual({ method: "PATCH", path: "/photos/1", body: { lat: 38.5, lon: -9.25 } });
     expect(onChange).toHaveBeenCalledWith(saved);
     expect(markers()).toEqual([]); // the pick is cleared; the parent re-renders with the saved photo
     expect(use).toBeDisabled();
+  });
+
+  it("takes a spot on a map moved once around the world for what it is", async () => {
+    const calls = mockApi({ "PATCH /photos/1": { body: makePhoto() } });
+    renderDetail(makePhoto({ lat: null, lon: null }));
+    clickMap(38.5, 360 - 9.25);
+    await userEvent.click(screen.getByRole("button", { name: "Use this spot" }));
+    expect(calls[0].body).toEqual({ lat: 38.5, lon: -9.25 }); // the API refuses a longitude past 180
   });
 
   it("disables the buttons while saving", async () => {

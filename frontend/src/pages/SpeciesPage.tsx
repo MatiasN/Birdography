@@ -8,10 +8,11 @@ import Fact from "@/components/Fact";
 import PhotoGrid from "@/components/PhotoGrid";
 import PhotoPanel from "@/components/PhotoPanel";
 import { Button } from "@/components/ui/button";
+import { useAnswer } from "@/hooks/useAnswer";
 import { usePhotoList } from "@/hooks/usePhotoList";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 import { catalogueLink, daysLabel } from "@/lib/filters";
-import { api, ApiError, plural, type RegionCount, type SpeciesCount, type SpeciesRecord } from "@/api";
+import { api, isGone, plural, type RegionCount, type SpeciesCount, type SpeciesRecord } from "@/api";
 
 /** What the page says about the species itself, and what the user's photos add up to. */
 function About({ species, mine, regions }: { species: SpeciesRecord; mine?: SpeciesCount; regions: RegionCount[] }) {
@@ -103,29 +104,17 @@ function SpeciesPhotos({ species }: { species: SpeciesRecord }) {
 /** One species: its names in the three languages, when and where the user photographed it, and the photos. */
 export default function SpeciesPage() {
   const { id = "" } = useParams();
-  const [found, setFound] = useState<{ id: string; species: SpeciesRecord | null; error: string | null } | null>(null);
+  // The id comes from the address; only a number can be one (the API answers 422 to anything else).
+  const answer = useAnswer<SpeciesRecord>(`/species/${encodeURIComponent(id)}`);
 
-  useEffect(() => {
-    let current = true;
-    // The id comes from the address; only a number can be one (the API answers 422 to anything else).
-    api<SpeciesRecord>(`/species/${encodeURIComponent(id)}`).then(
-      (species) => current && setFound({ id, species, error: null }),
-      (problem) =>
-        current &&
-        setFound({ id, species: null, error: problem instanceof ApiError ? null : "Could not load the species" }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [id]);
-
-  if (found?.id !== id) return null;
-  if (found.species) return <SpeciesPhotos key={id} species={found.species} />;
+  if (!answer) return null;
+  if (answer.data) return <SpeciesPhotos key={id} species={answer.data} />;
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 xl:p-8">
       <BackLink to="/species">Your species</BackLink>
-      <ErrorAlert message={found.error} />
-      {!found.error && (
+      {!isGone(answer.failure) ? (
+        <ErrorAlert message="Could not load the species" />
+      ) : (
         <EmptyState
           icon={SearchXIcon}
           title="No such species"

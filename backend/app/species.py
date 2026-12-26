@@ -3,14 +3,14 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import ARRAY, String, cast, delete, exists, func, or_, select, union, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import keywords
 from app.auth import CurrentUser
-from app.db import DB, normalize, visible, visible_or_404
+from app.db import DB, contains, normalize, starts_with, visible, visible_or_404
 from app.models import Photo, PhotoSpecies, Species, User
 
 router = APIRouter(prefix="/species", tags=["species"])
@@ -18,13 +18,14 @@ NOT_FOUND = "Species not found"
 
 
 class SpeciesFields(BaseModel):
-    scientific_name: str
-    name_en: str | None = None
-    name_pt: str | None = None
-    family: str | None = None
-    order_name: str | None = None
-    ebird_code: str | None = None
-    taxon_order: float | None = None
+    # The limits are the columns'
+    scientific_name: str = Field(max_length=200)
+    name_en: str | None = Field(None, max_length=200)
+    name_pt: str | None = Field(None, max_length=200)
+    family: str | None = Field(None, max_length=200)
+    order_name: str | None = Field(None, max_length=100)
+    ebird_code: str | None = Field(None, max_length=16)
+    taxon_order: float | None = Field(None, ge=0, lt=100_000_000)
 
 
 class SpeciesIn(SpeciesFields):
@@ -96,6 +97,11 @@ def tag_from_keywords(db: Session) -> int:
     return tagged
 
 
+def _of_the_list(species: Species) -> bool:
+    """Whether it comes from the species list, and wasn't added by hand."""
+    return bool(species.ebird_code) or species.taxon_order is not None
+
+
 def _photographed_by(user: User):
     """Whether the user has a photo (not in the trash) showing the species."""
     return exists().where(
@@ -112,8 +118,8 @@ def list_species(
     user: CurrentUser,
     q: str | None = None,
     photographed: bool = False,
-    limit: int = Query(50, le=200),
-    offset: int = 0,
+    limit: int = Query(50, ge=0, le=200),
+    offset: int = Query(0, ge=0),
 ):
     """Species in taxonomic order. With `q`, those with a name containing it (any of the three names, ignoring
     case, accents and hyphens), ranked: species you have photographed first, then names starting with it (or with
@@ -124,13 +130,10 @@ def list_species(
         query = query.where(mine)
     order = [Species.taxon_order.asc().nulls_last(), Species.scientific_name]
     if q and q.strip():
-        text = q.strip().replace("%", r"\%").replace("_", r"\_")
-        names = [normalize(Species.scientific_name), normalize(Species.name_en), normalize(Species.name_pt)]
-        query = query.where(or_(*(name.like(normalize(f"%{text}%")) for name in names)))
-        starts = or_(
-            *(name.like(normalize(f"{text}%")) for name in names),
-            *(name.like(normalize(f"% {text}%")) for name in names),
-        )
+        text = q.strip()
+        names = (Species.scientific_name, Species.name_en, Species.name_pt)
+        query = query.where(or_(*(contains(name, text) for name in names)))
+        starts = or_(*(starts_with(name, text) for name in names), *(contains(name, f" {text}") for name in names))
         order = [mine.desc(), starts.desc(), *order]
     return db.scalars(query.order_by(*order).limit(limit).offset(offset)).all()
 
@@ -192,7 +195,7 @@ def merge(db: Session, source_id: int, target_id: int) -> tuple[Species, Species
         raise LookupError(NOT_FOUND)
     if source.id == target.id:
         raise ValueError("A species cannot be merged into itself")
-    if source.ebird_code or source.taxon_order is not None:
+    if _of_the_list(source):
         raise ValueError("Only a species added by hand can be merged into another, not one of the species list")
     has_target = select(PhotoSpecies.photo_id).where(PhotoSpecies.species_id == target.id)
     moved = db.execute(
@@ -208,8 +211,15 @@ def merge(db: Session, source_id: int, target_id: int) -> tuple[Species, Species
 
 
 @router.delete("/{species_id}", status_code=204)
-def delete_species(species_id: int, db: DB):
-    """Move the species to the trash. Photos keep their link and show it again if the species is restored."""
+def delete_species(species_id: int, db: DB, user: CurrentUser):
+    """Move a species added by hand to the trash, unless another account's photos show it: species are shared. Photos
+    keep their link and show it again if the species is restored."""
     species = visible_or_404(db, Species, species_id, NOT_FOUND)
+    if _of_the_list(species):
+        raise HTTPException(400, "Only a species added by hand can be deleted, not one of the species list")
+    others = select(PhotoSpecies.photo_id).join(Photo, Photo.id == PhotoSpecies.photo_id)
+    others = others.where(PhotoSpecies.species_id == species.id, Photo.owner_id != user.id, Photo.deleted_at.is_(None))
+    if db.scalar(select(others.exists())):
+        raise HTTPException(409, "Another account has photos of this species")
     species.deleted_at = datetime.now(UTC)
     db.commit()

@@ -13,6 +13,7 @@ import contextlib
 import functools
 import json
 import logging
+import math
 import os
 import re
 import secrets
@@ -95,9 +96,15 @@ def strip_metadata(path: Path) -> None:
 
 def metadata(path: Path) -> dict:
     """All tags with group-1 prefixes (`EXIF:DateTimeOriginal`, `GPS:GPSLatitude`), numeric values unconverted."""
-    (row,) = json.loads(_run("-j", "-n", "-G1", "--", str(path)))
+    (row,) = json.loads(_run("-j", "-n", "-G1", "--", str(path)), parse_float=_finite)
     row.pop("SourceFile", None)
     return {key: _without_nul(value) for key, value in row.items()}
+
+
+def _finite(text: str) -> float | str:
+    """A text such as "1e999" comes as a number, but is infinite as one, which JSON can't hold: it stays a text."""
+    number = float(text)
+    return number if math.isfinite(number) else text
 
 
 def _without_nul(value):

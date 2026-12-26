@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Photo } from "@/api";
+import { api, isGone, type Photo } from "@/api";
 import { usePhotoParam } from "@/hooks/usePhotoParam";
 
 /** Photos per request: a multiple of every column count the grid uses (2 to 6). */
@@ -19,11 +19,13 @@ export function usePhotoList(query: string) {
   const [result, setResult] = useState<Result | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [fetched, setFetched] = useState<Photo | null>(null);
+  const [failedId, setFailedId] = useState<number | null>(null); // an open photo that couldn't be fetched
   const { photoId, open, close } = usePhotoParam();
 
   const photos = result?.photos ?? [];
   const loaded = result?.query === query;
-  const error = loaded ? result.error : null;
+  const photoError = photoId !== null && failedId === photoId ? "Could not load the photo" : null;
+  const error = loaded ? (result.error ?? photoError) : null;
   const more = loaded && result.more;
 
   useEffect(() => {
@@ -68,7 +70,14 @@ export function usePhotoList(query: string) {
   // fetched on its own; one that doesn't exist is dropped from the URL.
   const listed = photos.find((p) => p.id === photoId);
   useEffect(() => {
-    if (photoId !== null && loaded && !listed) api<Photo>(`/photos/${photoId}`).then(setFetched, close);
+    if (photoId === null || !loaded || listed) return;
+    api<Photo>(`/photos/${photoId}`).then(
+      (photo) => {
+        setFetched(photo);
+        setFailedId(null);
+      },
+      (problem) => (isGone(problem) ? close() : setFailedId(photoId)),
+    );
   }, [photoId, loaded, listed, close]);
   const selected = listed ?? (fetched?.id === photoId ? fetched : null);
 

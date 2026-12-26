@@ -14,7 +14,9 @@ def get_db():
         yield session
 
 
-DB = Annotated[Session, Depends(get_db)]
+# "function": the connection goes back to the pool before the answer is sent and before background tasks run. By
+# default it would be held until the last byte is out, and a few slow downloads would leave none for other requests.
+DB = Annotated[Session, Depends(get_db, scope="function")]
 
 
 def visible(db: Session, model, row_id: int, owner=None):
@@ -31,6 +33,21 @@ def visible_or_404(db: Session, model, row_id: int, detail: str, owner=None):
     if row is None:
         raise HTTPException(404, detail)
     return row
+
+
+def contains(column, text: str):
+    """Whether the column has the text in it, taken literally and compared as `normalize` does."""
+    return normalize(column).like(normalize(f"%{_literal(text)}%"))
+
+
+def starts_with(column, text: str):
+    """The same, at its start."""
+    return normalize(column).like(normalize(f"{_literal(text)}%"))
+
+
+def _literal(text: str) -> str:
+    """The text for a LIKE, where %, _ and \\ have a meaning."""
+    return text.replace("\\", r"\\").replace("%", r"\%").replace("_", r"\_")
 
 
 def normalize(value):
