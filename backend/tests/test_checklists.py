@@ -1,4 +1,4 @@
-"""The checklist of a country (plan 0016 step 5). GBIF itself is never called."""
+"""The checklist of a country or a region of one (plan 0016 step 5). GBIF itself is never called."""
 
 import pytest
 
@@ -11,7 +11,7 @@ LISBON, MADEIRA, BADAJOZ = (38.72, -9.14), (32.75, -17.0), (38.88, -6.97)
 
 @pytest.fixture
 def reports(monkeypatch):
-    """What GBIF has for the country; the countries asked are in `reports.asked`."""
+    """What GBIF has for the country or region; those asked are in `reports.asked`."""
 
     class Reports(dict):
         asked: list = []
@@ -23,7 +23,12 @@ def reports(monkeypatch):
         reports.asked.append(code)
         return dict(reports)
 
+    def region(db, code, name):
+        reports.asked.append((code, name))
+        return dict(reports)
+
     monkeypatch.setattr(usual, "country", country)
+    monkeypatch.setattr(usual, "region", region)
     return reports
 
 
@@ -64,6 +69,20 @@ def test_the_species_of_a_country_with_my_photos_taken_there(client, reports):
     assert reports.asked == ["PT"]
 
 
+@pytest.mark.exiftool
+def test_the_species_of_a_region_with_my_photos_taken_in_it(client, reports):
+    heron, kite = add(client, "Ardea cinerea", 1), add(client, "Milvus", 2)
+    here = upload(client, heron)
+    upload(client, heron, MADEIRA)  # another region of the country
+    upload(client, kite, MADEIRA)
+    reports.update({"ardea cinerea": 10, "milvus": 5})
+    answer = client.get("/checklists/PT-11").json()
+    assert (answer["region"]["code"], answer["region"]["name"]) == ("PT-11", "Lisboa")
+    assert answer["region"]["country"] == "Portugal"
+    assert [(row["photos"], row["cover_photo_id"]) for row in answer["species"]] == [(1, here), (0, None)]
+    assert reports.asked == [("PT-11", "Lisboa")]
+
+
 def test_rarities_are_marked(client, reports):
     for name in "abcd":
         add(client, name)
@@ -91,8 +110,8 @@ def test_a_species_in_the_trash_is_left_out(client, reports):
     assert (answer["species"], answer["unlisted"]) == ([], 1)
 
 
-@pytest.mark.parametrize("code", ["PT-11", "ZZ", "pt"])
-def test_only_countries_have_one(client, reports, code):
+@pytest.mark.parametrize("code", ["PT-99", "ZZ", "pt"])
+def test_there_is_no_such_place(client, reports, code):
     assert client.get(f"/checklists/{code}").status_code == 404
     assert reports.asked == []
 

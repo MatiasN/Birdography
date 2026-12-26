@@ -88,7 +88,7 @@ Two small interfaces in `app/sources/`, and the pages know only these:
 - Species tab: a region picker. *Everywhere* is today's page and is the life list. A region shows
   "84 of 312 photographed" and *All · Photographed · Missing*.
 - **Rarities** are listed apart and not counted as missing. To start with: under 1 in 10,000 of the region's records.
-- Countries first. Regions (`PT-11`) need our codes matched to the areas GBIF uses (GADM), a table built by a script as in
+- Countries first. Regions (`PT-11`) need our codes matched to eBird's names of them, a table built by a script as in
   plan 0011. GBIF also has a continent filter, to be tried.
 
 ## 7. Steps
@@ -155,6 +155,16 @@ rarity: in Brazil that is 1,023 of 1,837 species, and in the United States any w
 rarity must also have under 500 reports. That leaves about 310 regular species in Portugal, 400 in Spain, 300 in the
 United Kingdom and 860 in the United States. It still calls some scarce residents of Portugal rare, and in countries such
 as Brazil many species of places few people visit; the reports alone can't tell those from vagrants.
+
+**Step 5, regions as built.** GADM isn't needed: the reports have eBird's own name of the region (`stateProvince`), and GBIF
+can count by it. That also keeps the reports from beaches and boats, which GADM's areas leave out (4% of Lisboa's), and
+avoids GADM's licence, which doesn't allow redistribution. Of our 3,443 regions, 2,283 have the same name there;
+`app/sources/ebird_regions.csv` has the names of about 920 others, matched by how they are written and where some of their
+reports are. Compared with the codes in Cornell's auk package, as in plan 0011, all but a few of the names in both agree; the
+rest are places the two divide differently. About 240 regions have no reports: eBird follows Vietnam's 34 provinces of 2025,
+and has 87 of Slovenia's municipalities where the map has 194. The rule for rarities is the countries', and leaves 225
+regular species in Lisboa, 168 in Bragança and 119 in Madeira. Continents are left: they come next, or with the picker of
+step 6.
 
 ## 8. Decisions
 

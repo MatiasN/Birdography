@@ -75,7 +75,7 @@ class AreaSpecies(Base):
 
     __tablename__ = "area_species"
 
-    area: Mapped[str] = mapped_column(String(100), primary_key=True)  # "38.72,-9.14,25km,12" (12: the month), or "PT"
+    area: Mapped[str] = mapped_column(String(100), primary_key=True)  # "38.72,-9.14,25km,12" (12: month), "PT", "PT-11"
     reports: Mapped[dict[str, int]] = mapped_column(JSONB)  # how many, by scientific name in lower case
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

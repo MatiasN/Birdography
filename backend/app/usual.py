@@ -23,6 +23,11 @@ def country(db: Session, code: str) -> dict[str, int]:
     return _kept(db, code, lambda: gbif.country(code))
 
 
+def region(db: Session, code: str, name: str) -> dict[str, int]:
+    """`gbif.region`, kept."""
+    return _kept(db, code, lambda: gbif.region(code, name))
+
+
 def _kept(db: Session, area: str, ask: Callable[[], dict[str, int]]) -> dict[str, int]:
     """The answer from the database when it was asked in the last 90 days. An older one is asked again, and still used
     when GBIF can't answer. Raises `SourceError` when there is none at all."""
