@@ -14,7 +14,9 @@ def get_db():
         yield session
 
 
-DB = Annotated[Session, Depends(get_db)]
+# "function": the connection goes back to the pool before the answer is sent and before background tasks run. By
+# default it would be held until the last byte is out, and a few slow downloads would leave none for other requests.
+DB = Annotated[Session, Depends(get_db, scope="function")]
 
 
 def visible(db: Session, model, row_id: int, owner=None):

@@ -85,6 +85,7 @@ def near(
     the position to two decimals (about a kilometre) and nothing about the user."""
     if (source := live_source()) is None:
         raise HTTPException(503, "This server has no source of live sightings")
+    db.commit()  # gives the connection back while eBird thinks
     try:
         sightings = source.recent(lat, lon, radius, days)
     except SourceError as err:

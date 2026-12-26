@@ -23,6 +23,25 @@ def test_wrong_password(client, anon):
     assert anon.post("/auth/login", json={"email": "me@example.com", "password": "nope"}).status_code == 401
 
 
+def test_an_unknown_email_costs_as_much_as_a_known_one(client, anon, monkeypatch):
+    """A password is hashed either way, so the time an answer takes doesn't tell which emails have an account."""
+    checked = []
+    verify = auth.passwords.verify
+    monkeypatch.setattr(auth.passwords, "verify", lambda *args: checked.append(args) or verify(*args))
+    client.delete("/auth/me")
+    login("other@example.com")
+    checked.clear()
+    for email in ("other@example.com", "nobody@example.com", "me@example.com"):  # known, unknown, in the trash
+        assert attempt(anon, email=email).status_code == 401
+    assert len(checked) == 3
+
+
+def test_an_endless_email_is_refused(anon):
+    """The throttle keeps the emails that failed in memory."""
+    assert attempt(anon, email="a" * 321).status_code == 422
+    assert attempt(anon, email="a" * 320).status_code == 401
+
+
 def test_bearer_token(client, anon):
     token = anon.post("/auth/login", json={"email": "ME@example.com", "password": "secret"}).json()["access_token"]
     assert anon.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
