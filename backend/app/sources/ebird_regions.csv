@@ -15,7 +15,7 @@ AF-NIM,Nimruz
 AF-ORU,Oruzgan
 AF-PAR,Panjshir
 AF-PAR,Parwan
-AF-PKA,Paktia
+AF-PIA,Paktia
 AF-SAR,Sar-e Pol
 AF-ZAB,Zabol
 AG-04,Saint John’s
@@ -50,13 +50,13 @@ AZ-IMI,Imisli
 AZ-ISM,Ismayilli
 AZ-KAL,Kälbäcär
 AZ-KUR,Kürdämir
-AZ-LA,Länkäran
+AZ-LAN,Länkäran
 AZ-MAS,Masalli
 AZ-MI,Mingäçevir
 AZ-NX,Naxçivan
 AZ-OGU,Oguz
 AZ-QAB,Qäbälä
-AZ-SA,Säki
+AZ-SAK,Säki
 AZ-SAT,Saatli
 AZ-SBN,Däväçi
 AZ-SIY,Siyäzän
@@ -505,8 +505,8 @@ LV-081,Rucava
 LV-082,Rugaji
 LV-083,Rundale
 LV-084,Rujiena
-LV-085,Salacgriva
-LV-086,Sala
+LV-085,Sala
+LV-086,Salacgriva
 LV-089,Saulkrasti
 LV-090,Seja
 LV-091,Sigulda
@@ -596,7 +596,8 @@ MK-82,Čučer-Sandevo
 MK-85,Petrovec
 ML-6,Tombouctou
 MN-037,Darhan uul
-MN-064,Govi-Sümber
+MN-063,Dornogovi
+MN-063,Govi-Sümber
 MR-08,Dakhlet Nouâdhibou
 MU-BL,Black River
 MU-RO,Rodrigues Island
@@ -725,8 +726,8 @@ RU-LEN,Leningrad Oblast
 RU-LIP,Lipetsk Oblast
 RU-MAG,Magadan Oblast
 RU-ME,Mari El
-RU-MOS,Moscow
-RU-MOW,Moscow Oblast
+RU-MOS,Moscow Oblast
+RU-MOW,Moscow
 RU-MUR,Murmansk Oblast
 RU-NEN,Nenets Autonomous Okrug
 RU-NGR,Novgorod Oblast

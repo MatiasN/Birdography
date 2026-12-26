@@ -1,6 +1,6 @@
 """Build app/sources/ebird_regions.csv: what eBird calls a region, where that isn't the name it has here (plan 0016 §6).
 
-    uv run python scripts/build_region_names.py    # asks GBIF about 1,500 times, in some 15 minutes
+    uv run python -m scripts.build_region_names    # asks GBIF about 1,500 times, in some 15 minutes
 
 GBIF's copy of eBird's reports has the name of the region instead of its code. A name that a region of the country
 has here is that region. The others go to the region most like it, by how the names are written and where some of the
@@ -32,12 +32,10 @@ LIKE_ENOUGH = 0.8  # of 2: one for the same name, one for having all the reports
 # comparing the result with the codes and names in Cornell's auk package.
 FIXED = {
     ("BT", "Dagana"): "BT-22", ("BY", "Minskaja voblasc'"): "BY-MI", ("CI", "18 Montagnes (Région des)"): "CI-06",
-    ("CY", "Ammochostos"): "CY-04", ("EE", "Võrumaa"): "EE-86", ("ER", "Maakel"): "ER-MA",
-    ("ER", "Semien-Keih-Bahri"): "ER-SK", ("IN", "Daman and Diu"): "IN-DH", ("KG", "Chü"): "KG-C",
+    ("CY", "Ammochostos"): "CY-04", ("EE", "Võrumaa"): "EE-86", ("IN", "Daman and Diu"): "IN-DH", ("KG", "Chü"): "KG-C",
     ("KH", "Otdâr Méanchey"): "KH-22", ("LC", "Saint Lucia"): None, ("LV", "Krimulda"): "LV-048",
-    ("LV", "Ligatne"): "LV-055", ("LV", "Ludza"): "LV-058", ("MN", "Govi-Sümber"): "MN-064",
-    ("PE", "El Callao"): "PE-CAL", ("SD", "West Darfur"): "SD-DW", ("TD", "Logone-Oriental"): "TD-LR",
-    ("TD", "Mayo-Kébbi-Est"): "TD-ME", ("UM", "Hawaii"): None,
+    ("LV", "Ligatne"): "LV-055", ("LV", "Ludza"): "LV-058", ("PE", "El Callao"): "PE-CAL",
+    ("TD", "Logone-Oriental"): "TD-LR", ("TD", "Mayo-Kébbi-Est"): "TD-ME", ("UM", "Hawaii"): None,
     # Vietnam joined its provinces in 2025, and each new one has the name of one of the old, which the map still has
     ("VN", "Can Tho city"): "VN-48", ("VN", "Hung Yen"): "VN-66", ("VN", "Quang Ngai"): "VN-29",
     ("VN", "Quang Tri"): "VN-25", ("VN", "Tay Ninh"): "VN-37", ("VN", "Thai Nguyen"): "VN-69",

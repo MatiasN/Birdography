@@ -44,6 +44,20 @@ def move(client, photo_id, position):
         ("London: the constituent country", (51.5, -0.12), "GB-ENG"),
         ("Attu, across the 180th meridian from the rest of Alaska", (52.9, 172.9), "US-AK"),
         ("the North Pole", (90, 0), None),
+        # Where the map has the code or name of another region (BY_SHAPE in scripts/build_regions.py)
+        ("Moscow", (55.75, 37.62), "RU-MOW"),
+        ("Sergiyev Posad, outside it", (56.31, 38.13), "RU-MOS"),
+        ("Gardez", (33.6, 69.22), "AF-PIA"),
+        ("Baños, Ecuador", (-1.4, -78.42), "EC-T"),
+        ("Tena, Ecuador", (-0.99, -77.81), "EC-N"),
+        ("Asmara", (15.33, 38.93), "ER-MA"),
+        ("Georgetown, Guyana", (6.8, -58.15), "GY-DE"),
+        ("Lethem, Guyana", (3.38, -59.8), "GY-UT"),
+        ("Salacgrīva", (57.75, 24.36), "LV-086"),
+        ("Podčetrtek", (46.155, 15.595), "SI-092"),
+        ("Lankaran", (38.75, 48.85), "AZ-LAN"),
+        ("Lachin", (39.64, 46.3), "AZ-LAC"),
+        ("Baganuur, a district of Ulaanbaatar", (47.78, 108.36), "MN-1"),
     ],
 )
 def test_region_at_a_position(place, position, code):
@@ -62,6 +76,8 @@ def test_every_region_belongs_to_a_country_on_a_continent():
         portugal = {r.code: r.name for r in rows if r.country_code == "PT"}
         assert len(portugal) == 21  # the country, 18 districts, Azores and Madeira
         assert portugal["PT-07"] == "Évora"
+        same = "SELECT country_code, name FROM regions WHERE code <> country_code GROUP BY 1, 2 HAVING count(*) > 1"
+        assert db.execute(text(same)).all() == []
         shapes = "SELECT code FROM regions WHERE shape IS NOT NULL AND NOT ST_IsValid(shape)"
         assert db.scalars(text(shapes)).all() == []
         shapeless = (
@@ -143,3 +159,30 @@ def test_migration_gives_photos_already_there_their_region(client):
     command.upgrade(cfg, "head")
     found = {p["id"]: p["region"] and p["region"]["code"] for p in client.get("/photos").json()}
     assert found == {lisbon: "PT-11", sea: None, islet: "PT-10", loose: None}
+
+
+def test_migration_corrects_regions_that_had_the_code_of_another(client):
+    banos, baganuur, lisbon = (upload(client, p)["id"] for p in ((-1.4, -78.42), (47.78, 108.36), LISBON))
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "0005")
+    with engine.begin() as conn:  # as it was before
+        conn.execute(text("UPDATE regions SET name = 'Napo' WHERE code = 'EC-T'"))
+        conn.execute(
+            text(
+                "INSERT INTO regions (code, country_code, name, shape) "
+                "SELECT 'MN-064', 'MN', 'Govĭ-Sümber', ST_Multi(ST_MakeEnvelope(108.2, 47.6, 108.5, 47.9, 4326))"
+            )
+        )
+        for table in ("photos", "locations"):
+            conn.execute(text(f"UPDATE {table} SET region_code = 'EC-N' WHERE region_code = 'EC-T'"))
+            conn.execute(text(f"UPDATE {table} SET region_code = 'MN-064' WHERE region_code = 'MN-1'"))
+        conn.execute(
+            text("INSERT INTO area_species SELECT area, '{}', now() FROM unnest(ARRAY['EC-T', 'EC', 'PT-11']) area")
+        )
+    command.upgrade(cfg, "head")
+    found = {p["id"]: (p["region"]["code"], p["region"]["name"]) for p in client.get("/photos").json()}
+    assert found == {banos: ("EC-T", "Tungurahua"), baganuur: ("MN-1", "Ulaanbaatar"), lisbon: ("PT-11", "Lisboa")}
+    assert sorted(p["region"]["code"] for p in client.get("/locations").json()) == ["EC-T", "MN-1", "PT-11"]
+    with Session(engine) as db:
+        assert db.get(Region, "MN-064") is None
+        assert sorted(db.scalars(text("SELECT area FROM area_species"))) == ["EC", "PT-11"]

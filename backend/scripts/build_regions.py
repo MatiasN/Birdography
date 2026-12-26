@@ -54,6 +54,7 @@ RENAMED = {
     # Codes eBird writes differently
     "AF-URU": "AF-ORU", "BI-BL": "BI-BJ", "BI-BM": "BI-BJ", "GR-A1": "GR-I", "IN-TG": "IN-TS", "IN-UT": "IN-UL",
     "TT-ETO": "TT-TOB", "TT-WTO": "TT-TOB",
+    "AZ-LA": "AZ-LAN", "AZ-SA": "AZ-SAK",  # the district; the city in it has a code of its own
     "LR-X1~": "LR-GP", "LR-X2~": "LR-RG", "NZ-CIT": "NZ-CI", "PG-NSB": "PG-NSA", "PH-MNL": "PH-00", "PK-KP": "PK-NW",
     "SH-HL": "SH-SH", "BS-X01~": "BS-NP", "VN-CT": "VN-48", "VN-DN": "VN-60", "VN-HN": "VN-64", "VN-HP": "VN-62",
     "VN-SG": "VN-65", "MP-X01~": "MP-RO", "MP-X02~": "MP-TI", "MP-X03~": "MP-SA", "MP-X04~": "MP-NI",
@@ -95,13 +96,27 @@ RENAMED |= _groups("IE", C="G LM MO RN SO", L="CW D KE KK LD LH LS MH OY WH WW W
 RENAMED |= _groups("KN", K="01 02 03 06 08 09 11 13 14", N="04 05 07 10 12")
 RENAMED |= _groups("MW", C="DE DO KS LI MC NI NK NU SA", N="CT LK MZ NB RU", S="BA BL CK CR MG MH MU MW NE NS PH TH ZO")
 RENAMED |= _groups("NP", **{"1": "BA JA NA", "2": "BH KA RA", "3": "DH GA LU", "4": "KO ME SA", "5": "MA SE"})
+RENAMED |= _groups("SD", DW="DE")
 RENAMED |= _groups("TD", BET="BO TI X01~")
 RENAMED |= _groups("RS", VO="01 02 03 04 05 06 07")
 RENAMED |= {f"AX-X{number:02}~": "FI-01" for number in range(1, 17)}  # Åland
 RENAMED |= _groups("BA", SRP="X01~ X02~ X03~ X04~ X05~ X06~ X07~")
 
-# Two regions Natural Earth gives one code, told apart by its own identifier (`adm1_code`).
-BY_SHAPE = {"COL-1399": "CO-DC", "HRV-1604": "HR-11", "LAO-3283": "LA-VT", "SLB-3507": "SB-WE"}
+# Shapes with the code of another region, told apart by Natural Earth's own identifier (`adm1_code`).
+BY_SHAPE = {
+    # Two regions with one code
+    "COL-1399": "CO-DC", "HRV-1604": "HR-11", "LAO-3283": "LA-VT", "SLB-3507": "SB-WE",
+    # Codes that changed places: Paktia and Paktika, Sala and Salacgrīva, the city of Moscow and the region around it
+    "AFG-1759": "AF-PKA", "AFG-3413": "AF-PIA", "LVA-5727": "LV-085", "LVA-5774": "LV-086", "RUS-2364": "RU-MOS",
+    "RUS-2365": "RU-MOW",
+    # Codes and names that did (the names are below). The shapes are right by `gn_name`, and by where Wikidata has them
+    "ECU-1289": "EC-T", "ECU-1290": "EC-N", "ERI-1561": "ER-MA", "ERI-1562": "ER-SK", "ERI-1563": "ER-AN",
+    "ERI-1564": "ER-DU", "GUY-671": "GY-EB", "GUY-673": "GY-UD", "GUY-674": "GY-UT", "GUY-676": "GY-CU",
+    "GUY-677": "GY-DE", "GUY-678": "GY-ES", "GUY-679": "GY-MA", "GUY-680": "GY-PM", "SVN-213": "SI-092",
+    "SVN-255": "SI-149",
+    "AZE-1735": "AZ-LAC",  # Lachin, not Lankaran
+    "MNG-3330": "MN-1",  # Baganuur, a district of Ulaanbaatar. The real Govisümber isn't drawn: it is part of Dornogovi
+}  # fmt: skip
 
 # Countries grouped by one of Natural Earth's own attributes: country → (attribute, value → code).
 BY_ATTRIBUTE = {
@@ -149,6 +164,13 @@ NAMES = {
     "RS-VO": "Vojvodina", "RU-MAG": "Magadan", "SB-CH": "Choiseul", "SH-SH": "Saint Helena",
     "TD-BET": "Borkou-Ennedi-Tibesti", "TT-TOB": "Tobago", "UG-C": "Central", "UG-E": "Eastern", "UG-N": "Northern",
     "UG-W": "Western",
+    # Of shapes that have another region's name on the map, or that of something larger
+    "AZ-LAC": "Laçın", "EC-N": "Napo", "EC-T": "Tungurahua", "ER-AN": "Anseba", "ER-DU": "Debub", "ER-MA": "Maekel",
+    "ER-SK": "Semenawi Keyih Bahri", "GY-CU": "Cuyuni-Mazaruni", "GY-DE": "Demerara-Mahaica",
+    "GY-EB": "East Berbice-Corentyne", "GY-ES": "Essequibo Islands-West Demerara", "GY-MA": "Mahaica-Berbice",
+    "GY-PM": "Pomeroon-Supenaam", "GY-UD": "Upper Demerara-Berbice", "GY-UT": "Upper Takutu-Upper Essequibo",
+    "RS-19": "Rasinski", "SD-DW": "Western Darfur", "SI-092": "Podčetrtek", "SI-149": "Bistrica ob Sotli",
+    "UZ-TK": "Tashkent (city)", "VN-53": "Bắc Kạn", "VN-66": "Hưng Yên",
 }  # fmt: skip
 COUNTRY_NAMES = {"CP": "Clipperton Island"}  # not in the CLDR's list, or not under the name wanted
 

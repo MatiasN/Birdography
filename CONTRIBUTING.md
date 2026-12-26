@@ -447,10 +447,10 @@ hand; run it after changing the regions, against a running database:
 
 ```bash
 cd backend
-uv run python scripts/build_region_names.py    # asks GBIF about 1,500 times, in some 15 minutes
+uv run python -m scripts.build_region_names    # asks GBIF about 1,500 times, in some 15 minutes
 ```
 
-About 240 of the 3,443 regions have no reports under any name, mostly where eBird's division is older or newer than the
+About 240 of the 3,441 regions have no reports under any name, mostly where eBird's division is older or newer than the
 map's (half of Slovenia's municipalities, Vietnam's provinces before 2025). Their checklist has only the user's own photos.
 
 ## Near me
