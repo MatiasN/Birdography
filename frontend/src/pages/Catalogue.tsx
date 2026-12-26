@@ -12,7 +12,7 @@ import SpeciesView from "@/components/SpeciesView";
 import { Button } from "@/components/ui/button";
 import { usePhotoList } from "@/hooks/usePhotoList";
 import { apiQuery, hasFilters, NO_FILTERS, readFilters, writeFilters, type Filters } from "@/lib/filters";
-import { api, plural, type Camera, type RegionCount, type Species, type Summary } from "@/api";
+import { api, isGone, plural, type Camera, type RegionCount, type Species, type Summary } from "@/api";
 
 type View = "photos" | "places" | "species";
 
@@ -75,14 +75,16 @@ export default function Catalogue() {
     for (const id of missingKey.split(",").filter(Boolean).map(Number)) {
       api<Species>(`/species/${id}`).then(
         (found) => setSpecies((known) => ({ ...known, [id]: found })),
-        () =>
+        (problem) => {
+          if (!isGone(problem)) return; // it stays in the filter, without its name
           setParams(
             (now) => {
               const left = readFilters(now);
               return writeFilters(now, { ...left, species: left.species.filter((other) => other !== id) });
             },
             { replace: true },
-          ),
+          );
+        },
       );
     }
   }, [missingKey, setParams]);

@@ -4,8 +4,10 @@ import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import DataError
 
 from app import auth, checklists, exiftool, locations, near, photos, species
 from app.config import settings
@@ -44,6 +46,13 @@ app = FastAPI(title="Birdography", lifespan=lifespan)
 app.include_router(auth.router)
 for module in (photos, species, locations, near, checklists):
     app.include_router(module.router, dependencies=[Depends(auth.get_current_user)])
+
+
+@app.exception_handler(DataError)
+def refused_value(request: Request, err: DataError):
+    """A value the models let through and PostgreSQL doesn't: a NUL character, or a number too large for its column."""
+    log.warning("%s %r: PostgreSQL refused a value: %s", request.method, request.url.path, err.orig)
+    return JSONResponse({"detail": "The request has a value that can't be stored or searched for"}, status_code=422)
 
 
 @app.get("/health")

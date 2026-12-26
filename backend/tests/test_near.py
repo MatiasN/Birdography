@@ -197,6 +197,7 @@ def test_without_a_key_there_are_no_live_sightings_and_ebird_is_never_asked(clie
         (urllib.error.HTTPError(ebird.RECENT, 500, "Oops", {}, None), "answered with an error (500)"),
         (urllib.error.URLError("no route"), "can't be reached"),
         (TimeoutError(), "can't be reached"),
+        (ConnectionResetError(), "can't be reached"),
     ],
 )
 def test_when_ebird_fails(client, api, caplog, error, says):

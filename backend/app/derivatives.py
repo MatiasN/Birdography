@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pillow_heif
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 from sqlalchemy.orm import Session
 
 from app import exiftool, filetypes, storage
@@ -20,13 +20,12 @@ from app.models import Photo, PhotoFile
 
 THUMBNAIL_PX = 400
 PREVIEW_MAX_PX = 4096
-# Decoding anything larger fails (a derivative failure, not a rejected upload) instead of exhausting memory.
-Image.MAX_IMAGE_PIXELS = 200_000_000
+# Decoding anything over 200 megapixels fails (a derivative failure, not a rejected upload) instead of exhausting
+# memory: Pillow only warns up to twice this number.
+Image.MAX_IMAGE_PIXELS = 100_000_000
 
 pillow_heif.register_heif_opener()
 log = logging.getLogger(__name__)
-
-DECODE_ERRORS = (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError)
 
 
 @dataclass
@@ -128,7 +127,7 @@ def dimensions(path: Path) -> tuple[int | None, int | None]:
     try:
         with Image.open(path) as image:
             return image.size
-    except DECODE_ERRORS:
+    except Exception:  # each format's decoder raises errors of its own on a damaged file
         return None, None
 
 
@@ -139,7 +138,7 @@ def _jpeg(src: Path, max_px: int, quality: int) -> Derived | None:
             # A JPEG can be decoded at a half, a quarter or an eighth of its size, much faster than whole. Twice what is
             # wanted keeps the result good; other formats ignore this.
             image.draft(None, (2 * max_px, 2 * max_px))
-            image = ImageOps.exif_transpose(image)
+            ImageOps.exif_transpose(image, in_place=True)  # not a second copy of a large picture
             image.thumbnail((max_px, max_px))
             if image.mode in ("RGBA", "LA", "PA") or (image.mode == "P" and "transparency" in image.info):
                 rgba = image.convert("RGBA")
@@ -150,7 +149,7 @@ def _jpeg(src: Path, max_px: int, quality: int) -> Derived | None:
             buf = io.BytesIO()
             image.save(buf, "JPEG", quality=quality)
             width, height = image.size
-    except DECODE_ERRORS as err:
+    except Exception as err:  # as in `dimensions`
         log.warning("%s: cannot derive JPEG: %s", src.name, err)
         return None
     buf.seek(0)

@@ -10,12 +10,13 @@ import PhotoPanel from "@/components/PhotoPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAnswer } from "@/hooks/useAnswer";
 import { usePhotoList } from "@/hooks/usePhotoList";
 import { useSave } from "@/hooks/useSave";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 import {
   api,
-  ApiError,
+  isGone,
   json,
   placeName,
   plural,
@@ -222,30 +223,20 @@ function PlaceDetails({ place, onChange }: { place: Place; onChange: (place: Pla
 /** A place: its name, where it is, every species photographed there and the photos (plan 0013). */
 export default function PlacePage() {
   const { id = "" } = useParams();
-  const [found, setFound] = useState<{ id: string; place: Place | null; error: string | null } | null>(null);
+  const answer = useAnswer<Place>(`/locations/${encodeURIComponent(id)}`);
+  const [renamed, setRenamed] = useState<Place | null>(null); // since the answer
 
-  useEffect(() => {
-    let current = true;
-    api<Place>(`/locations/${encodeURIComponent(id)}`).then(
-      (place) => current && setFound({ id, place, error: null }),
-      (problem) =>
-        current &&
-        setFound({ id, place: null, error: problem instanceof ApiError ? null : "Could not load the place" }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [id]);
-
-  if (found?.id !== id) return null;
-  if (found.place) {
-    return <PlaceDetails key={id} place={found.place} onChange={(place) => setFound({ id, place, error: null })} />;
+  if (!answer) return null;
+  if (answer.data) {
+    const place = renamed?.id === answer.data.id ? renamed : answer.data;
+    return <PlaceDetails key={id} place={place} onChange={setRenamed} />;
   }
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 xl:p-8">
       <BackLink to={PLACES}>Your places</BackLink>
-      <ErrorAlert message={found.error} />
-      {!found.error && (
+      {!isGone(answer.failure) ? (
+        <ErrorAlert message="Could not load the place" />
+      ) : (
         <EmptyState icon={MapPinOffIcon} title="No such place">
           It may have been merged into another one. A place without a name also goes when its last photo leaves it.
         </EmptyState>

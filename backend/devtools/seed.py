@@ -5,7 +5,7 @@ to start unless BIRDOGRAPHY_DEV=1, which only compose.dev.yml sets. The password
 it doesn't show in the process list.
 
 Each photo is a crop of one of the sample photos in `samples/` (credits in `samples/CREDITS.md`), tagged with the
-species it shows, with generated EXIF (position, time, camera). Photos go through `photos.ingest`, the same path as
+species it shows, with generated EXIF (position, time, camera). Photos go through `app/ingest.py`, the same path as
 `POST /photos`, so their metadata, time zones and thumbnails are what a real upload of the same JPEG would give.
 Photo number n is always the same image at the same spot for a given `--seed`, so a bug seen on photo 137 can be
 reproduced (its number is in the file name and the EXIF description); adding more continues the numbering.
@@ -31,8 +31,9 @@ from app import derivatives, species_list, storage, timezones
 from app.auth import create_user, password_problem, passwords, restore_user, set_password
 from app.cli import drop_root
 from app.db import engine
+from app.ingest import DUPLICATE, Rejected, ingest
 from app.models import Photo, Species, User
-from app.photos import DUPLICATE, Rejected, ingest, species_links
+from app.photos import species_links
 
 KM_PER_DEGREE = 111.32
 MAX_LAT = 85.0  # Web Mercator, what the map can show
