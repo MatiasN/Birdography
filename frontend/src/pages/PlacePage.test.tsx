@@ -152,6 +152,7 @@ describe("Place page", () => {
         "GET /locations/98": () => {
           throw new TypeError("offline");
         },
+        "GET /locations/97": { status: 502 },
       },
       "/catalogue/places/99",
     );
@@ -159,6 +160,9 @@ describe("Place page", () => {
     await act(() => router.navigate("/catalogue/places/98"));
     expect(await screen.findByText("Could not load the place")).toBeInTheDocument();
     expect(screen.queryByText("No such place")).not.toBeInTheDocument();
+    await act(() => router.navigate("/catalogue/places/99"));
+    await act(() => router.navigate("/catalogue/places/97"));
+    expect(await screen.findByText("Could not load the place")).toBeInTheDocument();
   });
 
   it("ignores an answer for a place the user has left", async () => {

@@ -5,21 +5,18 @@ in a header, never in an address, so it can't end up in a log. Answers are kept 
 database: birds don't move that fast, and eBird asks its users not to burden the servers.
 """
 
-import json
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 
 from app.config import settings
-from app.sources import SourceError, listed_name
+from app.sources import SourceError, fetch_json, listed_name
 
 RECENT = "https://api.ebird.org/v2/data/obs/geo/recent"
-TIMEOUT = 20  # seconds
+SAYS = dict.fromkeys((401, 403), "eBird refused this server's key: check EBIRD_API_KEY")
 MAX_RADIUS_KM = 50  # eBird's own limits
 MAX_DAYS = 30
 
@@ -77,11 +74,12 @@ def recent(lat: float, lon: float, radius_km: int, days: int) -> list[Sighting]:
     key = (round(lat, 2), round(lon, 2), radius_km, days)
     if (known := cache.get(key)) is not None:
         return known
+    secret = {"X-eBirdApiToken": settings.ebird_api_key}
     query = {"lat": key[0], "lng": key[1], "dist": radius_km, "back": days, "cat": "species", "sppLocale": "en_UK"}
     try:
         # One report per species of eBird's, and two of those can be one here: the first is the newest.
         found: dict[str, Sighting] = {}
-        for row in _get(f"{RECENT}?{urllib.parse.urlencode(query)}"):
+        for row in fetch_json("eBird", f"{RECENT}?{urllib.parse.urlencode(query)}", headers=secret, says=SAYS):
             sighting = _sighting(row)
             found.setdefault(sighting.listed_name, sighting)
     except (KeyError, TypeError, ValueError) as err:
@@ -103,17 +101,3 @@ def _sighting(row: dict) -> Sighting:
         hotspot=None if private else row["locName"],
         hotspot_id=None if private else row["locId"],
     )
-
-
-def _get(url: str):
-    request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "Birdography"})
-    request.add_unredirected_header("X-eBirdApiToken", settings.ebird_api_key)
-    try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-            return json.load(response)
-    except urllib.error.HTTPError as err:
-        if err.code in (401, 403):
-            raise SourceError("eBird refused this server's key: check EBIRD_API_KEY") from err
-        raise SourceError(f"eBird answered with an error ({err.code}). Try again in a while") from err
-    except (urllib.error.URLError, TimeoutError) as err:
-        raise SourceError("eBird can't be reached right now. Try again in a while") from err

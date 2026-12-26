@@ -1,3 +1,4 @@
+import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
@@ -21,7 +22,10 @@ COOKIE = "session"
 RENEW_AFTER = timedelta(days=1)
 MIN_PASSWORD = 10
 MAX_PASSWORD = 1024  # hashing is deliberately slow; don't let a request make it arbitrarily slower
+MAX_EMAIL = 320  # the column's; the throttle also keeps the emails that failed in memory
 passwords = PasswordHash.recommended()
+# Checked when an email has no account, so that the answer takes as long as for one that has: nobody's password.
+NO_ACCOUNT = passwords.hash(secrets.token_urlsafe())
 bearer = HTTPBearer(auto_error=False)
 
 # Failed logins (and failed current-password checks), per account and per client address. Past either limit the
@@ -34,11 +38,12 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 class Credentials(BaseModel):
-    email: str
+    email: str = Field(max_length=MAX_EMAIL)
     password: str = Field(max_length=MAX_PASSWORD)
 
 
 class Registration(Credentials):
+    email: str = Field(max_length=MAX_EMAIL, pattern=r"^\S+@\S+$")
     password: str = Field(min_length=MIN_PASSWORD, max_length=MAX_PASSWORD)
 
 
@@ -196,7 +201,9 @@ def login(data: Credentials, request: Request, response: Response, db: DB):
     email, ip = data.email.lower(), client_ip(request)
     check_throttle(email, ip)
     user = db.scalar(select(User).where(User.email == email))
-    if not user or user.deleted_at or not passwords.verify(data.password, user.password_hash):
+    active = user is not None and user.deleted_at is None
+    correct = passwords.verify(data.password, user.password_hash if active else NO_ACCOUNT)
+    if not (active and correct):
         record_failure(email, ip)
         raise HTTPException(401, "Invalid email or password")
 

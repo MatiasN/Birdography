@@ -113,7 +113,31 @@ describe("MapPage", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("drops a photo that can't be loaded from the URL", async () => {
+  it("says when the photos can't be loaded, and tries again", async () => {
+    const routes: Routes = { "GET /photos/points": { status: 502 } };
+    await start(routes);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the photos on the map");
+    routes["GET /photos/points"] = { body: [{ id: 7, ...PORTUGAL }] };
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByTitle("Open photo")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps a photo that couldn't be loaded this time in the URL, and tries again", async () => {
+    const routes: Routes = {
+      "GET /photos/points": { body: [{ id: 7, ...PORTUGAL }] },
+      "GET /photos/7": { status: 502 },
+    };
+    const { router } = await start(routes, "/map?photo=7");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the photo");
+    expect(router.state.location.search).toBe("?photo=7");
+    routes["GET /photos/7"] = { body: makePhoto({ id: 7 }) };
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await sheet("Photo details")).toBeInTheDocument();
+    expect(screen.queryByText("Could not load the photo")).not.toBeInTheDocument();
+  });
+
+  it("drops a photo that doesn't exist from the URL", async () => {
     const { router } = await start(
       {
         "GET /photos/points": { body: [] },

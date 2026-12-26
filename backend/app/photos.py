@@ -1,27 +1,22 @@
-import logging
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
-from typing import Annotated, BinaryIO, Literal
+from datetime import UTC, date, datetime
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import distinct, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
-from app import derivatives, exif, exiftool, filetypes, keywords, places, storage
+from app import derivatives, exif, filetypes, places, storage
 from app.auth import CurrentUser
-from app.config import settings
 from app.db import DB, visible, visible_or_404
+from app.ingest import Rejected, ingest
 from app.models import FILE_KINDS, Location, Photo, PhotoFile, PhotoSpecies, Region, Species, User
-from app.species import from_keywords
-from app.storage import MB
+from app.shapes import PlaceBrief, PlaceOut, RegionOut, SpeciesBrief
 
-log = logging.getLogger(__name__)
 router = APIRouter(prefix="/photos", tags=["photos"])
-DUPLICATE = "This file has already been uploaded"
 # A stored file never changes, so a browser needn't ask for it again. `private`: only the user's own browser keeps it.
 KEEP = "private, max-age=31536000, immutable"
 ASK_AGAIN = "private, no-cache"  # kept, but only used after a 304
@@ -37,40 +32,6 @@ class FileOut(BaseModel):
     size_bytes: int
     width: int | None
     height: int | None
-
-
-class SpeciesBrief(BaseModel):
-    """A species as a photo shows it; the full record is at /species/{id}."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    scientific_name: str
-    name_en: str | None
-    name_pt: str | None
-    ebird_code: str | None  # None for a species added by hand, and for a few of the list
-    taxon_order: float | None  # None for a species added by hand
-
-
-class RegionOut(BaseModel):
-    """Where a photo was taken: a region of a country, or the country itself where it has none."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    code: str  # eBird's: "PT-11", or "PT" for a country
-    name: str
-    country_code: str
-    country: str = Field(validation_alias="country_name")
-    continent: str = Field(validation_alias="country_continent")
-
-
-class PlaceBrief(BaseModel):
-    """The place a photo belongs to; its page has the rest."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str | None  # None until the user names it
 
 
 class PhotoOut(BaseModel):
@@ -111,6 +72,13 @@ class PhotoUpdate(BaseModel):
     lat: float | None = Field(None, ge=-90, le=90)
     lon: float | None = Field(None, ge=-180, le=180)
 
+    @field_validator("taken_at_local")
+    @classmethod
+    def _possible(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.year not in exif.YEARS:
+            raise ValueError(f"The year must be between {exif.YEARS[0]} and {exif.YEARS[-1]}")
+        return value
+
     @model_validator(mode="after")
     def _coordinates_go_together(self):
         if ("lat" in self.model_fields_set) != ("lon" in self.model_fields_set) or (self.lat is None) != (
@@ -118,16 +86,6 @@ class PhotoUpdate(BaseModel):
         ):
             raise ValueError("lat and lon go together")
         return self
-
-
-class Rejected(Exception):
-    """An upload refused before anything was stored; `status` is the HTTP status the API answers with."""
-
-    def __init__(self, status: int, detail: str, photo_id: int | None = None):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
-        self.photo_id = photo_id  # a duplicate: the user's own photo with this file, if there is one to show
 
 
 @router.post(
@@ -181,150 +139,6 @@ def species_links(db: Session, ids: list[int]) -> list[PhotoSpecies]:
     return [PhotoSpecies(species_id=sid, position=i) for i, sid in enumerate(ids)]
 
 
-def _duplicate(db: Session, user: User, sha256: str) -> Rejected:
-    """The 409 for a file stored already. Hashes are unique across all users, so the copy found may be someone
-    else's or in the trash; only the user's own, visible photo is pointed at."""
-    owned = db.scalar(
-        select(Photo.id)
-        .join(PhotoFile)
-        .where(PhotoFile.sha256 == sha256, PhotoFile.kind == "original")
-        .where(Photo.owner_id == user.id, Photo.deleted_at.is_(None))
-    )
-    return Rejected(409, DUPLICATE, owned)
-
-
-@dataclass
-class Ingested:
-    photo: Photo
-    inline: bool  # the preview and thumbnail were made already; otherwise the caller runs `derivatives.process`
-
-
-def ingest(
-    db: Session,
-    user: User,
-    stream: BinaryIO,
-    filename: str | None,
-    species: list[PhotoSpecies] | None = None,
-    companion: BinaryIO | None = None,
-    companion_name: str | None = None,
-) -> Ingested:
-    """Store one photo for `user` and commit it; shared by the upload endpoint and the dev seeder.
-
-    Raises `Rejected` for content that is not accepted. With a `companion` (the camera JPEG of a RAW+JPEG pair),
-    the main file must be RAW and the companion a JPEG; it is stored as the preview after its metadata is dropped.
-    Without `species`, the photo gets those its keywords name.
-    """
-    try:
-        temp = storage.save_temp(stream, max_bytes=settings.max_raw_upload_mb * MB)
-    except storage.TooLarge:
-        raise Rejected(413, f"Files are limited to {settings.max_raw_upload_mb} MB") from None
-    try:
-        if temp.size == 0:
-            raise Rejected(400, "Empty file")
-        ftype = filetypes.detect(storage.path(temp.name))
-        if ftype is None:
-            raise Rejected(415, "Unsupported file type")
-        limit_mb = settings.max_raw_upload_mb if ftype.is_raw else settings.max_upload_mb
-        if temp.size > limit_mb * MB:
-            raise Rejected(413, f"{ftype.format.upper()} files are limited to {limit_mb} MB")
-        if db.scalar(select(PhotoFile.id).where(PhotoFile.sha256 == temp.sha256, PhotoFile.kind == "original")):
-            raise _duplicate(db, user, temp.sha256)
-        partner = _check_companion(companion, ftype) if companion else None
-    except Rejected:
-        storage.remove(temp.name)
-        raise
-
-    name = storage.finalize(temp.name, ftype.ext)
-    written = [name]
-    try:
-        try:
-            meta = exif.read(storage.path(name))
-        except exiftool.ExifToolError as err:
-            # The photo is still worth keeping; `python -m app.cli reread-metadata` fills the gap later.
-            log.warning("%s: metadata not read (%s)", name, err)
-            meta = exif.empty()
-        if ftype.is_raw:  # Pillow cannot open RAW; the camera's tags say how large the image is
-            width, height = exif.raw_dimensions(meta["exif"])
-        else:
-            width, height = derivatives.dimensions(storage.path(name))
-        files = [
-            PhotoFile(
-                kind="original",
-                path=name,
-                original_filename=_display_name(filename),
-                mime_type=ftype.mime_type,
-                format=ftype.format,
-                is_raw=ftype.is_raw,
-                size_bytes=temp.size,
-                sha256=temp.sha256,
-                width=width,
-                height=height,
-            )
-        ]
-        if partner:
-            preview = _store_companion(partner, companion_name, meta["exif"])
-            written.append(preview.path)
-            files.append(preview)
-
-        links = species or from_keywords(db, keywords.read(meta["exif"]))
-        photo = Photo(owner_id=user.id, files=files, species_links=links)
-        exif.apply(photo, meta)
-        db.add(photo)
-        inline = temp.size <= settings.background_derivatives_mb * MB
-        if inline:
-            written += derivatives.build(photo)
-        db.flush()
-        places.assign(db, photo, meta["lat"], meta["lon"])
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        _remove_all(written)
-        raise _duplicate(db, user, temp.sha256) from None
-    except BaseException:
-        db.rollback()
-        _remove_all(written)
-        raise
-    db.refresh(photo)
-    return Ingested(photo, inline)
-
-
-def _check_companion(companion: BinaryIO, main: filetypes.FileType) -> storage.Saved:
-    """Save the companion JPEG to a temp file and check it; `Rejected` (with the temp removed) when it won't do."""
-    if not main.is_raw:
-        raise Rejected(400, "Only a RAW file takes a companion JPEG")
-    try:
-        temp = storage.save_temp(companion, max_bytes=settings.max_upload_mb * MB)
-    except storage.TooLarge:
-        raise Rejected(413, f"The companion JPEG is limited to {settings.max_upload_mb} MB") from None
-    ftype = filetypes.detect(storage.path(temp.name)) if temp.size else None
-    if ftype is None or ftype.format != "jpeg":
-        storage.remove(temp.name)
-        raise Rejected(415, "The companion must be a JPEG")
-    return temp
-
-
-def _store_companion(temp: storage.Saved, filename: str | None, raw_tags: dict) -> PhotoFile:
-    """Keep the camera JPEG as the preview, without its metadata. A JPEG that may not be the same shot is logged:
-    the Upload tab has already shown that and let the user keep the pair or separate it."""
-    name = storage.finalize(temp.name, ".jpg")
-    path = storage.path(name)
-    try:
-        if warning := exif.pair_warning(raw_tags, exif.read(path)["exif"]):
-            log.warning("%s (%s): %s", name, filename, warning)
-        exiftool.strip_metadata(path)
-    except exiftool.ExifToolError as err:
-        # The pair is still worth keeping; the RAW holds the metadata that matters.
-        log.warning("%s: companion metadata not read or stripped (%s)", name, err)
-    preview = derivatives.stored_jpeg(name).as_file("preview")
-    preview.original_filename = _display_name(filename)
-    return preview
-
-
-def _display_name(filename: str | None) -> str | None:
-    """The client's file name as stored for display: at most 255 characters, None when there is none."""
-    return (filename or "")[:255] or None
-
-
 @dataclass
 class PhotoFilters:
     """The filters shared by the photo list and the map points."""
@@ -351,8 +165,7 @@ class PhotoFilters:
         if self.date_from:
             query = query.where(Photo.taken_at_local >= datetime.combine(self.date_from, datetime.min.time()))
         if self.date_to:
-            next_day = datetime.combine(self.date_to + timedelta(days=1), datetime.min.time())
-            query = query.where(Photo.taken_at_local < next_day)
+            query = query.where(Photo.taken_at_local <= datetime.combine(self.date_to, datetime.max.time()))
         if self.located is not None:
             query = query.where(Photo.point.is_not(None) if self.located else Photo.point.is_(None))
         if self.location_id is not None:
@@ -364,6 +177,8 @@ class PhotoFilters:
 
 
 Filters = Annotated[PhotoFilters, Depends()]
+Limit = Annotated[int, Query(ge=0, le=200)]
+Offset = Annotated[int, Query(ge=0)]
 
 
 class PointOut(BaseModel):
@@ -373,7 +188,7 @@ class PointOut(BaseModel):
 
 
 @router.get("", response_model=list[PhotoOut])
-def list_photos(db: DB, user: CurrentUser, filters: Filters, limit: int = Query(50, le=200), offset: int = 0):
+def list_photos(db: DB, user: CurrentUser, filters: Filters, limit: Limit = 50, offset: Offset = 0):
     query = filters.apply(select(Photo), user).order_by(Photo.taken_at.desc().nulls_last(), Photo.id.desc())
     return db.scalars(query.limit(limit).offset(offset)).all()
 
@@ -430,19 +245,23 @@ def _newest(photo):
     return func.array_agg(aggregate_order_by(photo.id, photo.taken_at.desc().nulls_last(), photo.id.desc()))[1]
 
 
-class SpeciesCount(BaseModel):
-    species: SpeciesBrief
-    photos: int
-    cover_photo_id: int  # the newest one
+@dataclass(frozen=True)
+class Taken:
+    """The user's photos of a species."""
+
+    species: Species | None = None
+    photos: int = 0
+    cover_photo_id: int | None = None  # the newest one
     # The first and the last day it was photographed, on the camera's clock; None when no photo has a date.
-    first_day: date | None
-    last_day: date | None
+    first_day: date | None = None
+    last_day: date | None = None
 
 
-@router.get("/species", response_model=list[SpeciesCount])
-def list_photographed_species(db: DB, user: CurrentUser, filters: Filters):
-    """The species the matching photos show, in taxonomic order, with how many photos each has and when. A photo of
-    two species counts for both, so `?species_id=4` also lists the species photographed together with it."""
+NONE_TAKEN = Taken()
+
+
+def taken_by_species(db: Session, user: User, filters: PhotoFilters) -> dict[int, Taken]:
+    """The species the matching photos show, by id and in taxonomic order. A photo of two species counts for both."""
     photo = aliased(Photo, filters.apply(select(Photo), user).subquery())
     counts = (
         select(
@@ -462,22 +281,34 @@ def list_photographed_species(db: DB, user: CurrentUser, filters: Filters):
         .where(Species.deleted_at.is_(None))
         .order_by(Species.taxon_order.asc().nulls_last(), Species.scientific_name)
     )
-    return [
-        {
-            "species": row.Species,
-            "photos": row.photos,
-            "cover_photo_id": row.cover_photo_id,
-            "first_day": row.first and row.first.date(),
-            "last_day": row.last and row.last.date(),
-        }
+    return {
+        row.Species.id: Taken(
+            species=row.Species,
+            photos=row.photos,
+            cover_photo_id=row.cover_photo_id,
+            first_day=row.first and row.first.date(),
+            last_day=row.last and row.last.date(),
+        )
         for row in db.execute(query)
-    ]
+    }
 
 
-class PlaceOut(PlaceBrief):
-    lat: float
-    lon: float
-    region: RegionOut | None
+class SpeciesCount(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    species: SpeciesBrief
+    photos: int
+    cover_photo_id: int  # the newest one
+    # The first and the last day it was photographed, on the camera's clock; None when no photo has a date.
+    first_day: date | None
+    last_day: date | None
+
+
+@router.get("/species", response_model=list[SpeciesCount])
+def list_photographed_species(db: DB, user: CurrentUser, filters: Filters):
+    """The species the matching photos show, in taxonomic order, with how many photos each has and when. A photo of
+    two species counts for both, so `?species_id=4` also lists the species photographed together with it."""
+    return list(taken_by_species(db, user, filters).values())
 
 
 class PlaceCount(BaseModel):
@@ -659,11 +490,6 @@ def _set_taken_at(photo: Photo, value: datetime | None, position: exif.Position 
     photo.taken_at_local = value
     photo.taken_at = exif.instant(value, photo.taken_offset_minutes)
     photo.taken_at_manual = True
-
-
-def _remove_all(names: list[str]) -> None:
-    for name in names:
-        storage.remove(name)
 
 
 def _get(db: Session, user: User, photo_id: int) -> Photo:

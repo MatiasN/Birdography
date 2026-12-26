@@ -84,6 +84,50 @@ def test_parse_rejects_malformed_values():
     assert all(value is None for value in meta.values())
 
 
+def test_numbers_that_do_not_fit_their_column_count_as_unknown():
+    top = {
+        "ExifIFD:ExposureTime": 9999,
+        "ExifIFD:FNumber": 999.9,
+        "ExifIFD:FocalLength": 99999,
+        "ExifIFD:ISO": 2**31 - 1,
+    }
+    meta = exif.parse(top)
+    kept = (meta["shutter_seconds"], meta["aperture"], meta["focal_length_mm"], meta["iso"])
+    assert kept == (9999, Decimal("999.9"), 99999, 2**31 - 1)
+    beyond = {"ExifIFD:ExposureTime": 9999.9999999, "ExifIFD:FNumber": 1000, "ExifIFD:FocalLength": 1e40}
+    for tags in (beyond, dict.fromkeys(top, "1e999"), dict.fromkeys(top, "inf"), dict.fromkeys(top, -1)):
+        assert all(value is None for value in exif.parse(tags).values()), tags
+    assert exif.parse({"ExifIFD:ISO": 2**31})["iso"] is None
+
+
+def test_names_are_cut_to_their_column():
+    meta = exif.parse({"IFD0:Make": "m" * 150, "IFD0:Model": "x" * 300, "ExifIFD:LensModel": "l" * 300})
+    assert {key: len(meta[key]) for key in ("camera", "camera_make", "camera_model", "lens")} == {
+        "camera": 200,
+        "camera_make": 100,
+        "camera_model": 200,
+        "lens": 200,
+    }
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon"), [(91, 0), (-90.1, 0), (0, 180.1), (0, -181), ("nan", 0), (0, "inf"), (38.7, None), (None, -9.1)]
+)
+def test_an_impossible_position_is_none(lat, lon):
+    tags = {"Composite:GPSLatitude": lat, "Composite:GPSLongitude": lon, "ExifIFD:CreateDate": "2026:05:14 07:32:10"}
+    meta = exif.parse(tags)
+    assert (meta["lat"], meta["lon"], meta["taken_offset_minutes"]) == (None, None, None)
+
+
+def test_an_impossible_date_or_offset_is_none():
+    for year, possible in (("0001", False), ("1799", False), ("1800", True), ("9998", True), ("9999", False)):
+        meta = exif.parse({"ExifIFD:DateTimeOriginal": f"{year}:01:01 00:00:00"})
+        assert (meta["taken_at"] is not None) == possible, year
+    tags = {"ExifIFD:DateTimeOriginal": "2026:05:14 07:32:10"}
+    assert exif.parse({**tags, "ExifIFD:OffsetTimeOriginal": "-23:59"})["taken_offset_minutes"] == -1439
+    assert exif.parse({**tags, "ExifIFD:OffsetTimeOriginal": "+24:00"})["taken_offset_minutes"] is None
+
+
 def test_unknown_values_from_manual_lenses():
     """Sony writes zeros and '----' when nothing is attached that the body can talk to."""
     meta = exif.parse({"ExifIFD:FNumber": 0, "ExifIFD:FocalLength": 0, "ExifIFD:LensModel": "----", "ExifIFD:ISO": ""})
@@ -100,7 +144,7 @@ def test_iso_with_two_values():
     assert exif.parse({"ExifIFD:ISO": "800 800"})["iso"] == 800
 
 
-# (Make, Model) -> (brand, model, shown name); tests/test_migrations.py checks migration 0013 gives the same.
+# (Make, Model) -> (brand, model, shown name)
 CAMERAS = [
     (("Canon", "Canon EOS R5"), ("Canon", "EOS R5", "Canon EOS R5")),
     (("Canon", "EOS R5"), ("Canon", "EOS R5", "Canon EOS R5")),
@@ -232,4 +276,6 @@ def test_raw_dimensions_skip_unusable_values():
         "Composite:ImageSize": "wide tall",
     }
     assert exif.raw_dimensions(junk) == (None, None)
+    for size in ("inf 100", "nan nan", "100 3000000000", "100 0.2"):
+        assert exif.raw_dimensions({"Composite:ImageSize": size}) == (None, None), size
     assert exif.raw_dimensions({**junk, "Composite:ImageSize": "4320 2880"}) == (4320, 2880)

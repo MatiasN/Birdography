@@ -177,6 +177,15 @@ describe("Catalogue", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("keeps a photo that couldn't be loaded this time in the URL, and says so", async () => {
+    const { router } = await start([makePhoto({ id: 1 })], { "GET /photos/9": { status: 502 } }, "/catalogue?photo=9");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the photo");
+    expect(router.state.location.search).toBe("?photo=9");
+    await userEvent.click(tiles()[0]); // another one opens as always
+    expect(await screen.findByRole("dialog", { name: "Photo details" })).toBeInTheDocument();
+    expect(screen.queryByText("Could not load the photo")).not.toBeInTheDocument();
+  });
+
   it("ignores a photo parameter that isn't an id", async () => {
     const { calls } = await start([makePhoto({ id: 1 })], {}, "/catalogue?photo=abc");
     await screen.findByText(/Nikon Z 5/);
@@ -321,6 +330,24 @@ describe("Catalogue filters", () => {
     await waitFor(() => expect(router.state.location.search).toBe("?species=1"));
     // The address changes just before the page is drawn again.
     await waitFor(() => expect(within(chips).getByRole("listitem")).toHaveTextContent("Grey Heron"));
+  });
+
+  it("keeps a species in the filter when its name can't be loaded this time", async () => {
+    const { calls, router } = await start(
+      [],
+      {
+        [`GET /photos?species_id=7&limit=${PAGE}&offset=0`]: { body: [makePhoto({ id: 4 })] },
+        "GET /photos/summary?species_id=7": { body: { photos: 1, species: 1 } },
+        "GET /species/7": { status: 502 },
+      },
+      "/catalogue?species=7",
+    );
+    await waitFor(() => expect(tiles()).toHaveLength(1));
+    await waitFor(() => expect(requests(calls)).toContain("GET /species/7"));
+    expect(within(screen.getByRole("list", { name: "Species in the filter" })).getAllByRole("listitem")).toHaveLength(
+      1,
+    );
+    expect(router.state.location.search).toBe("?species=7");
   });
 
   it("removes one species from the filter, keeping the open photo", async () => {

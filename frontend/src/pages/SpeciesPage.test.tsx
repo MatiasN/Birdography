@@ -127,13 +127,19 @@ describe("Species page", () => {
   });
 
   it("says when the species can't be loaded, which isn't the same", async () => {
-    open({
+    const { router } = open({
       "GET /species/4": () => {
         throw new TypeError("offline");
       },
+      "GET /species/5": { status: 502 },
+      "GET /species/x": { status: 422, body: { detail: [{ msg: "not a number" }] } },
     });
     expect(await screen.findByText("Could not load the species")).toBeInTheDocument();
     expect(screen.queryByText("No such species")).not.toBeInTheDocument();
+    await act(() => router.navigate("/species/x"));
+    expect(await screen.findByText("No such species")).toBeInTheDocument();
+    await act(() => router.navigate("/species/5"));
+    expect(await screen.findByText("Could not load the species")).toBeInTheDocument();
   });
 
   it("ignores an answer for a species the user has left", async () => {

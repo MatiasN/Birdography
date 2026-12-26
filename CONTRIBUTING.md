@@ -231,7 +231,7 @@ In `.env` or the environment. A test (`tests/test_config.py`) fails when a backe
 | `PUID`, `PGID` | 1000 | user and group the backend runs as and the photo files belong to; not 0 |
 | `API_PORT` | 8000 | port the API is published on, on `127.0.0.1`, by the development override only |
 | `TRUSTED_PROXIES` | empty | addresses or CIDRs of a reverse proxy in front of the frontend (space or comma separated), whose `X-Forwarded-For` is then trusted |
-| `CLIENT_MAX_BODY_SIZE` | `115m` | nginx request limit; keep it above `MAX_RAW_UPLOAD_MB` + `MAX_UPLOAD_MB`, since a RAW+JPEG pair is one request. A pair over it gets nginx's own 413, which the Upload tab shows as "Too large for the server's request limit" with *Separate* to send the two files one by one |
+| `CLIENT_MAX_BODY_SIZE` | `115m` | nginx limit for an upload (any other request may have 1 MB); keep it above `MAX_RAW_UPLOAD_MB` + `MAX_UPLOAD_MB`, since a RAW+JPEG pair is one request. A pair over it gets nginx's own 413, which the Upload tab shows as "Too large for the server's request limit" with *Separate* to send the two files one by one |
 | `API_URL` | `http://localhost:8000` | where `npm run dev` proxies `/api` (Vite only) |
 | `ENV_FILE` | `.env` | file the `db` and `backend` containers read their settings from; `scripts/dev.sh` points it at `.dev/config.env` |
 
@@ -413,7 +413,7 @@ python -m app.cli merge-species SOURCE_ID TARGET_ID
 ```
 
 Its photos, in every account, move to the target (a photo that has both keeps the target once), and it goes to the
-trash. Species of the list can't be merged away.
+trash. Species of the list can't be merged away. `DELETE /species/{id}` follows the same rule, and also refuses a species another account's photos show.
 
 `GET /species?q=` searches the three names, ignoring case, accents and hyphens ("garca real" finds Garça-real), and
 ranks species you have photographed first, then names starting with the text, then taxonomic order;
@@ -498,13 +498,13 @@ Run `purge-trash` periodically (cron on the host, for example). Nothing schedule
 
 Date, camera settings and GPS are read from every upload with ExifTool and the full tag set is kept in `photos.exif`. Uploads are never refused because ExifTool can't read them: the photo is stored without metadata and the backend logs a warning. To read them again, for photos uploaded while ExifTool was missing, timed out or failed on the file, or after an ExifTool upgrade:
 
-The backend keeps one ExifTool process running and sends it one call at a time (`app/exiftool.py`), because starting it takes longer than most answers. A call that takes over 20 seconds, or a crash, ends that process, and the next call starts another.
-
 ```bash
 python -m app.cli reread-metadata [--photo ID]
 ```
 
 It rewrites the metadata columns from the stored originals, and the width and height of RAW originals, keeps dates and positions the user set by hand and skips photos whose original is missing.
+
+The backend keeps one ExifTool process running and sends it one call at a time (`app/exiftool.py`), because starting it takes longer than most answers. A call that takes over 20 seconds, or a crash, ends that process, and the next call starts another.
 
 RAW width and height are the visible image, as the camera's own JPEG would be, not the sensor size with its margins: they come from `DefaultCropSize` (DNG, newer ARW), Nikon's `CropArea`, the EXIF image size, and only then ExifTool's `ImageSize`. Other formats get their dimensions from Pillow.
 
