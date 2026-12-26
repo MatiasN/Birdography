@@ -24,6 +24,16 @@ eBird has moved to the 2016 regions since (`FR-PAC`, seen on ebird.org). The res
 or divided differently on the map: Puerto Rico's municipalities (kept as one region), parts of the Bahamas, Libya
 and Azerbaijan. Once there is an eBird key (Near me), the whole list can be checked against the API.
 
+**Mixed up codes, corrected 2026-12-26.** Having the right codes doesn't mean each is on the right shape. Wikidata has a position for 3,088 of
+them, and in a few countries it was inside another region; Natural Earth's own second name for the shape (`gn_name`)
+said the same. Regions had changed places in Afghanistan (Paktia and
+Paktika), Ecuador (Napo and Tungurahua), Eritrea (four), Guyana (eight), Latvia (Sala and Salacgrīva), Russia (Moscow and
+the region around it) and Slovenia (Podčetrtek and Bistrica ob Sotli). Lachin in Azerbaijan was called Lankaran, and a
+district of Ulaanbaatar was Govisümber. Four more had only the wrong name, or one they shared: Rasinski, Tashkent
+(city), Bắc Kạn and Hưng Yên. `BY_SHAPE` and `NAMES` in the script correct them, and migration 0006 does it for existing
+installs. What is left of that comparison are islands, positions next to a border, and Iran, whose codes ISO has numbered
+anew since: eBird's in 2018 were the old ones, and those stay.
+
 ## 2. Finding a photo's region
 
 `regions.code_at(lat, lon)` (`app/regions.py`) is an SQL expression, assigned by `exif.set_point`, the one place a

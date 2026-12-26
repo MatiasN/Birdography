@@ -158,7 +158,7 @@ as Brazil many species of places few people visit; the reports alone can't tell 
 
 **Step 5, regions as built.** GADM isn't needed: the reports have eBird's own name of the region (`stateProvince`), and GBIF
 can count by it. That also keeps the reports from beaches and boats, which GADM's areas leave out (4% of Lisboa's), and
-avoids GADM's licence, which doesn't allow redistribution. Of our 3,443 regions, 2,283 have the same name there;
+avoids GADM's licence, which doesn't allow redistribution. Of our 3,441 regions, 2,283 have the same name there;
 `app/sources/ebird_regions.csv` has the names of about 920 others, matched by how they are written and where some of their
 reports are. Compared with the codes in Cornell's auk package, as in plan 0011, all but a few of the names in both agree; the
 rest are places the two divide differently. About 240 regions have no reports: eBird follows Vietnam's 34 provinces of 2025,
