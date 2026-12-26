@@ -3,10 +3,18 @@ server {
     root /usr/share/nginx/html;
     # Enough for anything but an upload, which has a location of its own.
     client_max_body_size 1m;
-    # The map loads every photo position at once (/api/photos/points); JSON compresses about 4:1.
+    # The app's script compresses about 3:1. So does the JSON of the API, about 4:1: the map loads every photo position at
+    # once (/api/photos/points).
     gzip on;
-    gzip_types application/json;
+    gzip_types application/json application/javascript text/javascript text/css image/svg+xml;
     gzip_min_length 1024;
+    gzip_comp_level 6;  # the default, 1, makes the script a sixth larger
+    gzip_vary on;
+
+    # What a file is comes from its type, never from a guess; and no other site may show the app inside a frame.
+    add_header X-Content-Type-Options nosniff always;
+    add_header Content-Security-Policy "frame-ancestors 'none'" always;
+    add_header_inherit merge;  # a location that adds a header sends these as well
 
     # Here, not in a location, so that both locations below send them.
     proxy_set_header Host $host;
@@ -24,7 +32,16 @@ server {
         proxy_pass http://backend:8000/photos;
     }
 
+    # Built files have a hash of their content in their name, so a browser never needs to ask for one again. A missing
+    # one is from before an update: 404, not the page, which would fail as a script.
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # Asked for every time (mostly answered with a 304), so that an update is seen at once.
     location / {
         try_files $uri /index.html;
+        add_header Cache-Control no-cache;
     }
 }
