@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.conftest import login, make_jpeg
+from tests.conftest import login, make_jpeg, trash_species
 
 LISBON = {"lat": 38.72, "lon": -9.14}
 
@@ -73,7 +73,7 @@ def test_only_the_users_visible_photos_and_species_count(client, heron, stork):
     upload(login("other@example.org"), heron)
     client.delete(f"/photos/{upload(client, heron)}")
     upload(client, stork)
-    client.delete(f"/species/{stork}")
+    trash_species(stork)
     assert listed(client) == []
 
 

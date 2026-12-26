@@ -43,6 +43,7 @@ class Credentials(BaseModel):
 
 
 class Registration(Credentials):
+    email: str = Field(max_length=MAX_EMAIL, pattern=r"^\S+@\S+$")
     password: str = Field(min_length=MIN_PASSWORD, max_length=MAX_PASSWORD)
 
 

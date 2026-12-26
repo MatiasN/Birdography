@@ -13,7 +13,7 @@ from sqlalchemy.orm import aliased
 from app import usual
 from app.auth import CurrentUser
 from app.config import settings
-from app.db import DB, normalize
+from app.db import DB, contains, normalize, starts_with
 from app.models import Region
 from app.photos import PhotoFilters, RegionOut, SpeciesBrief, list_photographed_species
 from app.sources import SourceError, ebird
@@ -175,17 +175,16 @@ class RegionPosition(BaseModel):
 def find_regions(db: DB, user: CurrentUser, q: str = Query(min_length=2, max_length=100)):
     """Regions of the world by their name or their country's, each with a position inside it to look around from:
     those whose name starts with `q` first, then by name. From the app's own map, so nothing is sent anywhere."""
-    text = q.strip().replace("\\", r"\\").replace("%", r"\%").replace("_", r"\_")
+    text = q.strip()
     country = aliased(Region)
-    name, country_name = normalize(Region.name), normalize(country.name)
     inside = func.ST_PointOnSurface(Region.shape)
     query = (
         select(Region, func.ST_Y(inside).label("lat"), func.ST_X(inside).label("lon"))
         .join(country, country.code == Region.country_code)
         .where(Region.shape.is_not(None))
-        .where(or_(name.like(normalize(f"%{text}%")), country_name.like(normalize(f"%{text}%"))))
-        .order_by(name.like(normalize(f"{text}%")).desc(), name.like(normalize(f"%{text}%")).desc())
-        .order_by(name, country_name)
+        .where(or_(contains(Region.name, text), contains(country.name, text)))
+        .order_by(starts_with(Region.name, text).desc(), contains(Region.name, text).desc())
+        .order_by(normalize(Region.name), normalize(country.name))
         .limit(20)
     )
     return [{"region": row.Region, "lat": round(row.lat, 2), "lon": round(row.lon, 2)} for row in db.execute(query)]

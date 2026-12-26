@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from typing import Annotated, BinaryIO, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
@@ -358,8 +358,7 @@ class PhotoFilters:
         if self.date_from:
             query = query.where(Photo.taken_at_local >= datetime.combine(self.date_from, datetime.min.time()))
         if self.date_to:
-            next_day = datetime.combine(self.date_to + timedelta(days=1), datetime.min.time())
-            query = query.where(Photo.taken_at_local < next_day)
+            query = query.where(Photo.taken_at_local <= datetime.combine(self.date_to, datetime.max.time()))
         if self.located is not None:
             query = query.where(Photo.point.is_not(None) if self.located else Photo.point.is_(None))
         if self.location_id is not None:
@@ -371,6 +370,8 @@ class PhotoFilters:
 
 
 Filters = Annotated[PhotoFilters, Depends()]
+Limit = Annotated[int, Query(ge=0, le=200)]
+Offset = Annotated[int, Query(ge=0)]
 
 
 class PointOut(BaseModel):
@@ -380,7 +381,7 @@ class PointOut(BaseModel):
 
 
 @router.get("", response_model=list[PhotoOut])
-def list_photos(db: DB, user: CurrentUser, filters: Filters, limit: int = Query(50, le=200), offset: int = 0):
+def list_photos(db: DB, user: CurrentUser, filters: Filters, limit: Limit = 50, offset: Offset = 0):
     query = filters.apply(select(Photo), user).order_by(Photo.taken_at.desc().nulls_last(), Photo.id.desc())
     return db.scalars(query.limit(limit).offset(offset)).all()
 
