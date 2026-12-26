@@ -438,19 +438,23 @@ def _newest(photo):
     return func.array_agg(aggregate_order_by(photo.id, photo.taken_at.desc().nulls_last(), photo.id.desc()))[1]
 
 
-class SpeciesCount(BaseModel):
-    species: SpeciesBrief
-    photos: int
-    cover_photo_id: int  # the newest one
+@dataclass(frozen=True)
+class Taken:
+    """The user's photos of a species."""
+
+    species: Species | None = None
+    photos: int = 0
+    cover_photo_id: int | None = None  # the newest one
     # The first and the last day it was photographed, on the camera's clock; None when no photo has a date.
-    first_day: date | None
-    last_day: date | None
+    first_day: date | None = None
+    last_day: date | None = None
 
 
-@router.get("/species", response_model=list[SpeciesCount])
-def list_photographed_species(db: DB, user: CurrentUser, filters: Filters):
-    """The species the matching photos show, in taxonomic order, with how many photos each has and when. A photo of
-    two species counts for both, so `?species_id=4` also lists the species photographed together with it."""
+NONE_TAKEN = Taken()
+
+
+def taken_by_species(db: Session, user: User, filters: PhotoFilters) -> dict[int, Taken]:
+    """The species the matching photos show, by id and in taxonomic order. A photo of two species counts for both."""
     photo = aliased(Photo, filters.apply(select(Photo), user).subquery())
     counts = (
         select(
@@ -470,16 +474,34 @@ def list_photographed_species(db: DB, user: CurrentUser, filters: Filters):
         .where(Species.deleted_at.is_(None))
         .order_by(Species.taxon_order.asc().nulls_last(), Species.scientific_name)
     )
-    return [
-        {
-            "species": row.Species,
-            "photos": row.photos,
-            "cover_photo_id": row.cover_photo_id,
-            "first_day": row.first and row.first.date(),
-            "last_day": row.last and row.last.date(),
-        }
+    return {
+        row.Species.id: Taken(
+            species=row.Species,
+            photos=row.photos,
+            cover_photo_id=row.cover_photo_id,
+            first_day=row.first and row.first.date(),
+            last_day=row.last and row.last.date(),
+        )
         for row in db.execute(query)
-    ]
+    }
+
+
+class SpeciesCount(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    species: SpeciesBrief
+    photos: int
+    cover_photo_id: int  # the newest one
+    # The first and the last day it was photographed, on the camera's clock; None when no photo has a date.
+    first_day: date | None
+    last_day: date | None
+
+
+@router.get("/species", response_model=list[SpeciesCount])
+def list_photographed_species(db: DB, user: CurrentUser, filters: Filters):
+    """The species the matching photos show, in taxonomic order, with how many photos each has and when. A photo of
+    two species counts for both, so `?species_id=4` also lists the species photographed together with it."""
+    return list(taken_by_species(db, user, filters).values())
 
 
 class PlaceOut(PlaceBrief):

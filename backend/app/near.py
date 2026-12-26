@@ -15,7 +15,7 @@ from app.auth import CurrentUser
 from app.config import settings
 from app.db import DB, contains, normalize, starts_with
 from app.models import Region
-from app.photos import PhotoFilters, RegionOut, SpeciesBrief, list_photographed_species
+from app.photos import NONE_TAKEN, PhotoFilters, RegionOut, SpeciesBrief, taken_by_species
 from app.sources import SourceError, ebird
 from app.species import by_scientific_name
 
@@ -91,18 +91,18 @@ def near(
     except SourceError as err:
         raise HTTPException(502, str(err)) from None
     species = by_scientific_name(db, [sighting.listed_name for sighting in sightings])
-    mine = {row["species"].id: row for row in list_photographed_species(db, user, PhotoFilters())}
+    mine = taken_by_species(db, user, PhotoFilters())
     found = []
     for s in sightings:
         listed = species.get(s.listed_name)
-        photographed = mine.get(listed.id) if listed else None
+        taken = mine.get(listed.id, NONE_TAKEN) if listed else NONE_TAKEN
         found.append(
             SightingOut(
                 species=NearSpecies.model_validate(listed)
                 if listed
                 else NearSpecies(id=None, scientific_name=s.scientific_name, name_en=s.name, name_pt=None),
-                photos=photographed["photos"] if photographed else 0,
-                cover_photo_id=photographed["cover_photo_id"] if photographed else None,
+                photos=taken.photos,
+                cover_photo_id=taken.cover_photo_id,
                 seen_on=s.seen_on,
                 count=s.count,
                 lat=s.lat,
@@ -143,18 +143,15 @@ def likely(
     except SourceError as err:
         raise HTTPException(502, str(err)) from None
     species = by_scientific_name(db, reports)
-    mine = {row["species"].id: row for row in list_photographed_species(db, user, PhotoFilters())}
+    mine = taken_by_species(db, user, PhotoFilters())
     top = max(reports.values(), default=0)
-    found = [
-        LikelySpecies(
-            species=species[name],
-            likely=next(level for level, least in LEVELS if count >= top * least),
-            photos=mine[species[name].id]["photos"] if species[name].id in mine else 0,
-            cover_photo_id=mine[species[name].id]["cover_photo_id"] if species[name].id in mine else None,
-        )
-        for name, count in reports.items()
-        if name in species
-    ]
+    found = []
+    for name, count in reports.items():
+        if listed := species.get(name):
+            taken = mine.get(listed.id, NONE_TAKEN)
+            level = next(level for level, least in LEVELS if count >= top * least)
+            row = LikelySpecies(species=listed, likely=level, photos=taken.photos, cover_photo_id=taken.cover_photo_id)
+            found.append(row)
     return Likely(species=found, unlisted=len(reports) - len(found))
 
 

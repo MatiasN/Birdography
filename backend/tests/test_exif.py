@@ -144,7 +144,7 @@ def test_iso_with_two_values():
     assert exif.parse({"ExifIFD:ISO": "800 800"})["iso"] == 800
 
 
-# (Make, Model) -> (brand, model, shown name); tests/test_migrations.py checks migration 0013 gives the same.
+# (Make, Model) -> (brand, model, shown name)
 CAMERAS = [
     (("Canon", "Canon EOS R5"), ("Canon", "EOS R5", "Canon EOS R5")),
     (("Canon", "EOS R5"), ("Canon", "EOS R5", "Canon EOS R5")),

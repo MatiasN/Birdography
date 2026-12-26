@@ -165,7 +165,7 @@ def _offset_minutes(value):
 
 
 # Brand names as people write them, keyed by the first word of EXIF Make (or of Model, which often starts with the
-# brand): "NIKON CORPORATION" -> Nikon. Migration 0013 holds a frozen copy for photos stored before it.
+# brand): "NIKON CORPORATION" -> Nikon.
 BRANDS = {
     "APPLE": "Apple",
     "CANON": "Canon",

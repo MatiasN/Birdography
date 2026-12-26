@@ -4,21 +4,18 @@ It needs no key. GBIF is told the area and the month, and nothing about the user
 there today: the dataset comes out once a year and ends with the year before.
 """
 
-import json
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections import Counter
 from datetime import date
 
-from app.sources import SourceError, listed_name
+from app.sources import SourceError, fetch_json, listed_name
 
 SEARCH = "https://api.gbif.org/v1/occurrence/search"
 DATASET = "4fa7b334-ce0d-4e88-aaae-2e0c138d049e"
 ATTRIBUTION = "eBird Observation Dataset, Cornell Lab of Ornithology, via GBIF (doi.org/10.15468/aomfnb), CC BY 4.0"
 YEARS = 10
 PAGE = 1000  # the most names GBIF puts in one answer
-TIMEOUT = 20  # seconds
+SAYS = {429: "GBIF is getting too many requests right now. Try again in a while"}
 
 
 def around(lat: float, lon: float, radius_km: int, month: int) -> dict[str, int]:
@@ -47,7 +44,7 @@ def _species(**area) -> dict[str, int]:
     found: Counter[str] = Counter()
     try:
         while True:
-            page = _get(f"{SEARCH}?{urllib.parse.urlencode(query)}")["facets"][0]["counts"]
+            page = fetch_json("GBIF", f"{SEARCH}?{urllib.parse.urlencode(query)}", says=SAYS)["facets"][0]["counts"]
             for row in page:
                 found[listed_name(row["name"])] += row["count"]  # two of eBird's species can be one
             if len(page) < PAGE:
@@ -55,16 +52,3 @@ def _species(**area) -> dict[str, int]:
             query["facetOffset"] = query.get("facetOffset", 0) + PAGE
     except (IndexError, KeyError, TypeError, ValueError) as err:
         raise SourceError("GBIF sent an answer Birdography doesn't understand") from err
-
-
-def _get(url: str):
-    request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "Birdography"})
-    try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-            return json.load(response)
-    except urllib.error.HTTPError as err:
-        if err.code == 429:
-            raise SourceError("GBIF is getting too many requests right now. Try again in a while") from err
-        raise SourceError(f"GBIF answered with an error ({err.code}). Try again in a while") from err
-    except (urllib.error.URLError, TimeoutError) as err:
-        raise SourceError("GBIF can't be reached right now. Try again in a while") from err
