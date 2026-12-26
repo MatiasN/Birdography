@@ -87,6 +87,14 @@ def test_metadata_groups_and_numeric_values(tmp_path):
     assert tags["GPS:GPSLongitudeRef"] == "W"
 
 
+def test_an_infinite_number_stays_a_text(tmp_path):
+    file = tmp_path / "upload"
+    file.write_bytes(make_jpeg(camera="1e999"))
+    assert exiftool.metadata(file)["IFD0:Model"] == "1e999"
+    file.write_bytes(make_jpeg(camera="1.5"))
+    assert exiftool.metadata(file)["IFD0:Model"] == 1.5
+
+
 def test_failures_become_exiftool_errors(monkeypatch, tmp_path):
     with pytest.raises(exiftool.ExifToolError, match="File not found"):
         exiftool.file_type(tmp_path / "does-not-exist")

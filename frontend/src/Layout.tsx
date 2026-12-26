@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router-dom";
 import AccountMenu from "@/components/AccountMenu";
+import Problem from "@/components/Problem";
 import UploadsProvider from "@/components/UploadsProvider";
 import { inProgress, useUploads } from "@/hooks/useUploads";
 import type { LayoutContext } from "@/hooks/useLayout";
 import { cn } from "cn";
-import { api, send, SESSION_EXPIRED, type User } from "@/api";
+import { api, ApiError, send, SESSION_EXPIRED, type User } from "@/api";
 import { NameLanguageContext } from "@/hooks/useSpeciesNames";
 import { pageTitle, TABS } from "@/nav";
 
@@ -119,6 +120,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [user, setUser] = useState<User>();
+  const [failed, setFailed] = useState(false);
 
   const toLogin = useCallback(() => {
     const next = encodeURIComponent(location.pathname + location.search);
@@ -131,9 +133,13 @@ export default function Layout() {
     return () => window.removeEventListener(SESSION_EXPIRED, toLogin);
   }, [toLogin]);
 
-  useEffect(() => {
-    api<User>("/auth/me").then(setUser, () => undefined); // a 401 fires SESSION_EXPIRED
+  const load = useCallback(() => {
+    api<User>("/auth/me").then(setUser, (problem) => {
+      // A 401 fires SESSION_EXPIRED; anything else says nothing about the session.
+      if (!(problem instanceof ApiError && problem.status === 401)) setFailed(true);
+    });
   }, []);
+  useEffect(load, [load]);
 
   // Check again when the session is due to end, so an idle tab returns to the login page instead of sitting on
   // stale data. An active session was renewed meanwhile: the fresh expires_at just re-arms the timer.
@@ -149,7 +155,18 @@ export default function Layout() {
     await navigate("/login");
   }, [navigate]);
 
-  if (!user) return null;
+  function retry() {
+    setFailed(false);
+    load();
+  }
+
+  if (!user) {
+    return failed ? (
+      <Problem title="Birdography can't be reached" action="Try again" onAction={retry}>
+        The server may be restarting, or this device has no connection.
+      </Problem>
+    ) : null;
+  }
 
   const onLogout = () => void logout();
   return (

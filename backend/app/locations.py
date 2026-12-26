@@ -9,7 +9,7 @@ from app import places
 from app.auth import CurrentUser
 from app.db import DB, visible_or_404
 from app.models import Location
-from app.photos import PlaceOut
+from app.shapes import PlaceOut
 
 router = APIRouter(prefix="/locations", tags=["locations"])
 NOT_FOUND = "Location not found"

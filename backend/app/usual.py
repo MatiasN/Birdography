@@ -28,6 +28,7 @@ def _kept(db: Session, area: str, ask: Callable[[], dict[str, int]]) -> dict[str
     when GBIF can't answer. Raises `SourceError` when there is none at all."""
     known = db.get(AreaSpecies, area)
     if known is None or known.fetched_at < datetime.now(UTC) - KEEP:
+        db.commit()  # gives the connection back while GBIF thinks
         try:
             reports = ask()
         except SourceError:

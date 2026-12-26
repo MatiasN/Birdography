@@ -13,9 +13,10 @@ from sqlalchemy.orm import aliased
 from app import usual
 from app.auth import CurrentUser
 from app.config import settings
-from app.db import DB, normalize
+from app.db import DB, contains, normalize, starts_with
 from app.models import Region
-from app.photos import PhotoFilters, RegionOut, SpeciesBrief, list_photographed_species
+from app.photos import NONE_TAKEN, PhotoFilters, taken_by_species
+from app.shapes import RegionOut, SpeciesBrief
 from app.sources import SourceError, ebird
 from app.species import by_scientific_name
 
@@ -85,23 +86,24 @@ def near(
     the position to two decimals (about a kilometre) and nothing about the user."""
     if (source := live_source()) is None:
         raise HTTPException(503, "This server has no source of live sightings")
+    db.commit()  # gives the connection back while eBird thinks
     try:
         sightings = source.recent(lat, lon, radius, days)
     except SourceError as err:
         raise HTTPException(502, str(err)) from None
     species = by_scientific_name(db, [sighting.listed_name for sighting in sightings])
-    mine = {row["species"].id: row for row in list_photographed_species(db, user, PhotoFilters())}
+    mine = taken_by_species(db, user, PhotoFilters())
     found = []
     for s in sightings:
         listed = species.get(s.listed_name)
-        photographed = mine.get(listed.id) if listed else None
+        taken = mine.get(listed.id, NONE_TAKEN) if listed else NONE_TAKEN
         found.append(
             SightingOut(
                 species=NearSpecies.model_validate(listed)
                 if listed
                 else NearSpecies(id=None, scientific_name=s.scientific_name, name_en=s.name, name_pt=None),
-                photos=photographed["photos"] if photographed else 0,
-                cover_photo_id=photographed["cover_photo_id"] if photographed else None,
+                photos=taken.photos,
+                cover_photo_id=taken.cover_photo_id,
                 seen_on=s.seen_on,
                 count=s.count,
                 lat=s.lat,
@@ -142,18 +144,15 @@ def likely(
     except SourceError as err:
         raise HTTPException(502, str(err)) from None
     species = by_scientific_name(db, reports)
-    mine = {row["species"].id: row for row in list_photographed_species(db, user, PhotoFilters())}
+    mine = taken_by_species(db, user, PhotoFilters())
     top = max(reports.values(), default=0)
-    found = [
-        LikelySpecies(
-            species=species[name],
-            likely=next(level for level, least in LEVELS if count >= top * least),
-            photos=mine[species[name].id]["photos"] if species[name].id in mine else 0,
-            cover_photo_id=mine[species[name].id]["cover_photo_id"] if species[name].id in mine else None,
-        )
-        for name, count in reports.items()
-        if name in species
-    ]
+    found = []
+    for name, count in reports.items():
+        if listed := species.get(name):
+            taken = mine.get(listed.id, NONE_TAKEN)
+            level = next(level for level, least in LEVELS if count >= top * least)
+            row = LikelySpecies(species=listed, likely=level, photos=taken.photos, cover_photo_id=taken.cover_photo_id)
+            found.append(row)
     return Likely(species=found, unlisted=len(reports) - len(found))
 
 
@@ -174,17 +173,16 @@ class RegionPosition(BaseModel):
 def find_regions(db: DB, user: CurrentUser, q: str = Query(min_length=2, max_length=100)):
     """Regions of the world by their name or their country's, each with a position inside it to look around from:
     those whose name starts with `q` first, then by name. From the app's own map, so nothing is sent anywhere."""
-    text = q.strip().replace("\\", r"\\").replace("%", r"\%").replace("_", r"\_")
+    text = q.strip()
     country = aliased(Region)
-    name, country_name = normalize(Region.name), normalize(country.name)
     inside = func.ST_PointOnSurface(Region.shape)
     query = (
         select(Region, func.ST_Y(inside).label("lat"), func.ST_X(inside).label("lon"))
         .join(country, country.code == Region.country_code)
         .where(Region.shape.is_not(None))
-        .where(or_(name.like(normalize(f"%{text}%")), country_name.like(normalize(f"%{text}%"))))
-        .order_by(name.like(normalize(f"{text}%")).desc(), name.like(normalize(f"%{text}%")).desc())
-        .order_by(name, country_name)
+        .where(or_(contains(Region.name, text), contains(country.name, text)))
+        .order_by(starts_with(Region.name, text).desc(), contains(Region.name, text).desc())
+        .order_by(normalize(Region.name), normalize(country.name))
         .limit(20)
     )
     return [{"region": row.Region, "lat": round(row.lat, 2), "lon": round(row.lon, 2)} for row in db.execute(query)]

@@ -119,6 +119,27 @@ def test_dimensions_of_a_non_image(tmp_path):
     assert derivatives.dimensions(file) == (None, None)
 
 
+def test_a_decoder_may_fail_in_any_way(client, monkeypatch, caplog):
+    """Decoders raise SyntaxError, TypeError, struct.error and others on damaged files; the upload is kept."""
+
+    def damaged(*_):
+        raise SyntaxError("broken PNG file")
+
+    data = make_jpeg()
+    monkeypatch.setattr(Image, "open", damaged)
+    (file,) = upload(client, data)["files"]
+    assert (file["kind"], file["width"], file["height"]) == ("original", None, None)
+    assert "cannot derive JPEG: broken PNG file" in caplog.text
+
+
+def test_a_picture_too_large_to_decode_is_kept_without_a_thumbnail(client, monkeypatch):
+    assert 2 * Image.MAX_IMAGE_PIXELS == 200_000_000  # Pillow refuses from twice its limit on
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
+    small, large = (upload(client, make_image("PNG", size=(20, height))) for height in (10, 11))
+    assert [file["kind"] for file in small["files"]] == ["original", "thumbnail"]
+    assert [file["kind"] for file in large["files"]] == ["original"]
+
+
 def test_grayscale_source_becomes_rgb_thumbnail(client):
     photo = upload(client, make_image("JPEG", mode="L"))
     thumbnail = client.get(f"/photos/{photo['id']}/file", params={"kind": "thumbnail"})

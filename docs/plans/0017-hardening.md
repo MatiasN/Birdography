@@ -1,6 +1,6 @@
 # Plan 0017: Hardening before Phase 3 continues
 
-Status: approved when merged · Roadmap: [Phase 2.5](../../ROADMAP.md#phase-25-hardening) · Date: 2026-12-26
+Status: approved, all steps built (in one pull request) · Roadmap: [Phase 2.5](../../ROADMAP.md#phase-25-hardening) · Date: 2026-12-26
 
 A review of all the code: security, robustness, speed, repeated and dead code. Only what was confirmed is here: each
 problem was reproduced against a real database, server or browser build, or measured, unless it says "by reading".

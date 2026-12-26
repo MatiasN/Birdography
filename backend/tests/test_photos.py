@@ -34,6 +34,39 @@ def test_upload_reads_exif(client):
     assert photo["focal_length_mm"] == pytest.approx(600)
 
 
+USUAL = {"iso": 800, "exposure": (1, 500), "fnumber": (28, 5), "focal_length": (600, 1)}
+
+
+@pytest.mark.exiftool
+@pytest.mark.parametrize(
+    "odd",
+    [
+        {"settings": USUAL | {"exposure": (20_000, 1)}},
+        {"settings": USUAL | {"fnumber": (4_000_000, 1), "focal_length": (4_000_000, 1)}},
+        {"camera": "x" * 300},
+        {"camera": "1e999"},  # ExifTool gives it as a number, and JSON has no infinity
+        {"taken_at": "2026:05:14 07:32:10", "offset": "+99:00"},
+        {"taken_at": "0001:01:01 00:00:00", "offset": "+05:00"},
+        {"taken_at": "9999:12:31 23:59:59", "offset": "-05:00"},
+        {"taken_at": "0001:01:01 00:00:00", "lat": 38.7, "lon": 120.0},
+        {"lat": 95.0, "lon": 200.0},
+    ],
+)
+def test_odd_metadata_never_fails_an_upload_or_the_list(client, odd):
+    uploaded = upload(client, make_jpeg(**odd))
+    assert uploaded.status_code == 201
+    assert client.get("/photos").json() == [uploaded.json()]
+
+
+@pytest.mark.parametrize(
+    "date", ["0001-01-01T00:00:00+05:00", "1799-12-31T23:59:59", "9999-12-31T23:59:59-05:00", "0001-01-01T00:00:00"]
+)
+def test_an_impossible_date_is_refused(client, date):
+    photo = upload(client).json()
+    assert client.patch(f"/photos/{photo['id']}", json={"taken_at_local": date}).status_code == 422
+    assert client.get("/photos").json() == [photo]
+
+
 def test_upload_without_exiftool_keeps_the_photo(client, monkeypatch, tmp_path, caplog):
     """Metadata is lost, not the upload; `reread-metadata` fills it in once ExifTool is installed."""
     monkeypatch.setattr(settings, "exiftool_path", str(tmp_path / "missing-exiftool"))

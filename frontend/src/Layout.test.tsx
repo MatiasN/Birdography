@@ -87,6 +87,24 @@ describe("Layout", () => {
     expect(router.state.location.search).toBe("?expired=1&next=%2F");
   });
 
+  it("says when the server can't be reached, and tries again", async () => {
+    const routes: Routes = { "GET /auth/me": { status: 502 } };
+    mockApi(routes);
+    const router = renderLayout("/map");
+    expect(await screen.findByRole("heading", { name: "Birdography can't be reached" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/map"); // not a session that ended
+
+    routes["GET /auth/me"] = () => {
+      throw new TypeError("offline");
+    };
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Birdography can't be reached" })).toBeInTheDocument();
+
+    routes["GET /auth/me"] = { body: me() };
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Map page")).toBeInTheDocument();
+  });
+
   it("returns to the login page when any request answers 401, remembering where the user was", async () => {
     mockApi({ "GET /auth/me": { body: me() } });
     const router = renderLayout();

@@ -7,7 +7,8 @@ from app import usual
 from app.auth import CurrentUser
 from app.db import DB
 from app.models import Region
-from app.photos import PhotoFilters, RegionOut, SpeciesBrief, list_photographed_species
+from app.photos import NONE_TAKEN, PhotoFilters, taken_by_species
+from app.shapes import RegionOut, SpeciesBrief
 from app.sources import SourceError
 from app.species import by_scientific_name
 
@@ -48,19 +49,15 @@ def checklist(region: str, db: DB, user: CurrentUser):
         raise HTTPException(502, str(err)) from None
     listed = by_scientific_name(db, reports)
     rare = min(sum(reports.values()) * RARE_SHARE, RARE_REPORTS)
-    mine = {row["species"].id: row for row in list_photographed_species(db, user, PhotoFilters(region=country.code))}
+    mine = taken_by_species(db, user, PhotoFilters(region=country.code))
     # Those photographed first, as rarities; a report of the species then says better
-    found = {row["species"].id: (row["species"], True) for row in mine.values()}
+    found = {species_id: (taken.species, True) for species_id, taken in mine.items()}
     found |= {species.id: (species, reports[name] < rare) for name, species in listed.items()}
-    rows = [
-        ChecklistSpecies(
-            species=species,
-            rare=is_rare,
-            photos=mine[species.id]["photos"] if species.id in mine else 0,
-            cover_photo_id=mine[species.id]["cover_photo_id"] if species.id in mine else None,
-        )
-        for species, is_rare in found.values()
-    ]
+    rows = []
+    for species, is_rare in found.values():
+        taken = mine.get(species.id, NONE_TAKEN)
+        row = ChecklistSpecies(species=species, rare=is_rare, photos=taken.photos, cover_photo_id=taken.cover_photo_id)
+        rows.append(row)
     # In taxonomic order, those without a place in it last
     rows.sort(key=lambda row: (row.species.taxon_order is None, row.species.taxon_order, row.species.scientific_name))
     return Checklist(region=country, species=rows, unlisted=len(reports) - len(listed))

@@ -1,6 +1,7 @@
 """The usual species of an area, from GBIF (plan 0016 step 2). GBIF itself is never called."""
 
 import csv
+import http.client
 import io
 import json
 import urllib.error
@@ -92,6 +93,9 @@ def test_the_table_of_names_fits_the_species_list():
         (urllib.error.HTTPError("https://api.gbif.org", 503, "Unavailable", {}, None), r"an error \(503\)"),
         (urllib.error.URLError("no route"), "can't be reached"),
         (TimeoutError(), "can't be reached"),
+        (ConnectionResetError(), "can't be reached"),
+        (http.client.RemoteDisconnected(), "can't be reached"),
+        (http.client.IncompleteRead(b"{"), "can't be reached"),
     ],
 )
 def test_gbif_cannot_answer(api, error, message):

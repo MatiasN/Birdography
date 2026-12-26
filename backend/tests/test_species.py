@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.db import engine
 from app.models import Photo, Species
-from tests.conftest import login, make_jpeg
+from tests.conftest import login, make_jpeg, trash_species
 from tests.test_catalogue_api import upload
 
 HERON = {
@@ -14,6 +14,7 @@ HERON = {
     "ebird_code": "gryher1",
     "taxon_order": 1063.0,
 }
+BY_HAND = {"scientific_name": "Avis mea", "name_en": "My bird"}
 
 
 def test_create_and_get(client):
@@ -55,8 +56,27 @@ def test_missing_species(client):
     assert client.get("/species/999").status_code == 404
 
 
+def test_only_a_species_added_by_hand_can_be_deleted(client):
+    for fields in ({"ebird_code": "gryher1"}, {"taxon_order": 1}):
+        listed = client.post("/species", json={**BY_HAND, "scientific_name": str(fields), **fields}).json()
+        answer = client.delete(f"/species/{listed['id']}")
+        assert answer.status_code == 400 and "added by hand" in answer.json()["detail"]
+        assert client.get(f"/species/{listed['id']}").status_code == 200
+
+
+def test_a_species_in_someone_elses_photos_stays(client):
+    species = client.post("/species", json=BY_HAND).json()["id"]
+    other = login("other@example.com")
+    upload(client, species_ids=[species])
+    theirs = upload(other, species_ids=[species]).json()["id"]
+    assert client.delete(f"/species/{species}").status_code == 409
+    assert species_of(other.get(f"/photos/{theirs}").json()) == [species]
+    other.delete(f"/photos/{theirs}")
+    assert client.delete(f"/species/{species}").status_code == 204
+
+
 def test_delete_hides_species_and_unlinks_photos(client):
-    species = client.post("/species", json=HERON).json()
+    species = client.post("/species", json=BY_HAND).json()
     photo = client.post("/photos", files={"file": ("bird.jpg", make_jpeg(), "image/jpeg")}).json()
     client.patch(f"/photos/{photo['id']}", json={"species_ids": [species["id"]]})
 
@@ -76,9 +96,9 @@ def test_existing_species_is_named_in_the_409(client):
 
 
 def test_a_trashed_species_blocks_its_name_without_being_offered(client):
-    heron = client.post("/species", json=HERON).json()
-    client.delete(f"/species/{heron['id']}")
-    response = client.post("/species", json=HERON)
+    species = client.post("/species", json=BY_HAND).json()
+    client.delete(f"/species/{species['id']}").raise_for_status()
+    response = client.post("/species", json=BY_HAND)
     assert response.status_code == 409 and "species_id" not in response.json()
 
 
@@ -195,7 +215,8 @@ def test_search_ignores_hyphens_and_wildcards(client):
     add_all(client)
     assert search(client, q="garca real") == ["Ardea cinerea"]
     assert search(client, q="pisco de peito") == ["Erithacus rubecula"]
-    assert search(client, q="%") == [] and search(client, q="_") == []
+    for wildcard in ("%", "_", "\\", "\\ardea"):
+        assert search(client, q=wildcard) == [], wildcard
     assert len(search(client, q="  ")) == len(ROBINS)  # blank: no filter
 
 
@@ -239,5 +260,5 @@ def test_merge_refuses_what_it_cannot_do(client):
     assert client.post(f"/species/{mine}/merge-into/{mine}").status_code == 400
     answer = client.post(f"/species/{coded_id}/merge-into/{ebird}")
     assert answer.status_code == 400 and "added by hand" in answer.json()["detail"]
-    client.delete(f"/species/{ebird}")
+    trash_species(ebird)
     assert client.post(f"/species/{mine}/merge-into/{ebird}").status_code == 404

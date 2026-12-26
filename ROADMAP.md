@@ -61,15 +61,15 @@ Turn the catalog into a field guide.
 
 ## Phase 2.5: Hardening
 
-Fixes from a review of all the code on 2026-12-26, to do before Phase 3 goes on. One pull request each, in this order; what each one covers, and how it was confirmed, is in [plan 0017](docs/plans/0017-hardening.md).
+Fixes from a review of all the code on 2026-12-26, to do before Phase 3 goes on; what each one covers, and how it was confirmed, is in [plan 0017](docs/plans/0017-hardening.md).
 
-- [ ] The server stays up: slow downloads and slow answers from GBIF no longer hold database connections, login emails have a length limit, and login takes as long for an unknown email as for a known one (step 1)
-- [ ] An odd file never fails an upload, nor breaks the photo list: metadata out of range, impossible dates, damaged and very large pictures (step 2)
-- [ ] Wrong requests get a clear 4xx answer instead of a 500, and an account can't delete species others use (step 3)
-- [ ] GBIF or eBird dropping the connection is handled like any other failure, and Near me and the checklists share the code for "your photos of each species" (step 4)
-- [ ] The app's files are compressed (537 kB of JavaScript becomes 172) and kept by browsers, and a missing one answers 404 (step 5)
-- [ ] Pages say when something failed, instead of staying blank or claiming that a species is gone (step 6)
-- [ ] `photos.py` split: storing an upload in a file of its own (step 7)
+- [x] The server stays up: slow downloads and slow answers from GBIF no longer hold database connections, login emails have a length limit, and login takes as long for an unknown email as for a known one (step 1)
+- [x] An odd file never fails an upload, nor breaks the photo list: metadata out of range, impossible dates, damaged and very large pictures (step 2)
+- [x] Wrong requests get a clear 4xx answer instead of a 500, and an account can't delete species others use (step 3)
+- [x] GBIF or eBird dropping the connection is handled like any other failure, and Near me and the checklists share the code for "your photos of each species" (step 4)
+- [x] The app's files are compressed (537 kB of JavaScript becomes 172) and kept by browsers, and a missing one answers 404 (step 5)
+- [x] Pages say when something failed, instead of staying blank or claiming that a species is gone (step 6)
+- [x] `photos.py` split: storing an upload in a file of its own (step 7)
 
 ## Phase 3: Gap tracking
 

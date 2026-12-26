@@ -3,6 +3,7 @@ import itertools
 import os
 import shutil
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 os.environ["POSTGRES_DB"] = os.environ.get("TEST_POSTGRES_DB", "birdography_test")
@@ -23,6 +24,7 @@ from app.auth import create_user  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import Species  # noqa: E402
 
 TABLES = "photo_species, photo_files, photos, locations, species, area_species, users"
 RAW_DIR = Path(__file__).parent / "fixtures" / "raw"
@@ -85,6 +87,13 @@ def login(email: str, password: str = "secret") -> TestClient:
     client = TestClient(app)
     client.post("/auth/login", json={"email": email, "password": password}).raise_for_status()
     return client
+
+
+def trash_species(species_id: int) -> None:
+    """Put a species of the list in the trash, which the API refuses."""
+    with Session(engine) as db:
+        db.get(Species, species_id).deleted_at = datetime.now(UTC)
+        db.commit()
 
 
 @pytest.fixture
