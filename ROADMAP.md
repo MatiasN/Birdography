@@ -93,7 +93,7 @@ Make it fast and useful in the field.
 
 Improvements without a phase, to pick up between features. They come from a review of the stack on 2026-12-25, which looked at moving to another language (Rust, Go) and found that these small changes give most of the benefit. The timings are from a small two-core machine.
 
-- [ ] Keep one ExifTool process running (`-stay_open`) instead of starting one per call: uploading a RAW starts it four times, 1.6 of its 1.7 seconds; a call to a running one takes 40 to 75 ms instead of about 390
+- [x] Keep one ExifTool process running (`-stay_open`) instead of starting one per call: a RAW upload, preview and thumbnail included, takes 130 to 200 ms instead of 575 to 750 (sample files, on a desktop PC)
 - [x] Faster thumbnails: the JPEG decoder reads large photos at a reduced size
 - [ ] Type checking in CI for the backend (mypy or ty), after fixing what it finds: 24 reports from mypy on a first run, not looked at yet
 - [ ] Reproducible builds: Docker base images pinned by digest and kept up to date by Dependabot

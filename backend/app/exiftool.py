@@ -1,15 +1,25 @@
 """Thin wrapper around the ExifTool command line.
 
 Used for what Pillow cannot do: tell TIFF-based RAW formats apart, pull the embedded JPEG out of a RAW file,
-and read metadata from every supported format (`app.exif` builds on `metadata`). One process per call; a
-persistent `-stay_open` process is a later optimisation if uploads ever queue up.
+and read metadata from every supported format (`app.exif` builds on `metadata`).
+
+Starting ExifTool takes far longer than most of its answers, so one process (`-stay_open`) is started at the first
+call and answers them all, one at a time. A call that fails halfway (timeout, crash) ends it; the next starts another.
 """
 
+import atexit
 import base64
+import contextlib
 import functools
 import json
 import logging
+import os
+import re
+import secrets
+import selectors
 import subprocess
+import threading
+import time
 from pathlib import Path
 
 from app.config import settings
@@ -18,7 +28,15 @@ TIMEOUT = 20
 # Embedded JPEGs found in RAW files, best first. ThumbnailImage is tiny (~160 px) and only a last resort.
 PREVIEW_TAGS = ("JpgFromRaw", "PreviewImage", "OtherImage", "ThumbnailImage")
 
+# What the running process, which reads one argument per line, would drop or change: line breaks, an empty line, leading
+# white space, a comment (`#`), white space around the `=` of an option.
+UNSAFE_ARGUMENT = re.compile(r"\Z|[\s#]|-.*\s|.*[\r\n\0]", re.DOTALL)
+# File names it would take for options (ExifTool also accepts U+2212, the minus sign).
+DASHES = ("-", "\u2212")
+
 log = logging.getLogger(__name__)
+_lock = threading.RLock()
+_process: subprocess.Popen | None = None
 
 
 class ExifToolError(RuntimeError):
@@ -89,10 +107,30 @@ def _without_nul(value):
     return value.replace("\x00", "") if isinstance(value, str) else value
 
 
+def stop() -> None:
+    """End the running process, if any, once its current call is done. The next call starts another."""
+    global _process
+    with _lock:
+        if _process:
+            with _process:  # closes the pipes and waits, so no zombie stays behind
+                _process.kill()
+            _process = None
+
+
+# For the CLI. The server calls `stop` itself: uvicorn ends by signal, which skips atexit. If Python is killed, ExifTool
+# sees its input close and exits.
+atexit.register(stop)
+
+
 def _run(*args: str) -> bytes:
     cmd = [settings.exiftool_path, *args]
+    options, files = (args[: args.index("--")], args[args.index("--") + 1 :]) if "--" in args else (args, ())
     try:
-        result = subprocess.run(cmd, capture_output=True, timeout=TIMEOUT, check=False)
+        if any(map(UNSAFE_ARGUMENT.match, args)) or any(name.startswith(DASHES) for name in files):
+            result = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=TIMEOUT, check=False)
+        else:
+            # Without the `--`: after it, the running process would take `-execute` for a file name and wait forever.
+            result = _ask(*options, *files)
     except FileNotFoundError:
         raise ExifToolError(f"{settings.exiftool_path!r} not found") from None
     except subprocess.TimeoutExpired:
@@ -100,3 +138,48 @@ def _run(*args: str) -> bytes:
     if result.returncode != 0:
         raise ExifToolError(result.stderr.decode(errors="replace").strip() or f"exit code {result.returncode}")
     return result.stdout
+
+
+def _ask(*args: str) -> subprocess.CompletedProcess:
+    """`subprocess.run` for the running process, started here if there is none. One call at a time."""
+    global _process
+    with _lock:
+        path = settings.exiftool_path
+        if _process and (_process.args[0] != path or _process.poll() is not None):
+            stop()
+        try:
+            if not _process:
+                cmd = [path, "-stay_open", "True", "-@", "-"]
+                pipe = subprocess.PIPE
+                _process = subprocess.Popen(cmd, stdin=pipe, stdout=pipe, stderr=pipe, bufsize=0)
+            return _exchange(_process, args)
+        except BaseException:
+            stop()  # the rest of this answer must not reach the next call
+            raise
+
+
+def _exchange(process: subprocess.Popen, args: tuple[str, ...]) -> subprocess.CompletedProcess:
+    # Both outputs end with a marker no file can contain, being random; the exit code comes before it on stderr.
+    number = secrets.randbelow(10**18)
+    end = f"{{ready{number}}}\n".encode()
+    lines = ("-echo4", f"status ${{status}}{{ready{number}}}", *args, f"-execute{number}", "")
+    deadline = time.monotonic() + TIMEOUT
+    with contextlib.suppress(BrokenPipeError):  # it just died: reading says so, and why
+        process.stdin.write(os.fsencode("\n".join(lines)))
+    out, err = bytearray(), bytearray()
+    with selectors.DefaultSelector() as pipes:
+        pipes.register(process.stdout, selectors.EVENT_READ, out)
+        pipes.register(process.stderr, selectors.EVENT_READ, err)
+        while not (out.endswith(end) and err.endswith(end)):
+            if not pipes.get_map():
+                raise ExifToolError(err.decode(errors="replace").strip() or "ended unexpectedly")
+            ready = pipes.select(deadline - time.monotonic())
+            if not ready:
+                raise subprocess.TimeoutExpired(process.args, TIMEOUT)
+            for key, _ in ready:
+                chunk = os.read(key.fd, 65536)
+                key.data.extend(chunk)
+                if not chunk:
+                    pipes.unregister(key.fileobj)
+    message, _, status = err.removesuffix(end).rpartition(b"status ")
+    return subprocess.CompletedProcess(args, int(status), bytes(out.removesuffix(end)), bytes(message))
