@@ -1,14 +1,19 @@
 import { BirdIcon, SearchXIcon, UploadIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import ChecklistView from "@/components/ChecklistView";
 import { CARD_GRID } from "@/components/CoverCard";
 import EmptyState from "@/components/EmptyState";
 import ErrorAlert from "@/components/ErrorAlert";
+import RegionPicker from "@/components/RegionPicker";
 import SearchBox from "@/components/SearchBox";
 import Segmented, { type SegmentedOption } from "@/components/Segmented";
 import SpeciesCard from "@/components/SpeciesCard";
 import { Button } from "@/components/ui/button";
 import { api, plural, type SpeciesCount } from "@/api";
+import { useAnswer } from "@/hooks/useAnswer";
+import type { Checklist } from "@/lib/checklist";
+import { readShow } from "@/lib/near";
 import { matchesText } from "@/lib/text";
 
 type Order = "taxonomic" | "recent" | "photos";
@@ -29,8 +34,8 @@ function sorted(list: SpeciesCount[], order: Order): SpeciesCount[] {
   return list;
 }
 
-/** The Species tab: every species the user has photographed, each leading to its page (plan 0012). */
-export default function SpeciesList() {
+/** Every species the user has photographed, each leading to its page (plan 0012). */
+function Everywhere() {
   const [list, setList] = useState<SpeciesCount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -46,16 +51,10 @@ export default function SpeciesList() {
   );
 
   return (
-    <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 xl:p-8">
-      <div className="hidden items-center gap-3 md:flex">
-        <h1 className="text-2xl font-semibold tracking-tight">Species</h1>
-        {list && (
-          <span className="text-sm text-muted-foreground">
-            {plural(list.length, "species", "species")} photographed
-          </span>
-        )}
-      </div>
-
+    <>
+      {list && list.length > 0 && (
+        <p className="text-sm text-muted-foreground">{plural(list.length, "species", "species")} photographed</p>
+      )}
       <ErrorAlert message={error} />
 
       {list?.length === 0 && (
@@ -102,6 +101,40 @@ export default function SpeciesList() {
           <SpeciesCard key={entry.species.id} entry={entry} />
         ))}
       </div>
+    </>
+  );
+}
+
+/**
+ * The Species tab: the species photographed anywhere, or the checklist of a region (plan 0016 §6), kept in the URL:
+ * `?region=PT-11&show=missing`.
+ */
+export default function SpeciesList() {
+  const [params, setParams] = useSearchParams();
+  const region = params.get("region") || null;
+  const show = readShow(params);
+  const answer = useAnswer<Checklist>(region && `/checklists/${encodeURIComponent(region)}`);
+
+  return (
+    <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 xl:p-8">
+      <div className="flex items-center gap-3">
+        <h1 className="hidden text-2xl font-semibold tracking-tight md:block">Species</h1>
+        <RegionPicker
+          region={region}
+          known={answer?.data?.region ?? null}
+          onPick={(picked) => setParams(picked === null ? {} : { ...Object.fromEntries(params), region: picked })}
+        />
+      </div>
+      {region === null ? (
+        <Everywhere />
+      ) : (
+        <ChecklistView
+          key={region}
+          answer={answer}
+          show={show}
+          onShow={(next) => setParams(next === "all" ? { region } : { region, show: next })}
+        />
+      )}
     </div>
   );
 }

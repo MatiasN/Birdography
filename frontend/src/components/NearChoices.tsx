@@ -40,6 +40,8 @@ export function Distance({ near, set }: Choosing) {
   );
 }
 
-export function Showing({ near, set }: Choosing) {
+type ChoosingShow = { near: Pick<Near, "show">; set: (changes: { show: Show }) => void };
+
+export function Showing({ near, set }: ChoosingShow) {
   return <Segmented label="Show" options={SHOW} value={near.show} onChange={(show) => set({ show })} />;
 }
