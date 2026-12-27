@@ -46,6 +46,7 @@ def api(monkeypatch):
 
     class Api:
         rows: object = [HERON, SWAMPHEN]
+        spots = {}  # by species code, for the question about one species
         error = None
         requests = []
 
@@ -53,7 +54,8 @@ def api(monkeypatch):
             self.requests.append(request)
             if self.error:
                 raise self.error
-            return io.BytesIO(json.dumps(self.rows).encode())
+            code = urlsplit(request.full_url).path.partition("/recent/")[2]
+            return io.BytesIO(json.dumps(self.spots[code] if code else self.rows).encode())
 
     api = Api()
     api.requests = []
@@ -164,6 +166,54 @@ def test_answers_are_kept_and_shared_nearby(client, api):
     assert len(api.requests) == 1
     client.get("/near", params=FARO | {"days": 7})
     assert len(api.requests) == 2
+
+
+def nearest(client, species, **changes):
+    return client.get("/near/nearest", params=FARO | {"species_id": species} | changes)
+
+
+def test_the_nearest_spot_of_a_species(client, api):
+    heron = add(client, "Ardea cinerea", "Grey Heron")
+    photo = upload(client, heron)
+    close = HERON | {"locId": "L2", "locName": "Quinta", "lat": 37.02, "lng": -7.94, "obsDt": "2026-12-15"}
+    api.spots = {"graher1": [HERON, close | {"locId": "L3", "locName": "Old", "obsDt": "2026-12-14"}, close]}
+    seen = nearest(client, heron, radius=10, days=7).json()
+    assert (seen["hotspot"], seen["seen_on"], seen["distance_km"]) == ("Quinta", "2026-12-15", 0.9)  # as near: newer
+    assert (seen["species"]["id"], seen["cover_photo_id"]) == (heron, photo)
+
+    url = urlsplit(api.requests[-1].full_url)
+    assert url.path == "/v2/data/obs/geo/recent/graher1"
+    query = {"lat": ["37.02"], "lng": ["-7.93"], "dist": ["10"], "back": ["7"], "sppLocale": ["en_UK"]}
+    assert parse_qs(url.query) == query
+    assert api.requests[-1].unredirected_hdrs == {"X-ebirdapitoken": "secret-key"}
+    nearest(client, heron, radius=10, days=7)
+    assert len(api.requests) == 2  # the species around, and the spots of this one; both kept
+
+
+def test_the_nearest_spot_of_two_ebird_species_that_are_one_in_the_list(client, api):
+    crow = add(client, "Corvus corone", "Carrion Crow")
+    hooded = report("hoocro1", "Corvus cornix", "Hooded Crow", obsDt="2026-12-24")
+    carrion = report("carcro1", "Corvus corone", "Carrion Crow", locName="Quinta", lat=37.02, lng=-7.94)
+    api.rows = [hooded, carrion]
+    api.spots = {"hoocro1": [hooded], "carcro1": [carrion]}
+    assert nearest(client, crow).json()["hotspot"] == "Quinta"
+
+
+def test_a_species_nobody_reported_has_no_nearest_spot(client, api):
+    hoopoe = add(client, "Upupa epops", "Eurasian Hoopoe")
+    assert nearest(client, hoopoe).json() is None
+    assert len(api.requests) == 1  # nothing to ask about it
+
+
+def test_when_there_is_no_nearest_spot_to_tell(client, anon, api, monkeypatch):
+    heron = add(client, "Ardea cinerea", "Grey Heron")
+    assert nearest(client, heron + 1).status_code == 404
+    assert nearest(client, heron, radius=51).status_code == 422
+    assert nearest(anon, heron).status_code == 401
+    api.error = TimeoutError()
+    assert nearest(client, heron).status_code == 502
+    monkeypatch.setattr(settings, "ebird_api_key", "")
+    assert nearest(client, heron).status_code == 503
 
 
 def test_the_cache_forgets_old_answers_and_then_the_oldest():

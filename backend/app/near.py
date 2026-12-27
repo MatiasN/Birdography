@@ -14,8 +14,8 @@ from app import usual
 from app.auth import CurrentUser
 from app.config import settings
 from app.db import DB, contains, normalize, starts_with
-from app.models import Region
-from app.photos import NONE_TAKEN, PhotoFilters, taken_by_species
+from app.models import Region, Species
+from app.photos import NONE_TAKEN, PhotoFilters, Taken, taken_by_species
 from app.shapes import RegionOut, SpeciesBrief
 from app.sources import SourceError, ebird
 from app.species import by_scientific_name
@@ -66,14 +66,13 @@ class SightingOut(BaseModel):
     hotspot_id: str | None
 
 
-@router.get(
-    "",
-    response_model=list[SightingOut],
-    responses={
-        502: {"description": "eBird can't answer; `detail` says why"},
-        503: {"description": "The server has no source of live sightings"},
-    },
-)
+LIVE_ERRORS = {
+    502: {"description": "eBird can't answer; `detail` says why"},
+    503: {"description": "The server has no source of live sightings"},
+}
+
+
+@router.get("", response_model=list[SightingOut], responses=LIVE_ERRORS)
 def near(
     db: DB,
     user: CurrentUser,
@@ -97,23 +96,58 @@ def near(
     for s in sightings:
         listed = species.get(s.listed_name)
         taken = mine.get(listed.id, NONE_TAKEN) if listed else NONE_TAKEN
-        found.append(
-            SightingOut(
-                species=NearSpecies.model_validate(listed)
-                if listed
-                else NearSpecies(id=None, scientific_name=s.scientific_name, name_en=s.name, name_pt=None),
-                photos=taken.photos,
-                cover_photo_id=taken.cover_photo_id,
-                seen_on=s.seen_on,
-                count=s.count,
-                lat=s.lat,
-                lon=s.lon,
-                distance_km=round(distance_km(lat, lon, s.lat, s.lon), 1),
-                hotspot=s.hotspot,
-                hotspot_id=s.hotspot_id,
-            )
-        )
+        found.append(sighting_out(s, listed, taken, lat, lon))
     return sorted(found, key=lambda sighting: sighting.distance_km)
+
+
+@router.get(
+    "/nearest",
+    response_model=SightingOut | None,
+    responses=LIVE_ERRORS | {404: {"description": "No such species"}},
+)
+def nearest(
+    db: DB,
+    user: CurrentUser,
+    species_id: int,
+    lat: float = Query(ge=-90, le=90),
+    lon: float = Query(ge=-180, le=180),
+    radius: int = Query(25, ge=1, le=ebird.MAX_RADIUS_KM, description="kilometres"),
+    days: int = Query(14, ge=1, le=ebird.MAX_DAYS),
+):
+    """The sighting of a species closest to a position, where `GET /near` has its latest; null when nobody reported
+    it. eBird gets the position to two decimals and the species, and nothing about the user."""
+    if (source := live_source()) is None:
+        raise HTTPException(503, "This server has no source of live sightings")
+    listed = db.scalar(select(Species).where(Species.id == species_id, Species.deleted_at.is_(None)))
+    if listed is None:
+        raise HTTPException(404, "Species not found")
+    taken = taken_by_species(db, user, PhotoFilters()).get(listed.id, NONE_TAKEN)
+    name = listed.scientific_name.lower()
+    db.commit()  # gives the connection back while eBird thinks
+    try:
+        sightings = source.spots(lat, lon, radius, days, name)
+    except SourceError as err:
+        raise HTTPException(502, str(err)) from None
+    found = [sighting_out(s, listed, taken, lat, lon) for s in sightings]
+    return min(found, key=lambda s: (s.distance_km, -s.seen_on.toordinal()), default=None)
+
+
+def sighting_out(s: ebird.Sighting, listed: Species | None, taken: Taken, lat: float, lon: float) -> SightingOut:
+    """A sighting as the API gives it, seen from this position."""
+    return SightingOut(
+        species=NearSpecies.model_validate(listed)
+        if listed
+        else NearSpecies(id=None, scientific_name=s.scientific_name, name_en=s.name, name_pt=None),
+        photos=taken.photos,
+        cover_photo_id=taken.cover_photo_id,
+        seen_on=s.seen_on,
+        count=s.count,
+        lat=s.lat,
+        lon=s.lon,
+        distance_km=round(distance_km(lat, lon, s.lat, s.lon), 1),
+        hotspot=s.hotspot,
+        hotspot_id=s.hotspot_id,
+    )
 
 
 class LikelySpecies(BaseModel):

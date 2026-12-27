@@ -89,9 +89,10 @@ photographed there and which are missing, with rarities apart.
 </p>
 
 **Near me.** The species usually found around you at this time of year, or anywhere you search and in any month, the
-likeliest first, each marked as photographed or not yet; *Missing* leaves only those still to photograph. It needs no
-key or account. If you add your own free [eBird](https://ebird.org) key, *Seen lately* also shows what was reported in the last
-days, and where; eBird's terms then apply to you, non-commercial use only. See [Near me](CONTRIBUTING.md#near-me).
+likeliest first, each marked as photographed or not yet; *Missing* leaves only those still to photograph, and
+*Feeling lucky?* picks the likeliest of them. It needs no key or account. If you add your own free
+[eBird](https://ebird.org) key, *Seen lately* also shows what was reported in the last days, and where; eBird's terms then
+apply to you, non-commercial use only. See [Near me](CONTRIBUTING.md#near-me).
 
 <p align="center">
   <img src="docs/screenshots/near-me.webp" alt="The Near me tab: the species usually found around Faro in April, each photographed or not yet, beside a map, light theme" width="49%">
