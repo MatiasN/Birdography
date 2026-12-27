@@ -80,7 +80,7 @@ export default function NearMe() {
                 <Segmented label="Species" options={VIEWS} value={view} onChange={(next) => set({ view: next })} />
               )}
               {view === "usual" ? (
-                <LikelyView near={near} set={set} answer={likely} />
+                <LikelyView near={near} set={set} answer={likely} live={live} />
               ) : (
                 <LatelyView near={near} set={set} answer={lately} />
               )}

@@ -1,14 +1,17 @@
 import { SearchXIcon } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import ErrorAlert from "@/components/ErrorAlert";
+import Lucky from "@/components/Lucky";
 import { Distance, Showing, type Choosing } from "@/components/NearChoices";
 import SpeciesRow from "@/components/SpeciesRow";
 import { errorText, plural } from "@/api";
 import type { Answer } from "@/hooks/useAnswer";
 import { filtered, LEVELS, MONTHS, type Likely } from "@/lib/near";
 
+type Props = Choosing & { answer: Answer<Likely> | null; live: boolean };
+
 /** The species usually found around the position in a month, the likeliest first (plan 0016 §3). */
-export default function LikelyView({ near, set, answer }: Choosing & { answer: Answer<Likely> | null }) {
+export default function LikelyView({ near, set, answer, live }: Props) {
   const species = answer?.data?.species ?? [];
   const unlisted = answer?.data?.unlisted ?? 0;
   const shown = filtered(species, near.show);
@@ -69,6 +72,8 @@ export default function LikelyView({ near, set, answer }: Choosing & { answer: A
             : "You haven't photographed any of the species usually found here yet."}
         </EmptyState>
       )}
+
+      <Lucky near={near} species={species} live={live} />
 
       {LEVELS.map(({ level, label }) => {
         const rows = shown.filter(({ likely }) => likely === level);

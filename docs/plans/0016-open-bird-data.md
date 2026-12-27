@@ -45,7 +45,9 @@ GBIF limits rapid or numerous searches (HTTP 429) without giving a number, so an
 - Shown as *Very likely · Likely · Possible*, from how often a species is reported compared with the most reported one
   there. **Not a percentage:** that needs the number of checklists, which GBIF doesn't return directly. And common,
   easily seen birds are reported more, so the order is a guide and the page says so.
-- *Feeling lucky?* becomes the first missing species of this list.
+- *Feeling lucky?* becomes the first missing species of this list. As built, it is a button above the list. With a live
+  source and in the current month it also says when and where that species was last reported. That is its latest
+  report, not the nearest: `Live` gives one per species. The report never changes which species it is (section 5).
 - The map shows the search area; single sightings are on it only with a live source.
 
 GBIF is told the position rounded to about 1 km, the radius and the month. Nothing about the user or their photos.

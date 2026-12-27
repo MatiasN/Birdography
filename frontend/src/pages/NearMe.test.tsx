@@ -291,6 +291,78 @@ describe("Near me: usual species", () => {
   });
 });
 
+const button = () => screen.findByRole("button", { name: "Feeling lucky?" });
+const card = () => screen.getByRole("region", { name: "Feeling lucky" });
+const sightingsAsked = (calls: { path: string }[]) => calls.filter(({ path }) => path.startsWith("/near?"));
+
+describe("Feeling lucky?", () => {
+  const HERE = "/near-me?lat=37.02&lon=-7.93";
+  const KITE_SEEN = makeSighting({ species: KITE.species, photos: 0, distance_km: 4.2, count: 2 });
+
+  it("picks the most reported missing species, whatever the filter, and where it was last seen", async () => {
+    const { calls } = open(`${HERE}&show=photographed`, { [NEAR]: { body: [HERON, KITE_SEEN] } });
+    const lucky = await button();
+    await screen.findByRole("radio", { name: "Seen lately" });
+    expect(lucky).toHaveAttribute("aria-expanded", "false");
+    expect(sightingsAsked(calls)).toHaveLength(0); // eBird is asked only when wanted
+    await userEvent.click(lucky);
+    expect(within(card()).getByRole("link", { name: "Red Kite" })).toHaveAttribute("href", "/species/6");
+    expect(card()).toHaveTextContent(`the most reported here in ${MONTHS[THIS_MONTH - 1]}`);
+    expect(card()).toHaveTextContent("Possible");
+    expect(card()).not.toHaveTextContent("Jack Snipe");
+    expect(await within(card()).findByRole("link", { name: "Ludo" })).toBeInTheDocument();
+    expect(card()).toHaveTextContent(/Last reported .* km · 2 birds · Ludo, according to eBird\.org\./);
+    await userEvent.click(lucky);
+    expect(screen.queryByRole("region", { name: "Feeling lucky" })).not.toBeInTheDocument();
+  });
+
+  it("keeps its pick when it wasn't seen lately", async () => {
+    const slow = deferred();
+    open(HERE, { [NEAR]: slow.promise });
+    await screen.findByRole("radio", { name: "Seen lately" });
+    await userEvent.click(await button());
+    expect(card()).toHaveTextContent("Asking eBird where it was seen lately…");
+    slow.resolve({ body: [HOOPOE] });
+    await waitFor(() => expect(card()).toHaveTextContent("Not reported here in the last 14 days, according to"));
+    expect(card()).not.toHaveTextContent("Asking eBird");
+    expect(within(card()).getByRole("link", { name: "Red Kite" })).toBeInTheDocument();
+  });
+
+  it("keeps its pick when eBird can't answer, and says why", async () => {
+    open(HERE, { [NEAR]: { status: 502, body: { detail: "eBird can't be reached right now" } } });
+    await screen.findByRole("radio", { name: "Seen lately" });
+    await userEvent.click(await button());
+    expect(await within(card()).findByRole("alert")).toHaveTextContent("eBird can't be reached right now");
+    expect(within(card()).getByRole("link", { name: "Red Kite" })).toBeInTheDocument();
+  });
+
+  it("asks eBird nothing about another month", async () => {
+    const other = (THIS_MONTH % 12) + 1;
+    const { calls } = open(`${HERE}&month=${other}`, {
+      [`GET ${USUAL_PATH}&radius=25&month=${other}`]: { body: { species: [SNIPE], unlisted: 0 } },
+    });
+    await screen.findByRole("radio", { name: "Seen lately" });
+    await userEvent.click(await button());
+    expect(card()).toHaveTextContent(`the most reported here in ${MONTHS[other - 1]}`);
+    expect(card()).not.toHaveTextContent("eBird");
+    expect(sightingsAsked(calls)).toHaveLength(0);
+  });
+
+  it("works without live sightings", async () => {
+    const { calls } = open(HERE, { "GET /near/sources": { body: { live: false } } });
+    await userEvent.click(await button());
+    expect(within(card()).getByRole("link", { name: "Red Kite" })).toBeInTheDocument();
+    expect(card()).not.toHaveTextContent("eBird");
+    expect(sightingsAsked(calls)).toHaveLength(0);
+  });
+
+  it("isn't offered when nothing is missing", async () => {
+    open(HERE, { [USUAL]: { body: { species: [BLACKBIRD], unlisted: 0 } } });
+    await screen.findByRole("link", { name: "Common Blackbird" });
+    expect(screen.queryByRole("button", { name: "Feeling lucky?" })).not.toBeInTheDocument();
+  });
+});
+
 describe("choosing where to look", () => {
   it("looks around the user's position, to about a kilometre", async () => {
     geolocation({ lat: 37.0194, lon: -7.9304 });
