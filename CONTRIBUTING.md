@@ -473,6 +473,9 @@ user's photos of each species (`app/near.py`, `app/sources/ebird.py`; [plan 0015
 503 without a key, and 502 with a reason when eBird can't be reached or refuses the key. Species are matched as the usual
 ones are, by scientific name.
 
+`GET /near/nearest?species_id=` with the same place and days gives the sighting of one species closest to it, or null, for
+*Feeling lucky?*. It asks eBird for every spot of that species, so the page calls it only when *Nearest* is picked.
+
 Answers are cached in the backend's memory for 30 minutes, and never stored. The tests never call eBird: they replace `urlopen`.
 
 "Use my position" only works over HTTPS or on `localhost`; browsers refuse it on other addresses. For a phone, see

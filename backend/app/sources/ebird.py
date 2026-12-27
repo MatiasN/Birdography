@@ -9,7 +9,7 @@ import threading
 import time
 import urllib.parse
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 
 from app.config import settings
@@ -23,7 +23,7 @@ MAX_DAYS = 30
 
 @dataclass(frozen=True)
 class Sighting:
-    """The latest report of a species."""
+    """The latest report of a species, around a position or at one spot."""
 
     listed_name: str  # in the species list, in lower case
     scientific_name: str  # eBird's names for it
@@ -34,6 +34,7 @@ class Sighting:
     lon: float
     hotspot: str | None  # the hotspot's name; None at a private spot, whose name may be someone's address
     hotspot_id: str | None
+    codes: tuple[str, ...]  # eBird's for it; several when two of its species are one in the list
 
 
 class Cache:
@@ -74,18 +75,36 @@ def recent(lat: float, lon: float, radius_km: int, days: int) -> list[Sighting]:
     key = (round(lat, 2), round(lon, 2), radius_km, days)
     if (known := cache.get(key)) is not None:
         return known
-    secret = {"X-eBirdApiToken": settings.ebird_api_key}
-    query = {"lat": key[0], "lng": key[1], "dist": radius_km, "back": days, "cat": "species", "sppLocale": "en_UK"}
-    try:
-        # One report per species of eBird's, and two of those can be one here: the first is the newest.
-        found: dict[str, Sighting] = {}
-        for row in fetch_json("eBird", f"{RECENT}?{urllib.parse.urlencode(query)}", headers=secret, says=SAYS):
-            sighting = _sighting(row)
-            found.setdefault(sighting.listed_name, sighting)
-    except (KeyError, TypeError, ValueError) as err:
-        raise SourceError("eBird sent an answer Birdography doesn't understand") from err
+    # One report per species of eBird's, and two of those can be one here: the first is the newest.
+    found: dict[str, Sighting] = {}
+    for sighting in _ask(RECENT, *key, cat="species"):
+        newest = found.setdefault(sighting.listed_name, sighting)
+        if newest is not sighting:
+            found[sighting.listed_name] = replace(newest, codes=newest.codes + sighting.codes)
     cache.put(key, list(found.values()))
     return list(found.values())
+
+
+def spots(lat: float, lon: float, radius_km: int, days: int, name: str) -> list[Sighting]:
+    """The latest sighting at every spot where one species was reported; `name` is its `listed_name`. Asks eBird
+    about that species only, and nothing when `recent` doesn't have it. Raises `SourceError`."""
+    area = (round(lat, 2), round(lon, 2), radius_km, days)
+    if (known := cache.get((*area, name))) is not None:
+        return known
+    codes = {code for sighting in recent(*area) if sighting.listed_name == name for code in sighting.codes}
+    found = [sighting for code in sorted(codes) for sighting in _ask(f"{RECENT}/{urllib.parse.quote(code)}", *area)]
+    cache.put((*area, name), found)
+    return found
+
+
+def _ask(address: str, lat: float, lon: float, radius_km: int, days: int, **more: str) -> list[Sighting]:
+    secret = {"X-eBirdApiToken": settings.ebird_api_key}
+    query = {"lat": lat, "lng": lon, "dist": radius_km, "back": days, "sppLocale": "en_UK"} | more
+    try:
+        rows = fetch_json("eBird", f"{address}?{urllib.parse.urlencode(query)}", headers=secret, says=SAYS)
+        return [_sighting(row) for row in rows]
+    except (KeyError, TypeError, ValueError) as err:
+        raise SourceError("eBird sent an answer Birdography doesn't understand") from err
 
 
 def _sighting(row: dict) -> Sighting:
@@ -100,4 +119,5 @@ def _sighting(row: dict) -> Sighting:
         lon=row["lng"],
         hotspot=None if private else row["locName"],
         hotspot_id=None if private else row["locId"],
+        codes=(row["speciesCode"],),
     )

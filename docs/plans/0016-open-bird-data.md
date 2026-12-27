@@ -46,8 +46,9 @@ GBIF limits rapid or numerous searches (HTTP 429) without giving a number, so an
   there. **Not a percentage:** that needs the number of checklists, which GBIF doesn't return directly. And common,
   easily seen birds are reported more, so the order is a guide and the page says so.
 - *Feeling lucky?* becomes the first missing species of this list. As built, it is a button above the list. With a live
-  source and in the current month it also says when and where that species was last reported. That is its latest
-  report, not the nearest: `Live` gives one per species. The report never changes which species it is (section 5).
+  source and in the current month it also says when and where that species was reported: its latest report, or the
+  nearest one, as the user picks. The nearest is one more question to the source, asked only then. The report never
+  changes which species it is (section 5).
 - The map shows the search area; single sightings are on it only with a live source.
 
 GBIF is told the position rounded to about 1 km, the radius and the month. Nothing about the user or their photos.
@@ -71,7 +72,7 @@ Two small interfaces in `app/sources/`, and the pages know only these:
 | Interface | Answers | Sources |
 |---|---|---|
 | `Usual` | the species of an area and month, or of a region, with counts | `gbif`, always there |
-| `Live` | the latest report of each species around a place, with its date and spot | `ebird`, only with `EBIRD_API_KEY`; none otherwise |
+| `Live` | the latest report of each species around a place, with its date and spot; and of one species, the latest at each spot | `ebird`, only with `EBIRD_API_KEY`; none otherwise |
 
 - **Without a key, nothing of eBird's API is called, stored or shown.** The app is complete without it.
 - **With a key**, Likely near me gets a *Seen lately* view: today's Near me, credited to eBird. The key belongs to whoever runs

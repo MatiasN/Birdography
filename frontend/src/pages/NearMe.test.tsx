@@ -294,6 +294,7 @@ describe("Near me: usual species", () => {
 const button = () => screen.findByRole("button", { name: "Feeling lucky?" });
 const card = () => screen.getByRole("region", { name: "Feeling lucky" });
 const sightingsAsked = (calls: { path: string }[]) => calls.filter(({ path }) => path.startsWith("/near?"));
+const which = async (name: string) => userEvent.click(await within(card()).findByRole("radio", { name }));
 
 describe("Feeling lucky?", () => {
   const HERE = "/near-me?lat=37.02&lon=-7.93";
@@ -316,6 +317,37 @@ describe("Feeling lucky?", () => {
     expect(screen.queryByRole("region", { name: "Feeling lucky" })).not.toBeInTheDocument();
   });
 
+  const NEAREST = "GET /near/nearest?species_id=6&lat=37.02&lon=-7.93&radius=25&days=14";
+
+  it("shows the nearest sighting instead, when asked", async () => {
+    const slow = deferred();
+    const { calls } = open(HERE, { [NEAR]: { body: [KITE_SEEN] }, [NEAREST]: slow.promise });
+    await screen.findByRole("radio", { name: "Seen lately" });
+    await userEvent.click(await button());
+    expect(await within(card()).findByRole("radio", { name: "Latest" })).toBeChecked();
+    expect(calls.some(({ path }) => path.startsWith("/near/nearest"))).toBe(false); // one more question to eBird
+    await which("Nearest");
+    expect(card()).toHaveTextContent("Asking eBird where it was seen lately…");
+    expect(card()).not.toHaveTextContent("Last reported");
+    slow.resolve({ body: { ...KITE_SEEN, hotspot: "Quinta", distance_km: 1.3 } });
+    expect(await within(card()).findByRole("link", { name: "Quinta" })).toBeInTheDocument();
+    expect(card()).toHaveTextContent(/Nearest report: .* · Quinta, according to eBird\.org\./);
+    await which("Latest");
+    expect(card()).toHaveTextContent(/Last reported .* · Ludo, according to/);
+  });
+
+  it("says why it can't tell the nearest, and still has the latest", async () => {
+    open(HERE, { [NEAR]: { body: [KITE_SEEN] }, [NEAREST]: { status: 502, body: { detail: "eBird is away" } } });
+    await screen.findByRole("radio", { name: "Seen lately" });
+    await userEvent.click(await button());
+    await which("Nearest");
+    expect(await within(card()).findByRole("alert")).toHaveTextContent("eBird is away");
+    expect(card()).not.toHaveTextContent("according to");
+    await which("Latest");
+    expect(card()).toHaveTextContent("Last reported");
+    expect(within(card()).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("keeps its pick when it wasn't seen lately", async () => {
     const slow = deferred();
     open(HERE, { [NEAR]: slow.promise });
@@ -325,6 +357,7 @@ describe("Feeling lucky?", () => {
     slow.resolve({ body: [HOOPOE] });
     await waitFor(() => expect(card()).toHaveTextContent("Not reported here in the last 14 days, according to"));
     expect(card()).not.toHaveTextContent("Asking eBird");
+    expect(within(card()).queryByRole("radio")).not.toBeInTheDocument(); // nothing to choose from
     expect(within(card()).getByRole("link", { name: "Red Kite" })).toBeInTheDocument();
   });
 
