@@ -15,7 +15,7 @@ type Props = {
   children?: ReactNode;
 };
 
-/** A species found nearby: the user's newest photo of it, its names, and whether it is photographed. */
+/** A species reported somewhere: the user's newest photo of it, its names, and whether it is photographed. */
 export default function SpeciesRow({ species, photos, cover_photo_id, children }: Props) {
   const { language } = useSpeciesNames();
   const named = { ...species, id: species.id ?? 0 };

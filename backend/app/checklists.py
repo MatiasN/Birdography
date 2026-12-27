@@ -1,13 +1,14 @@
 """The species of a continent, a country or a region of one, from ten years of reports, and which of them the user
 photographed there (plan 0016 §6)."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.orm import aliased
 
 from app import usual
 from app.auth import CurrentUser
-from app.db import DB
+from app.db import DB, contains, normalize, starts_with
 from app.models import Region
 from app.photos import NONE_TAKEN, PhotoFilters, taken_by_species
 from app.shapes import RegionOut, SpeciesBrief
@@ -21,6 +22,7 @@ RARE_SHARE = 1 / 10_000
 RARE_REPORTS = 500  # in ten years
 # Lower for a continent, or the birds of a small part of it would be rarities, such as Madeira's petrels in Europe
 RARE_REPORTS_CONTINENT = 100
+FOUND = 30  # how many countries and regions a search gives
 
 
 class ChecklistSpecies(BaseModel):
@@ -35,6 +37,23 @@ class Checklist(BaseModel):
     region: RegionOut | None  # None for the checklist of the whole continent
     species: list[ChecklistSpecies]  # in taxonomic order
     unlisted: int  # species reported there that the species list doesn't have
+
+
+@router.get("", response_model=list[RegionOut])
+def find_areas(db: DB, user: CurrentUser, q: str = Query(min_length=2, max_length=100)):
+    """The countries and regions with a checklist, by their name or their country's: countries first, then the names
+    that start with `q`."""
+    text = q.strip()
+    country = aliased(Region)
+    return db.scalars(
+        select(Region)
+        .join(country, country.code == Region.country_code)
+        .where(or_(contains(Region.name, text), contains(country.name, text)))
+        .order_by((Region.code == Region.country_code).desc())
+        .order_by(starts_with(Region.name, text).desc(), contains(Region.name, text).desc())
+        .order_by(normalize(Region.name), normalize(country.name))
+        .limit(FOUND)
+    )
 
 
 @router.get(

@@ -42,7 +42,8 @@ export const RADII = [10, 25, 50] as const;
 export const DAYS = [7, 14, 30] as const;
 export type Radius = (typeof RADII)[number];
 export type Days = (typeof DAYS)[number];
-export type Show = "all" | "missing" | "photographed";
+const SHOWS = ["all", "missing", "photographed"] as const;
+export type Show = (typeof SHOWS)[number];
 export type Order = "nearest" | "latest";
 export type View = "usual" | "lately";
 
@@ -73,6 +74,9 @@ function coordinate(value: string | null, limit: number): number | null {
 const oneOf = <T extends string | number>(options: readonly T[], value: string | null, fallback: T): T =>
   options.find((option) => String(option) === value) ?? fallback;
 
+/** Which species to show, all of them unless the search params say otherwise. */
+export const readShow = (params: URLSearchParams) => oneOf<Show>(SHOWS, params.get("show"), "all");
+
 /** What these search params ask for; malformed values are ignored. */
 export function readNear(params: URLSearchParams): Near {
   const lat = coordinate(params.get("lat"), 90);
@@ -87,7 +91,7 @@ export function readNear(params: URLSearchParams): Near {
     ),
     radius: oneOf(RADII, params.get("radius"), DEFAULTS.radius),
     days: oneOf(DAYS, params.get("days"), DEFAULTS.days),
-    show: oneOf<Show>(["all", "missing", "photographed"], params.get("show"), DEFAULTS.show),
+    show: readShow(params),
     order: oneOf<Order>(["nearest", "latest"], params.get("order"), DEFAULTS.order),
   };
 }
