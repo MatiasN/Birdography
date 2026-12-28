@@ -34,8 +34,8 @@ or for a species newer than the list, eBird's own names are shown, without a lin
 
 ## 3. The tab
 
-- **Where:** *Use my position*, a search, or a click on the map. The address keeps it (`/near-me?lat=37.02&lon=-7.93`), so a
-  search can be bookmarked and the back button works.
+- **Where:** *Use my position*, a search, a click on the map, or dragging the pin that marks the spot.
+  The address keeps it (`/near-me?lat=37.02&lon=-7.93`), so a search can be bookmarked and the back button works.
 - **What:** 10, 25 or 50 km; 7, 14 or 30 days; all, missing or photographed; nearest or latest first.
 - Each species: your newest photo of it, its names, when, how far, how many, and the hotspot.
 - The map shows the area and the spots: amber where a species is still to photograph, green otherwise.

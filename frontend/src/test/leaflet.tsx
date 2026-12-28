@@ -2,20 +2,24 @@
  * `vi.mock("react-leaflet", () => import("@/test/leaflet"))`.
  *
  * - Circle, CircleMarker and Marker render as elements carrying their props; a Marker is a button showing its icon's HTML.
- * - `clickMap(lat, lon)` fires the map click handler (useMapEvents `click`).
+ * - `clickMap(lat, lon)` fires the map click handler (useMapEvents `click`); `dragPin(lat, lon)` drops the draggable
+ *   Marker there.
  * - `fakeMap` is the map instance (useMap): its view is set with `fakeMap.view(bounds, zoom)`,
  *   which fires `moveend` like a pan or zoom; `fitBounds`, `flyTo` and `invalidateSize` are spies. Reset it with `fakeMap.reset()`. */
 import { act } from "@testing-library/react";
 import type { DivIcon } from "leaflet";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { vi } from "vitest";
 
 type LatLng = [number, number];
-type Click = (event: { latlng: { lat: number; lng: number; wrap: () => { lng: number } } }) => void;
+type Spot = { lat: number; lng: number; wrap: () => { lng: number } };
+type Click = (event: { latlng: Spot }) => void;
+type Drop = (event: { target: { getLatLng: () => Spot } }) => void;
 type Handlers = { click?: Click; moveend?: () => void };
 
 let onClick: Click | undefined;
 let onMove: (() => void) | undefined;
+let onDrop: Drop | undefined;
 
 class FakeMap {
   bounds: [number, number, number, number] = [-180, -85, 180, 85];
@@ -85,8 +89,17 @@ export function Marker(props: {
   position: LatLng;
   icon: DivIcon;
   title?: string;
-  eventHandlers?: { click?: () => void; keydown?: (event: { originalEvent: KeyboardEvent }) => void };
+  draggable?: boolean;
+  eventHandlers?: {
+    click?: () => void;
+    keydown?: (event: { originalEvent: KeyboardEvent }) => void;
+    dragend?: Drop;
+  };
 }) {
+  const drop = props.draggable ? props.eventHandlers?.dragend : undefined;
+  useEffect(() => {
+    onDrop = drop;
+  }, [drop]);
   return (
     <button
       type="button"
@@ -109,10 +122,21 @@ export function useMapEvents(handlers: Handlers) {
   return fakeMap;
 }
 
+/** Past the date line Leaflet's longitudes keep counting; wrap() brings them back. */
+const spot = (lat: number, lng: number): Spot => ({
+  lat,
+  lng,
+  wrap: () => ({ lng: ((((lng + 180) % 360) + 360) % 360) - 180 }),
+});
+
 export function clickMap(lat: number, lng: number) {
   if (!onClick) throw new Error("no map is listening for clicks");
   const click = onClick;
-  // Past the date line Leaflet's longitudes keep counting; wrap() brings them back.
-  const wrap = () => ({ lng: ((((lng + 180) % 360) + 360) % 360) - 180 });
-  act(() => click({ latlng: { lat, lng, wrap } }));
+  act(() => click({ latlng: spot(lat, lng) }));
+}
+
+export function dragPin(lat: number, lng: number) {
+  if (!onDrop) throw new Error("no marker can be dragged");
+  const drop = onDrop;
+  act(() => drop({ target: { getLatLng: () => spot(lat, lng) } }));
 }
