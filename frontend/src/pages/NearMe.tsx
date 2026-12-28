@@ -68,7 +68,7 @@ export default function NearMe() {
         <div className="space-y-2 lg:sticky lg:top-6 lg:order-2 lg:self-start">
           <NearMap position={position} radius={radius} sightings={listed(lately?.data ?? [], near)} onPick={look} />
           <p className="text-xs text-muted-foreground">
-            Click or tap the map to look somewhere else.
+            Click or tap the map{position && ", or drag the pin,"} to look somewhere else.
             {position && view === "lately" && " Amber spots have a species you haven't photographed."}
           </p>
         </div>

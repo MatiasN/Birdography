@@ -590,7 +590,7 @@ npm run test:watch       # rerun on changes
 - `deferred()` gives a reply that arrives when the test says so, to check loading states.
 - `makePhoto()` builds a `Photo` with sensible defaults.
 - `stubXhr()` (`src/test/xhr.ts`) replaces `XMLHttpRequest`, which the Upload tab uses for progress: each request lands in the returned list, and the test sends progress, answers or fails it.
-- `src/test/leaflet.tsx` stands in for `react-leaflet` (`vi.mock("react-leaflet", () => import("@/test/leaflet"))`), because Leaflet needs layout, SVG and canvas APIs that jsdom lacks. Markers render as elements carrying their position, and `clickMap(lat, lon)` triggers a map click.
+- `src/test/leaflet.tsx` stands in for `react-leaflet` (`vi.mock("react-leaflet", () => import("@/test/leaflet"))`), because Leaflet needs layout, SVG and canvas APIs that jsdom lacks. Markers render as elements carrying their position, `clickMap(lat, lon)` triggers a map click, and `dragPin(lat, lon)` drops the draggable marker somewhere else.
 
 ## Code style
 

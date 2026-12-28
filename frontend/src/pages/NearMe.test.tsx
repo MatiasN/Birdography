@@ -14,7 +14,7 @@ import {
   mockApi,
   type Routes,
 } from "@/test/api";
-import { clickMap } from "@/test/leaflet";
+import { clickMap, dragPin } from "@/test/leaflet";
 
 vi.mock("react-leaflet", () => import("@/test/leaflet"));
 
@@ -439,6 +439,34 @@ describe("choosing where to look", () => {
     clickMap(-17.5, -181);
     await screen.findByText(/No reports from this area/);
     expect(search()).toBe("?lat=-17.5&lon=179");
+  });
+
+  it("has a pin at the spot looked at, and none before there is one", async () => {
+    const { search } = open();
+    expect(screen.queryByTestId("map-marker")).not.toBeInTheDocument();
+    expect(screen.getByText(/^Click or tap the map to look/)).toBeInTheDocument();
+    clickMap(37.0194, -7.9304);
+    await screen.findByRole("link", { name: "Common Blackbird" });
+    expect(screen.getByTestId("map-marker")).toHaveAttribute("data-position", "37.02,-7.93");
+    expect(screen.getByText(/^Click or tap the map, or drag the pin, to look/)).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("map-marker"));
+    expect(search()).toBe("?lat=37.02&lon=-7.93");
+  });
+
+  it("looks around where the pin is dropped, keeping the rest, also past the date line", async () => {
+    const month = (THIS_MONTH % 12) + 1; // not the usual one, so the address says it
+    const { search } = open(`/near-me?lat=-17.5&lon=179&radius=10&month=${month}`, {
+      [`GET /near/likely?lat=-17.5&lon=179&radius=10&month=${month}`]: { body: { species: [KITE], unlisted: 0 } },
+      [`GET /near/likely?lat=-17.2&lon=-179.5&radius=10&month=${month}`]: {
+        body: { species: [BLACKBIRD], unlisted: 0 },
+      },
+    });
+    await screen.findByRole("link", { name: "Red Kite" });
+    dragPin(-17.2, 180.5);
+    await screen.findByRole("link", { name: "Common Blackbird" });
+    expect(search()).toBe(`?lat=-17.2&lon=-179.5&radius=10&month=${month}`);
+    expect(screen.getByTestId("map-marker")).toHaveAttribute("data-position", "-17.2,-179.5");
+    expect(screen.getByTestId("circle")).toHaveAttribute("data-center", "-17.2,-179.5");
   });
 
   it("finds the user's places and the regions of the world", async () => {
