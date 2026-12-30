@@ -379,14 +379,14 @@ The client address is the one nginx forwards. Behind another reverse proxy, set 
 ## Species list
 
 The built-in species list ships with the app in `backend/app/species.csv.gz`: every species with its scientific, English
-and Portuguese (Portugal) names, family, order, taxonomic order and Cornell's species code (eBird's). Load it once
+and Portuguese (Portugal) names, its American name where that differs ("Gray Heron": matched and searched, not shown), family, order, taxonomic order and Cornell's species code (eBird's). Load it once
 after installing, and again after an update that changes it:
 
 ```bash
 docker compose exec backend python -m app.cli import-species
 ```
 
-It comes from open data ([plan 0016](docs/plans/0016-open-bird-data.md)): species, order, codes and English names from
+It comes from open data ([plan 0016](docs/plans/0016-open-bird-data.md)): species, order, codes, English and American (Clements) names from
 [AviList](https://www.avilist.org), Portuguese names from the
 [IOC World Bird List](https://www.worldbirdnames.org)'s multilingual edition. Their licences ask for credit, which the
 README and the command give. `backend/scripts/build_species.py` builds the file from the two spreadsheets, downloaded by
@@ -530,7 +530,7 @@ RAW width and height are the visible image, as the camera's own JPEG would be, n
 
 ### Keywords
 
-Keywords an editor saved into the file (`XMP-dc:Subject`, `XMP-lr:HierarchicalSubject`, `IPTC:Keywords`) are read from `photos.exif` by `app/keywords.py`. A photo uploaded without `species_ids` gets the species they name: `species.from_keywords` compares whole keywords with the three names, ignoring case, accents and hyphens. The API lists the rest as the photo's `keywords`. For photos uploaded before, or before `import-species`, give those without a species theirs with:
+Keywords an editor saved into the file (`XMP-dc:Subject`, `XMP-lr:HierarchicalSubject`, `IPTC:Keywords`) are read from `photos.exif` by `app/keywords.py`. A photo uploaded without `species_ids` gets the species they name: `species.from_keywords` compares whole keywords with the scientific, English, American and Portuguese names, ignoring case, accents and hyphens. The API lists the rest as the photo's `keywords`. For photos uploaded before, or before `import-species`, give those without a species theirs with:
 
 ```bash
 python -m app.cli tag-from-keywords
