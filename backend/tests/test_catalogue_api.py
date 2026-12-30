@@ -29,6 +29,7 @@ def test_photos_carry_their_species_names_in_order(client):
         "id": stork["id"],
         "scientific_name": "Ciconia ciconia",
         "name_en": "White Stork",
+        "name_en_us": None,
         "name_pt": None,
         "ebird_code": None,
         "taxon_order": None,
