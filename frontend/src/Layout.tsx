@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } fr
 import AccountMenu from "@/components/AccountMenu";
 import Problem from "@/components/Problem";
 import UploadsProvider from "@/components/UploadsProvider";
-import { inProgress, useUploads } from "@/hooks/useUploads";
+import { unfinished, useUploads } from "@/hooks/useUploads";
 import type { LayoutContext } from "@/hooks/useLayout";
 import { cn } from "cn";
 import { api, ApiError, send, SESSION_EXPIRED, type User } from "@/api";
@@ -18,14 +18,14 @@ function Logo({ className }: { className?: string }) {
 }
 
 /**
- * How many files are still waiting or being sent, so it shows from any tab: a number on the Upload tab's icon, and
- * for screen readers after the tab's name ("Upload, 3 in progress").
+ * How many files are still to confirm, waiting or being sent, so it shows from any tab: a number on the Upload tab's
+ * icon, and for screen readers after the tab's name ("Upload, 3 not uploaded yet").
  */
 function UploadBadge({ spoken = false }: { spoken?: boolean }) {
   const { items } = useUploads();
-  const count = items.filter(inProgress).length;
+  const count = items.filter(unfinished).length;
   if (count === 0) return null;
-  if (spoken) return <span className="sr-only">, {count} in progress</span>;
+  if (spoken) return <span className="sr-only">, {count} not uploaded yet</span>;
   return (
     <span
       aria-hidden="true"

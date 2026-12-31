@@ -5,7 +5,8 @@ import type { PairCheck } from "@/lib/exif";
 /** Files sent at the same time: enough to keep the line busy with 50 MB RAW files without starving ExifTool. */
 export const CONCURRENT_UPLOADS = 2;
 
-export type UploadStatus = "waiting" | "uploading" | "done" | "failed";
+/** A draft is only in the browser: nothing is sent until the user confirms it (plan 0020). */
+export type UploadStatus = "draft" | "waiting" | "uploading" | "done" | "failed";
 
 /** One file in the upload queue (plan 0008 §7). */
 export type UploadItem = {
@@ -18,6 +19,8 @@ export type UploadItem = {
   /** Sent with the upload; changing them afterwards saves them on the photo. */
   species: Species[];
   status: UploadStatus;
+  /** Ticked, to confirm or remove together with others. Only means something for a draft. */
+  selected: boolean;
   /** Share of the file sent, 0 to 1. */
   progress: number;
   photo: Photo | null;
@@ -26,7 +29,7 @@ export type UploadItem = {
    * (`lib/exif.ts`). "checking" while the files are read.
    */
   pairCheck: PairCheck | "checking" | null;
-  /** The user chose to upload a pair whose files look different as one photo anyway. */
+  /** The user chose to keep a pair whose files look different as one photo anyway. */
   pairKept: boolean;
   /** Why it failed. */
   problem: string | null;
@@ -40,31 +43,42 @@ export type UploadItem = {
 
 export type Uploads = {
   items: UploadItem[];
-  /** Species for every file still waiting, and for files added later. */
+  /** Species for every draft, and for files added later. */
   batch: Species[];
   /** The server's size limits, once known (from /health). */
   limits: Health["limits"] | null;
-  /** Queue files; those over the limits fail at once, without being sent. */
+  /** Add files as drafts; those over the limits fail at once. */
   add: (files: File[]) => void;
+  /** Tick or untick drafts. */
+  select: (keys: number[], selected: boolean) => void;
+  /** Send these drafts. A pair still being compared, or held for the user's choice, stays a draft. */
+  confirm: (keys: number[]) => void;
+  /** Take these drafts out of the list. */
+  remove: (keys: number[]) => void;
   addBatchSpecies: (species: Species) => void;
   removeBatchSpecies: (id: number) => void;
   /** A file's species; while it is being sent they can't change (the row doesn't offer it). */
   setSpecies: (item: UploadItem, species: Species[]) => void;
   retry: (key: number) => void;
-  /** Split a pair that hasn't been sent (waiting, held, or failed) into two files, each uploaded on its own. */
+  /** Split a pair that is a draft or failed into two drafts, each a photo of its own. */
   unpair: (key: number) => void;
-  /** Upload a pair whose files look like different shots as one photo all the same. */
+  /** Keep a pair whose files look like different shots as one photo all the same. */
   keepPair: (key: number) => void;
   /** Drop the files that are done or failed from the list. */
   clearFinished: () => void;
 };
 
-/** A pair not sent yet because its files are being compared, or look like two shots and the user hasn't chosen. */
-export const heldForPair = (item: UploadItem) =>
-  item.pairCheck === "checking" || (item.pairCheck?.state === "different" && !item.pairKept);
+/** A pair whose files look like two shots, until the user keeps or separates it. */
+export const needsChoice = (item: UploadItem) =>
+  item.pairCheck !== null && item.pairCheck !== "checking" && item.pairCheck.state === "different" && !item.pairKept;
 
-/** Waiting or being sent. */
-export const inProgress = (item: UploadItem) => item.status === "waiting" || item.status === "uploading";
+/** A draft that can be confirmed: not a pair still being compared, or waiting for the user's choice. */
+export const confirmable = (item: UploadItem) =>
+  item.status === "draft" && item.pairCheck !== "checking" && !needsChoice(item);
+
+/** To confirm, waiting or being sent: what closing the browser tab would lose. */
+export const unfinished = (item: UploadItem) =>
+  item.status === "draft" || item.status === "waiting" || item.status === "uploading";
 
 export const UploadsContext = createContext<Uploads | null>(null);
 

@@ -78,12 +78,17 @@ describe("routes", () => {
       target: { files: [new File(["x"], "a.jpg"), new File(["x"], "b.jpg"), new File(["x"], "c.jpg")] },
     });
     const tabs = screen.getByRole("navigation", { name: "Tabs" });
-    expect(within(tabs).getByRole("link", { name: "Upload, 3 in progress" })).toBeInTheDocument();
+    expect(within(tabs).getByRole("link", { name: "Upload, 3 not uploaded yet" })).toBeInTheDocument();
+
+    await act(() => router.navigate("/catalogue"));
+    await act(() => router.navigate("/upload")); // still there to confirm
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm 3" }));
 
     await act(() => router.navigate("/catalogue"));
     await waitFor(() => expect(sent).toHaveLength(2));
     await act(() => sent[0].respond(201, makePhoto({ id: 1 })));
-    expect(within(tabs).getByRole("link", { name: "Upload, 2 in progress" })).toBeInTheDocument();
+    expect(within(tabs).getByRole("link", { name: "Upload, 2 not uploaded yet" })).toBeInTheDocument();
 
     await act(() => router.navigate("/upload"));
     expect(await screen.findByText("1 of 3 uploaded")).toBeInTheDocument();

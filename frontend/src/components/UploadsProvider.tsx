@@ -14,9 +14,9 @@ import {
   type Species,
 } from "@/api";
 import {
+  confirmable,
   CONCURRENT_UPLOADS,
-  heldForPair,
-  inProgress,
+  unfinished,
   UploadsContext,
   type UploadItem,
   type Uploads,
@@ -54,8 +54,9 @@ const withSpecies = (list: Species[], species: Species) =>
   list.some((s) => s.id === species.id) ? list : [...list, species];
 
 /**
- * Holds the upload queue (plan 0008 §7) above the routes, so switching tabs doesn't stop it. Sends
- * CONCURRENT_UPLOADS files at a time, and asks before the browser tab is closed while files are still going.
+ * Holds the upload queue (plan 0008 §7) above the routes, so switching tabs neither stops it nor loses the photos
+ * still to confirm (plan 0020). Sends CONCURRENT_UPLOADS confirmed files at a time, and asks before the browser tab is
+ * closed while files are to confirm or still going.
  */
 export default function UploadsProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<UploadItem[]>([]);
@@ -72,7 +73,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const sending = items.filter((item) => item.status === "uploading").length;
     const next = items
-      .filter((item) => item.status === "waiting" && !heldForPair(item) && !started.current.has(item.key))
+      .filter((item) => item.status === "waiting" && !started.current.has(item.key))
       .slice(0, CONCURRENT_UPLOADS - sending);
     for (const item of next) {
       started.current.add(item.key);
@@ -100,7 +101,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
   /** Why the file can't be sent, checked against the server's limits; null while they are not known. */
   const sizeCheck = useCallback((file: File) => (limits ? sizeProblem(file, limits) : null), [limits]);
 
-  const busy = items.some(inProgress);
+  const busy = items.some(unfinished);
   useEffect(() => {
     if (!busy) return undefined;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -117,7 +118,8 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
         companion,
         preview: preview(companion ?? file), // a pair's JPEG stands in for the RAW, which the browser can't show
         species: batch,
-        status: problems.some(Boolean) ? "failed" : "waiting",
+        status: problems.some(Boolean) ? "failed" : "draft",
+        selected: false,
         progress: 0,
         photo: null,
         pairCheck: companion ? "checking" : null,
@@ -139,16 +141,14 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /**
-   * Queue files. A RAW and a JPEG with the same name (DSC_0001.NEF + DSC_0001.JPG) are a RAW+JPEG pair (D12): one
-   * photo, the JPEG becoming its preview. A JPEG also joins a RAW with its name that is still waiting from before.
+   * Add files as drafts. A RAW and a JPEG with the same name (DSC_0001.NEF + DSC_0001.JPG) are a RAW+JPEG pair (D12):
+   * one photo, the JPEG becoming its preview. A JPEG also joins a RAW with its name that is still a draft from before.
    */
   const add = useCallback<Uploads["add"]>(
     (files) => {
       const jpegs = new Map(files.filter(isJpeg).map((file) => [stem(file), file]));
-      const waitingRaws = new Map(
-        items
-          .filter((i) => i.status === "waiting" && !started.current.has(i.key) && isRaw(i.file) && !i.companion)
-          .map((i) => [stem(i.file), i]),
+      const draftRaws = new Map(
+        items.filter((i) => i.status === "draft" && isRaw(i.file) && !i.companion).map((i) => [stem(i.file), i]),
       );
       const paired = new Set(
         files
@@ -156,7 +156,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
           .map((raw) => jpegs.get(stem(raw)))
           .filter((f) => f !== undefined),
       );
-      const joins = new Map<number, Partial<UploadItem>>(); // changes to a waiting RAW a JPEG joins
+      const joins = new Map<number, Partial<UploadItem>>(); // changes to a draft RAW a JPEG joins
       const joinedPairs: [number, File, File][] = [];
       const added: UploadItem[] = [];
       for (const file of files) {
@@ -165,7 +165,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
           added.push(newItem(file, jpegs.get(stem(file)) ?? null));
           continue;
         }
-        const raw = isJpeg(file) ? waitingRaws.get(stem(file)) : undefined;
+        const raw = isJpeg(file) ? draftRaws.get(stem(file)) : undefined;
         if (raw === undefined || joins.has(raw.key)) {
           added.push(newItem(file, null));
           continue;
@@ -176,24 +176,50 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
           companion: file,
           preview: preview(file),
           problem,
-          status: problem ? "failed" : "waiting",
+          status: problem ? "failed" : "draft",
           pairCheck: "checking",
         });
       }
       setItems((list) => [...list.map((i) => ({ ...i, ...joins.get(i.key) })), ...added]);
-      // Compared only once queued, so a pair waits in the list ("Checking…") rather than out of sight.
+      // Compared only once added, so a pair waits in the list ("Checking…") rather than out of sight.
       for (const i of added) if (i.companion) check(i.key, i.file, i.companion);
       for (const [key, raw, jpeg] of joinedPairs) check(key, raw, jpeg);
     },
     [items, newItem, check, sizeCheck],
   );
 
+  const select = useCallback<Uploads["select"]>((keys, selected) => {
+    setItems((list) => list.map((item) => (keys.includes(item.key) ? { ...item, selected } : item)));
+  }, []);
+
+  const confirm = useCallback<Uploads["confirm"]>((keys) => {
+    setItems((list) =>
+      list.map((item) =>
+        keys.includes(item.key) && confirmable(item) ? { ...item, status: "waiting", selected: false } : item,
+      ),
+    );
+  }, []);
+
+  /** Takes items out of the list, and lets go of their previews. */
+  const drop = useCallback(
+    (gone: (item: UploadItem) => boolean) => {
+      for (const item of items) if (gone(item) && item.preview) URL.revokeObjectURL(item.preview);
+      setItems((list) => list.filter((item) => !gone(item)));
+    },
+    [items],
+  );
+  const remove = useCallback<Uploads["remove"]>(
+    (keys) => drop((item) => item.status === "draft" && keys.includes(item.key)),
+    [drop],
+  );
+  const clearFinished = useCallback(() => drop((item) => !unfinished(item)), [drop]);
+
   const unpair = useCallback<Uploads["unpair"]>(
     (key) => {
       const jpegKey = nextKey.current++;
       setItems((list) => {
         const pair = list.find((i) => i.key === key);
-        if (!pair?.companion || pair.status === "uploading" || pair.status === "done") return list;
+        if (!pair?.companion || (pair.status !== "draft" && pair.status !== "failed")) return list;
         // Each file on its own, checked against its own limit again: a pair can fail on its JPEG alone.
         const single = (file: File, extra: Partial<UploadItem>): UploadItem => {
           const problem = sizeCheck(file);
@@ -204,7 +230,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
             companion: null,
             pairCheck: null,
             pairKept: false,
-            status: problem ? "failed" : "waiting",
+            status: problem ? "failed" : "draft",
             problem,
             retryable: false,
             progress: 0,
@@ -224,7 +250,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
   const addBatchSpecies = useCallback((species: Species) => {
     setBatch((list) => withSpecies(list, species));
     setItems((list) =>
-      list.map((item) => (item.status === "waiting" ? { ...item, species: withSpecies(item.species, species) } : item)),
+      list.map((item) => (item.status === "draft" ? { ...item, species: withSpecies(item.species, species) } : item)),
     );
   }, []);
 
@@ -232,7 +258,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
     setBatch((list) => list.filter((s) => s.id !== id));
     setItems((list) =>
       list.map((item) =>
-        item.status === "waiting" ? { ...item, species: item.species.filter((s) => s.id !== id) } : item,
+        item.status === "draft" ? { ...item, species: item.species.filter((s) => s.id !== id) } : item,
       ),
     );
   }, []);
@@ -261,17 +287,15 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
     [update],
   );
 
-  const clearFinished = useCallback(() => {
-    for (const item of items) if (!inProgress(item) && item.preview) URL.revokeObjectURL(item.preview);
-    setItems((list) => list.filter(inProgress));
-  }, [items]);
-
   const value = useMemo<Uploads>(
     () => ({
       items,
       batch,
       limits,
       add,
+      select,
+      confirm,
+      remove,
       addBatchSpecies,
       removeBatchSpecies,
       setSpecies,
@@ -285,6 +309,9 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
       batch,
       limits,
       add,
+      select,
+      confirm,
+      remove,
       addBatchSpecies,
       removeBatchSpecies,
       setSpecies,

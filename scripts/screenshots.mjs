@@ -88,7 +88,8 @@ for (const dark of [false, true]) {
 }
 
 /**
- * The Upload tab with a RAW+JPEG pair held because the files look like two shots, and a file already sent.
+ * The Upload tab with a RAW+JPEG pair still to confirm, held because the files look like two shots, and a file already
+ * confirmed and sent.
  * `fresh` is a JPEG new to this run (each theme needs its own, or the second is a duplicate).
  */
 async function uploadShot(viewport, { dark, fresh, name, phone = false }) {
@@ -99,6 +100,7 @@ async function uploadShot(viewport, { dark, fresh, name, phone = false }) {
   await page.getByRole("option", { name: /Common Kingfisher/ }).click();
   await page.locator('input[type="file"]').setInputFiles([`${FILES}/DSC_0412.NEF`, `${FILES}/DSC_0412.JPG`, `${FILES}/${fresh}`]);
   await page.getByRole("alert").waitFor();
+  await page.getByRole("button", { name: `Confirm ${fresh}` }).click();
   await page.locator("li", { hasText: fresh }).first().getByText("Done").waitFor({ timeout: 20000 });
   if (phone) {
     // Scroll so the batch species, the held pair's notice and the uploaded file are in view under the top bar.

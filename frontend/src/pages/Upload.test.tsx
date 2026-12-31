@@ -43,6 +43,20 @@ const exifJpeg = (name: string, taken: string, model?: string, subsec?: string) 
 
 const input = () => screen.getByTestId<HTMLInputElement>("file-input");
 const choose = (...files: File[]) => fireEvent.change(input(), { target: { files } });
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** Ticks every photo to confirm, and confirms them. */
+function confirmAll() {
+  const all = screen.getByRole<HTMLInputElement>("checkbox", { name: "Select all" });
+  if (!all.checked) fireEvent.click(all);
+  fireEvent.click(button(/^Confirm \d+$/));
+}
+/** Chooses files and confirms them at once, for the tests about what happens then. */
+function send(...files: File[]) {
+  choose(...files);
+  confirmAll();
+}
+const drafts = () => screen.getByRole("list", { name: "To confirm" });
+const uploads = () => screen.getByRole("list", { name: "Uploads" });
 const row = (name: string) => screen.getByText(name).closest("li")!;
 const answer = (xhr: FakeXhr, status: number, body: unknown) => act(() => xhr.respond(status, body));
 const lose = (xhr: FakeXhr) => act(() => xhr.fail());
@@ -68,7 +82,7 @@ describe("Upload", () => {
     expect(input().accept).toContain(".nef");
     expect(input().accept).toContain(".heic");
     expect(input().multiple).toBe(true);
-    expect(screen.queryByRole("list", { name: "Files" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "To confirm" })).not.toBeInTheDocument();
   });
 
   it("opens the picker from the button", async () => {
@@ -78,10 +92,72 @@ describe("Upload", () => {
     expect(click).toHaveBeenCalledOnce();
   });
 
+  it("sends nothing until a photo is confirmed, and then only that one", async () => {
+    const { sent } = await start();
+    choose(file("a.jpg"), file("b.jpg"));
+    expect(drafts().children).toHaveLength(2);
+    expect(screen.queryByRole("list", { name: "Uploads" })).not.toBeInTheDocument();
+    expect(sent).toHaveLength(0);
+
+    await userEvent.click(button("Confirm b.jpg"));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].form.file).toBe("b.jpg");
+    expect(uploads()).toHaveTextContent("b.jpg");
+    expect(drafts()).toHaveTextContent("a.jpg");
+    expect(drafts()).not.toHaveTextContent("b.jpg");
+    await answer(sent[0], 201, makePhoto({ id: 1 }));
+    expect(within(uploads()).getByText("Done")).toBeInTheDocument();
+    expect(sent).toHaveLength(1); // a.jpg still waits for the user
+  });
+
+  it("confirms several photos ticked together, or all of them", async () => {
+    const { sent } = await start();
+    choose(file("a.jpg"), file("b.jpg"), file("c.jpg"));
+    const all = screen.getByRole<HTMLInputElement>("checkbox", { name: "Select all" });
+    expect(screen.queryByText(/selected/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select a.jpg" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select c.jpg" }));
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+    expect(all).toBePartiallyChecked();
+    await userEvent.click(all); // half ticked: ticks the rest
+    expect(all).toBeChecked();
+    expect(screen.getByText("3 selected")).toBeInTheDocument();
+    await userEvent.click(all);
+    expect(screen.queryByText(/selected/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select a.jpg" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select c.jpg" }));
+    await userEvent.click(button("Confirm 2"));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent.map((x) => x.form.file)).toEqual(["a.jpg", "c.jpg"]);
+    expect(drafts()).toHaveTextContent("b.jpg");
+    expect(all).not.toBeChecked();
+    expect(all).not.toBePartiallyChecked();
+  });
+
+  it("takes photos out of the list without sending them, one or several", async () => {
+    const revoke = vi.spyOn(URL, "revokeObjectURL");
+    const { sent } = await start();
+    choose(file("a.jpg"), file("b.nef", 1000, ""), file("c.jpg"), file("d.jpg"));
+    await userEvent.click(button("Remove a.jpg"));
+    expect(screen.queryByText("a.jpg")).not.toBeInTheDocument();
+    expect(revoke).toHaveBeenCalledOnce();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select b.nef" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select c.jpg" }));
+    await userEvent.click(button("Remove"));
+    expect(drafts().children).toHaveLength(1);
+    expect(drafts()).toHaveTextContent("d.jpg");
+    expect(revoke).toHaveBeenCalledTimes(2); // c.jpg's preview; b.nef had none
+    expect(sent).toHaveLength(0);
+  });
+
   it("sends two files at a time, showing each one's progress, then the next", async () => {
     const { sent } = await start();
     choose(file("a.jpg"), file("b.nef", 50 * MB, ""), file("c.jpg"));
     expect(input().value).toBe("");
+    confirmAll();
 
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent.map((xhr) => [xhr.method, xhr.url, xhr.form.file])).toEqual([
@@ -110,6 +186,9 @@ describe("Upload", () => {
   it("refuses files over the limit without sending them", async () => {
     const { sent } = await start();
     choose(file("big.jpg", 41 * MB), file("huge.nef", 71 * MB, ""), file("ok.nef", 69 * MB, ""));
+    expect(uploads()).toHaveTextContent(/big\.jpg.*huge\.nef/); // failed already: nothing to confirm
+    expect(drafts().children).toHaveLength(1);
+    confirmAll();
     expect(within(row("big.jpg")).getByText(/big\.jpg: .*40 MB/)).toBeInTheDocument();
     expect(within(row("huge.nef")).getByText(/70 MB/)).toBeInTheDocument();
     await waitFor(() => expect(sent).toHaveLength(1));
@@ -126,7 +205,7 @@ describe("Upload", () => {
       file("other.jpg"),
       file("IMG_0412.HEIC", 1000, "image/heic"), // neither RAW nor JPEG: never part of a pair
     );
-    expect(screen.getByRole("list", { name: "Files" }).children).toHaveLength(4);
+    expect(drafts().children).toHaveLength(4);
     const pair = row("DSC_0001.NEF");
     expect(pair).toHaveTextContent("DSC_0001.NEF + DSC_0001.JPG");
     expect(pair).toHaveTextContent("52.0 MB + 11.0 MB");
@@ -136,16 +215,18 @@ describe("Upload", () => {
 
     // These test files have no EXIF: the check can't tell, says so, and lets the pair go.
     expect(await within(pair).findByText(/Couldn't check that the JPEG belongs to this RAW/)).toBeInTheDocument();
-    await waitFor(() => expect(sent).toHaveLength(2)); // the two others got there first: the pair was checking
-    await answer(sent[0], 201, makePhoto({ id: 1 }));
-    await waitFor(() => expect(sent.map((x) => x.form.file)).toContain("DSC_0001.NEF"));
-    expect(sent.find((x) => x.form.file === "DSC_0001.NEF")?.form.companion).toBe("DSC_0001.JPG");
+    await userEvent.click(button("Confirm DSC_0001.NEF"));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].form).toEqual({ file: "DSC_0001.NEF", companion: "DSC_0001.JPG", species: [] });
   });
 
-  it("sends a pair whose files are the same shot without a word", async () => {
+  it("lets a pair whose files are the same shot be confirmed, without a word", async () => {
     const { sent } = await start();
     choose(nef("DSC_0001.NEF"), exifJpeg("DSC_0001.JPG", NEF_TAKEN));
     expect(within(row("DSC_0001.NEF")).getByText("Checking…")).toBeInTheDocument();
+    expect(button("Confirm DSC_0001.NEF")).toBeDisabled();
+    await waitFor(() => expect(button("Confirm DSC_0001.NEF")).toBeEnabled());
+    await userEvent.click(button("Confirm DSC_0001.NEF"));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].form).toEqual({ file: "DSC_0001.NEF", companion: "DSC_0001.JPG", species: [] });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -157,18 +238,26 @@ describe("Upload", () => {
     choose(nef("DSC_0001.NEF"), exifJpeg("DSC_0001.JPG", "2025:04:27 17:57:07"), file("next.jpg"));
     const notice = await within(row("DSC_0001.NEF")).findByRole("alert");
     expect(notice).toHaveTextContent(
-      "The JPEG may not belong to this RAW: taken at 17:57:07, the RAW at 17:57:05. Upload them as one photo anyway",
+      "The JPEG may not belong to this RAW: taken at 17:57:07, the RAW at 17:57:05. Keep them as one photo anyway",
     );
-    expect(within(row("DSC_0001.NEF")).getByText("Waiting for you")).toBeInTheDocument();
+    expect(button("Confirm DSC_0001.NEF")).toBeDisabled();
     expect(screen.getByText(/A RAW\+JPEG pair looks like two different shots/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+    expect(screen.getByText("2 selected")).toHaveTextContent("1 pair to keep or separate");
+    fireEvent.click(button("Confirm 1"));
     await waitFor(() => expect(sent).toHaveLength(1)); // the next file goes; the pair doesn't
     expect(sent[0].form.file).toBe("next.jpg");
+    expect(drafts()).toHaveTextContent("DSC_0001.NEF"); // still there, still ticked
+    expect(button("Confirm 0")).toBeDisabled();
 
-    await userEvent.click(within(notice).getByRole("button", { name: "Upload as a pair" }));
+    await userEvent.click(within(notice).getByRole("button", { name: "Keep as a pair" }));
+    expect(sent).toHaveLength(1); // keeping it isn't confirming it
+    fireEvent.click(button("Confirm 1"));
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1].form).toEqual({ file: "DSC_0001.NEF", companion: "DSC_0001.JPG", species: [] });
     expect(screen.queryByText(/pairs? looks? like two different shots/)).not.toBeInTheDocument();
-    expect(row("DSC_0001.NEF")).toHaveTextContent("uploaded as a pair, as you chose");
+    expect(row("DSC_0001.NEF")).toHaveTextContent("kept as a pair, as you chose");
   });
 
   it("counts every held pair, and sends each file of one on its own once separated", async () => {
@@ -188,6 +277,8 @@ describe("Upload", () => {
     await userEvent.click(
       within(within(row("DSC_0001.NEF")).getByRole("alert")).getByRole("button", { name: "Separate" }),
     );
+    expect(drafts().children).toHaveLength(3);
+    confirmAll();
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent.map((x) => x.form)).toEqual([
       { file: "DSC_0001.NEF", companion: null, species: [] },
@@ -196,49 +287,53 @@ describe("Upload", () => {
     expect(screen.getByText(/A RAW\+JPEG pair looks/)).toBeInTheDocument(); // the other one still waits
   });
 
-  it("lets a JPEG join a RAW still waiting from before, checking them then", async () => {
+  it("lets a JPEG join a RAW still to confirm from before, checking them then", async () => {
     const { sent } = await start();
-    choose(file("a.nef", 1000, ""), file("b.nef", 1000, ""), nef("dsc_0003.nef"));
-    await waitFor(() => expect(sent).toHaveLength(2)); // a and b are going; dsc_0003 waits
+    choose(file("a.nef", 1000, ""), nef("dsc_0003.nef"));
+    await userEvent.click(button("Confirm a.nef"));
+    await waitFor(() => expect(sent).toHaveLength(1));
     choose(exifJpeg("DSC_0003.JPG", "2025:04:27 18:00:00"), file("A.JPG"), file("b.jpg"));
     expect(row("dsc_0003.nef")).toHaveTextContent("dsc_0003.nef + DSC_0003.JPG");
-    expect(row("A.JPG")).not.toHaveTextContent("+"); // a.nef is being sent: too late to join it
+    expect(row("A.JPG")).not.toHaveTextContent("+"); // a.nef is confirmed: too late to join it
     expect(row("b.jpg")).not.toHaveTextContent("+");
     expect(await within(row("dsc_0003.nef")).findByRole("alert")).toHaveTextContent("taken at 18:00:00");
-    await answer(sent[0], 201, makePhoto({ id: 1 }));
-    await waitFor(() => expect(sent).toHaveLength(3));
-    expect(sent[2].form.file).toBe("A.JPG"); // the held pair stays behind
+    confirmAll();
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1].form.file).toBe("A.JPG");
+    expect(drafts()).toHaveTextContent("dsc_0003.nef"); // the held pair stays behind
   });
 
   it("ignores a check that finishes after its pair was separated", async () => {
     const { sent } = await start();
     choose(nef("DSC_0001.NEF"), exifJpeg("DSC_0001.JPG", "2025:04:27 17:59:00"));
-    await userEvent.click(screen.getByRole("button", { name: "Upload DSC_0001.NEF and DSC_0001.JPG separately" }));
+    await userEvent.click(screen.getByRole("button", { name: "Separate DSC_0001.NEF and DSC_0001.JPG" }));
+    confirmAll();
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("refuses a pair whose JPEG is over the limit, and sends the RAW on its own once separated", async () => {
     const { sent } = await start();
-    choose(file("a.nef", 1000, ""), file("b.nef", 1000, ""), file("c.nef", 1000, ""), file("c.jpg", 41 * MB));
+    choose(file("c.nef", 1000, ""), file("c.jpg", 41 * MB));
     expect(within(row("c.nef")).getByText(/c\.jpg: .*40 MB/)).toBeInTheDocument();
-    await waitFor(() => expect(sent).toHaveLength(2));
-    await userEvent.click(screen.getByRole("button", { name: "Upload c.nef and c.jpg separately" }));
+    await userEvent.click(button("Separate c.nef and c.jpg"));
     expect(within(row("c.jpg")).getByText(/40 MB/)).toBeInTheDocument(); // still too large alone
-    expect(within(row("c.nef")).getByText("Waiting")).toBeInTheDocument();
-    await answer(sent[0], 201, makePhoto({ id: 1 }));
-    await waitFor(() => expect(sent).toHaveLength(3));
-    expect(sent[2].form).toEqual({ file: "c.nef", companion: null, species: [] });
+    await userEvent.click(button("Confirm c.nef"));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].form).toEqual({ file: "c.nef", companion: null, species: [] });
   });
 
   it("explains a pair the proxy refused as too large together, and lets it go separately", async () => {
     const { sent } = await start();
     choose(file("big.nef", 60 * MB, ""), file("big.jpg", 30 * MB));
+    await waitFor(() => expect(button("Confirm big.nef")).toBeEnabled());
+    confirmAll();
     await waitFor(() => expect(sent).toHaveLength(1));
     await answer(sent[0], 413, "<html><body>413 Request Entity Too Large</body></html>"); // nginx's page
     expect(within(row("big.nef")).getByText("Too large for the server's request limit")).toBeInTheDocument();
     expect(within(row("big.nef")).queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Upload big.nef and big.jpg separately" }));
+    await userEvent.click(button("Separate big.nef and big.jpg"));
+    confirmAll(); // two photos now, so they are confirmed again
     await waitFor(() => expect(sent).toHaveLength(3));
     expect(sent.slice(1).map((x) => [x.form.file, x.form.companion])).toEqual([
       ["big.nef", null],
@@ -246,10 +341,9 @@ describe("Upload", () => {
     ]);
   });
 
-  it("gives a second JPEG for the same waiting RAW, or one that fails, its own row", async () => {
-    const { sent } = await start();
-    choose(file("a.nef", 1000, ""), file("b.nef", 1000, ""), file("c.nef", 1000, ""), file("d.nef", 1000, ""));
-    await waitFor(() => expect(sent).toHaveLength(2));
+  it("gives a second JPEG for the same RAW its own row, and refuses a pair one makes too large", async () => {
+    await start();
+    choose(file("c.nef", 1000, ""), file("d.nef", 1000, ""));
     choose(file("c.jpg", 1000, ""), file("C.JPG")); // the first joins c.nef (no preview from an unknown type)
     expect(row("c.nef")).toHaveTextContent("c.nef + c.jpg");
     expect(row("c.nef").querySelector("img")).toBeNull();
@@ -260,7 +354,7 @@ describe("Upload", () => {
 
   it("sends everything when the limits couldn't be loaded, leaving it to the server", async () => {
     const { sent } = await start({ "GET /health": { status: 500, body: {} } });
-    choose(file("big.jpg", 41 * MB));
+    send(file("big.jpg", 41 * MB));
     await waitFor(() => expect(sent).toHaveLength(1));
   });
 
@@ -268,7 +362,7 @@ describe("Upload", () => {
     const { sent } = await start();
     fireEvent.change(input(), { target: { files: null } });
     expect(sent).toHaveLength(0);
-    expect(screen.queryByRole("list", { name: "Files" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "To confirm" })).not.toBeInTheDocument();
   });
 
   it("takes files dropped anywhere on the tab, highlighting the drop zone meanwhile", async () => {
@@ -284,6 +378,7 @@ describe("Upload", () => {
     fireEvent.dragOver(page);
     fireEvent.drop(page, { dataTransfer: { files: [file("dropped.jpg")] } });
     expect(zone).not.toHaveClass("border-primary");
+    confirmAll();
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].form.file).toBe("dropped.jpg");
   });
@@ -299,7 +394,7 @@ describe("Upload", () => {
     [415, { detail: "Unsupported file type" }, "Unsupported file type", null],
   ])("shows why the server refused a file (%i), with no retry", async (status, body, message, link) => {
     const { sent } = await start();
-    choose(file("a.jpg"));
+    send(file("a.jpg"));
     await waitFor(() => expect(sent).toHaveLength(1));
     await answer(sent[0], status, body);
     const shown = row("a.jpg");
@@ -311,7 +406,7 @@ describe("Upload", () => {
 
   it("offers a retry after a lost connection or a server error, and sends the file again", async () => {
     const { sent } = await start();
-    choose(file("a.jpg"), file("b.jpg"));
+    send(file("a.jpg"), file("b.jpg"));
     await waitFor(() => expect(sent).toHaveLength(2));
     await lose(sent[0]);
     await answer(sent[1], 502, "<html>Bad gateway</html>"); // a proxy's page, not JSON
@@ -328,7 +423,7 @@ describe("Upload", () => {
     const expired = vi.fn<() => void>();
     window.addEventListener(SESSION_EXPIRED, expired);
     const { sent } = await start();
-    choose(file("a.jpg"));
+    send(file("a.jpg"));
     await waitFor(() => expect(sent).toHaveLength(1));
     await answer(sent[0], 401, { detail: "Not authenticated" });
     window.removeEventListener(SESSION_EXPIRED, expired);
@@ -338,7 +433,7 @@ describe("Upload", () => {
 
   it("names a failure by its status when there is no text for it", async () => {
     const { sent } = await start();
-    choose(file("a.jpg"));
+    send(file("a.jpg"));
     await waitFor(() => expect(sent).toHaveLength(1));
     await act(() => sent[0].respond(500, "", ""));
     expect(within(row("a.jpg")).getByText("Upload failed")).toBeInTheDocument();
@@ -347,7 +442,7 @@ describe("Upload", () => {
   it("clears what is finished, keeping what is still going", async () => {
     const revoke = vi.spyOn(URL, "revokeObjectURL");
     const { sent } = await start();
-    choose(file("a.jpg"), file("b.nef", 1000, ""), file("c.jpg"));
+    send(file("a.jpg"), file("b.nef", 1000, ""), file("c.jpg"));
     await waitFor(() => expect(sent).toHaveLength(2));
     await answer(sent[0], 201, makePhoto({ id: 1 }));
     await answer(sent[1], 409, { detail: "dup" });
@@ -358,13 +453,18 @@ describe("Upload", () => {
     expect(revoke).toHaveBeenCalledOnce(); // a.jpg's preview; b.nef had none
   });
 
-  it("asks before the browser tab closes while files are going", async () => {
+  it("asks before the browser tab closes while files are to confirm or going", async () => {
     const { sent } = await start();
     const before = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(before);
     expect(before.defaultPrevented).toBe(false);
 
     choose(file("a.jpg"));
+    const draft = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(draft);
+    expect(draft.defaultPrevented).toBe(true);
+
+    confirmAll();
     await waitFor(() => expect(sent).toHaveLength(1));
     const during = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(during);
@@ -378,11 +478,12 @@ describe("Upload", () => {
 });
 
 describe("Upload species", () => {
-  it("sends the batch's species with every file, and adds them to the files still waiting", async () => {
+  it("sends the batch's species with every file, and adds them to the files still to confirm", async () => {
     routesNow = { "GET /health": { body: health } };
     const { sent } = await start(routesNow);
-    choose(file("a.jpg"), file("b.jpg"), file("c.jpg")); // c waits; a and b are sent without species
-    await waitFor(() => expect(sent).toHaveLength(2));
+    choose(file("a.jpg"), file("c.jpg"));
+    await userEvent.click(button("Confirm a.jpg")); // sent without species
+    await waitFor(() => expect(sent).toHaveLength(1));
 
     await pickSpecies(screen.getByRole("combobox", { name: "Add a species for the batch" }), "heron", /Grey Heron/);
     const batch = screen.getByRole("list", { name: "Species for every photo in this batch" });
@@ -392,9 +493,9 @@ describe("Upload species", () => {
 
     choose(file("d.jpg"));
     expect(within(row("d.jpg")).getByText("Grey Heron")).toBeInTheDocument(); // later files get it too
-    await answer(sent[0], 201, makePhoto({ id: 1 }));
-    await waitFor(() => expect(sent).toHaveLength(3));
-    expect(sent[2].form).toEqual({ file: "c.jpg", companion: null, species: ["1"] });
+    await userEvent.click(button("Confirm c.jpg"));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1].form).toEqual({ file: "c.jpg", companion: null, species: ["1"] });
 
     // While being sent, a file's species can't change.
     expect(within(row("c.jpg")).queryByRole("button", { name: /Remove/ })).not.toBeInTheDocument();
@@ -406,11 +507,10 @@ describe("Upload species", () => {
     expect(within(row("c.jpg")).getByText("Grey Heron")).toBeInTheDocument();
   });
 
-  it("changes one waiting file's species before it is sent", async () => {
+  it("changes one file's species before it is sent", async () => {
     routesNow = { "GET /health": { body: health } };
     const { sent } = await start(routesNow);
     choose(file("a.jpg"), file("b.jpg"), file("c.jpg"));
-    await waitFor(() => expect(sent).toHaveLength(2));
 
     await userEvent.click(within(row("c.jpg")).getByRole("button", { name: "Add species to c.jpg" }));
     await pickSpecies(screen.getByRole("combobox", { name: "Species for c.jpg" }), "egret", /Little Egret/);
@@ -425,15 +525,20 @@ describe("Upload species", () => {
     await pickSpecies(screen.getByRole("combobox", { name: "Add a species for the batch" }), "heron", /Grey Heron/);
     expect(within(row("c.jpg")).getAllByText("Grey Heron")).toHaveLength(1);
 
+    // Confirmed but not its turn yet: its species can still change.
+    confirmAll();
+    await waitFor(() => expect(sent).toHaveLength(2));
+    await userEvent.click(within(row("c.jpg")).getByRole("button", { name: "Add species to c.jpg" }));
+    await pickSpecies(screen.getByRole("combobox", { name: "Species for c.jpg" }), "egret", /Little Egret/);
     await answer(sent[0], 201, makePhoto({ id: 1 }));
     await waitFor(() => expect(sent).toHaveLength(3));
-    expect(sent[2].form).toEqual({ file: "c.jpg", companion: null, species: ["1"] });
+    expect(sent[2].form).toEqual({ file: "c.jpg", companion: null, species: ["1", "2"] });
   });
 
   it("saves a species change on an uploaded photo, and says when it doesn't save", async () => {
     routesNow = { "GET /health": { body: health } };
     const { sent } = await start(routesNow);
-    choose(file("a.jpg"));
+    send(file("a.jpg"));
     await waitFor(() => expect(sent).toHaveLength(1));
     await answer(sent[0], 201, makePhoto({ id: 7, species: [HERON] }));
     expect(within(row("a.jpg")).getByText("Grey Heron")).toBeInTheDocument(); // as the server stored them
@@ -465,7 +570,7 @@ describe("Upload species", () => {
   it("changes the species of a file that failed and can be retried", async () => {
     routesNow = { "GET /health": { body: health } };
     const { sent } = await start(routesNow);
-    choose(file("a.jpg"));
+    send(file("a.jpg"));
     await waitFor(() => expect(sent).toHaveLength(1));
     await lose(sent[0]);
     await userEvent.click(within(row("a.jpg")).getByRole("button", { name: "Add species to a.jpg" }));
@@ -495,7 +600,7 @@ function Separator() {
 }
 
 describe("useUploads", () => {
-  it("leaves the queue alone when asked to separate what isn't a waiting pair", async () => {
+  it("leaves the queue alone when asked to separate what isn't a pair to confirm", async () => {
     stubXhr();
     render(
       <UploadsProvider>
