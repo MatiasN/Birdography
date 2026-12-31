@@ -115,6 +115,9 @@ export const plural = (count: number, one: string, many = `${one}s`) => `${count
 /** How many photos a filter matches and how many species they show, from /photos/summary. */
 export type Summary = { photos: number; species: number };
 
+/** What all the user's photos add up to, from /stats; `places` are those with photos. */
+export type Stats = Summary & { places: number };
+
 export type User = { id: number; email: string; species_name_language: NameLanguage; expires_at: string };
 
 /** Fired on any 401 outside the login and password forms: the session expired or was ended elsewhere. */
