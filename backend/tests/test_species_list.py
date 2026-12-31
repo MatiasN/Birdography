@@ -99,6 +99,15 @@ def test_names_in_the_list():
     assert by_name["Nannus troglodytes"]["name_pt"] == "Carriça-eurasiática"
 
 
+def test_american_names_only_where_they_differ_and_never_another_species_name():
+    entries = species_list.read()
+    by_name = {e["scientific_name"]: e["name_en_us"] for e in entries}
+    assert (by_name["Ardea cinerea"], by_name["Erithacus rubecula"]) == ("Gray Heron", None)
+    american = [e["name_en_us"].lower() for e in entries if e["name_en_us"]]
+    assert len(american) == len(set(american)) == 877
+    assert not set(american) & {e["name_en"].lower() for e in entries}
+
+
 # --- loading -----------------------------------------------------------------------------------------------------
 
 
@@ -143,6 +152,12 @@ def test_names_typed_by_hand_are_kept_and_the_missing_one_filled_in(client):
         row = get(mine)
         assert (row.scientific_name, row.name_en, row.name_pt) == ("Ardea cinerea", "Grey Heron", "Garça do rio")
         assert (row.ebird_code, row.taxon_order) == ("graher1", 2)
+
+
+def test_american_names_are_added_to_species_there_already(client):
+    mine = client.post("/species", json={"scientific_name": "Ardea cinerea", "name_en": "My heron"}).json()["id"]
+    assert counts(load([HERON | {"name_en_us": "Gray Heron"}])) == (0, 1, 0)
+    assert (get(mine).name_en, get(mine).name_en_us) == ("My heron", "Gray Heron")
 
 
 def test_a_species_in_the_trash_is_updated_and_stays_there():

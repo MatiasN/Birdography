@@ -220,6 +220,22 @@ def test_search_ignores_hyphens_and_wildcards(client):
     assert len(search(client, q="  ")) == len(ROBINS)  # blank: no filter
 
 
+def test_search_finds_american_names_and_ranks_them_like_the_others(client):
+    ids = add_all(client)
+    with Session(engine) as db:
+        db.get(Species, ids["Ardea cinerea"]).name_en_us = "Gray Heron"
+        db.commit()
+    assert search(client, q="gray heron") == search(client, q="GRAY-HER") == ["Ardea cinerea"]
+    (heron,) = client.get("/species", params={"q": "gray heron"}).json()
+    assert heron["name_en"] == "Grey Heron"  # the name shown stays
+
+
+def test_search_puts_a_name_inside_a_word_last_when_other_names_are_missing(client):
+    for scientific, en, order in (("Avis una", "Seagray Bird", 1), ("Avis altera", "Gray Bird", 2)):
+        client.post("/species", json={"scientific_name": scientific, "name_en": en, "taxon_order": order})
+    assert search(client, q="gray") == ["Avis altera", "Avis una"]
+
+
 def test_photographed_keeps_your_species_only(client):
     ids = add_all(client)
     photo = upload(client, species_ids=[ids["Ardea cinerea"], ids["Turdus migratorius"]]).json()

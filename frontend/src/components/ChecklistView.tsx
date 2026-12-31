@@ -31,7 +31,13 @@ export default function ChecklistView({ answer, show, onShow }: Props) {
   const rarities = species.filter(({ rare }) => rare);
   const found = (rows: typeof species) =>
     filtered(rows, show).filter((row) =>
-      matchesText(search, row.species.name_en, row.species.name_pt, row.species.scientific_name),
+      matchesText(
+        search,
+        row.species.name_en,
+        row.species.name_en_us,
+        row.species.name_pt,
+        row.species.scientific_name,
+      ),
     );
   const sections = [
     { label: "Regular species", rows: found(regular) },

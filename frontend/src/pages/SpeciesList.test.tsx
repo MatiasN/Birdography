@@ -66,6 +66,16 @@ describe("Species tab", () => {
     expect(screen.getByRole("heading", { name: "No species of yours matches" })).toBeInTheDocument();
   });
 
+  it("finds a species by its American name", async () => {
+    const [stork, heron] = LIST;
+    const american = { ...heron, species: { ...heron.species, name_en_us: "Gray Heron" } };
+    mockApi({ "GET /photos/species": { body: [stork, american] } });
+    renderAt(<SpeciesList />, "/species");
+    await screen.findByRole("link", { name: /White Stork/ });
+    await userEvent.type(search(), "gray");
+    expect(cards()).toEqual([expect.stringMatching(/Grey Heron/)]);
+  });
+
   it("explains itself while there are none", async () => {
     mockApi({ "GET /photos/species": { body: [] } });
     renderAt(<SpeciesList />, "/species");
