@@ -93,6 +93,10 @@ describe("Place page", () => {
     expect(await screen.findByText("boom")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(await heading()).toHaveTextContent("Salreu");
+    await userEvent.click(screen.getByRole("button", { name: "Rename" }));
+    expect(screen.getByRole("textbox")).toHaveValue("Salreu"); // not what was typed before
+    await userEvent.keyboard("{Escape}");
+    expect(await heading()).toHaveTextContent("Salreu");
   });
 
   it("merges into another place, the nearest offered first, once confirmed", async () => {

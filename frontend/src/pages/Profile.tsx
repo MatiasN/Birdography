@@ -1,5 +1,6 @@
-import { LogOutIcon } from "lucide-react";
+import { LogOutIcon, MapPinnedIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { initial } from "@/lib/initial";
 import NameLanguagePicker from "@/components/NameLanguagePicker";
 import Stats from "@/components/Stats";
@@ -11,7 +12,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLayout } from "@/hooks/useLayout";
-import { DATE_FORMAT, json, send } from "@/api";
+import { useMyPlaces } from "@/hooks/useMyPlaces";
+import { DATE_FORMAT, json, plural, send } from "@/api";
 import { useSave } from "@/hooks/useSave";
 import ErrorAlert from "@/components/ErrorAlert";
 
@@ -100,7 +102,36 @@ function PasswordCard() {
   );
 }
 
-/** The account: who is logged in, the stats, the theme, species names, the password and logging out (plan 0007 §5.1). */
+/** The way to the page of all the user's places, saying how many still need a name. */
+function PlacesCard() {
+  const places = useMyPlaces();
+  const known = Array.isArray(places) ? places : [];
+  const unnamed = known.filter(({ place }) => place.name === null).length;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>My places</h2>
+        </CardTitle>
+        <CardDescription>
+          {known.length === 0
+            ? "Where you took your photos, to name and rename."
+            : `${plural(known.length, "place")}, ${unnamed === 0 ? "all with a name" : `${unnamed} without a name`}.`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button variant="outline" asChild>
+          <Link to="/profile/places">
+            <MapPinnedIcon />
+            Name and rename places
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** The account: who is logged in, the stats, the places, the theme, species names, the password and logging out (plan 0007 §5.1). */
 export default function Profile() {
   const { user, logout } = useLayout();
   return (
@@ -116,6 +147,7 @@ export default function Profile() {
           </div>
         </div>
         <Stats />
+        <PlacesCard />
         <Card>
           <CardHeader>
             <CardTitle>

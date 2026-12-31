@@ -7,24 +7,14 @@ import ErrorAlert from "@/components/ErrorAlert";
 import Fact from "@/components/Fact";
 import PhotoGrid from "@/components/PhotoGrid";
 import PhotoPanel from "@/components/PhotoPanel";
+import PlaceNameForm from "@/components/PlaceNameForm";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAnswer } from "@/hooks/useAnswer";
 import { usePhotoList } from "@/hooks/usePhotoList";
 import { useSave } from "@/hooks/useSave";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
-import {
-  api,
-  isGone,
-  json,
-  placeName,
-  plural,
-  regionName,
-  type Place,
-  type PlaceCount,
-  type SpeciesCount,
-} from "@/api";
+import { api, isGone, placeName, plural, regionName, type Place, type PlaceCount, type SpeciesCount } from "@/api";
 import { distanceKm, distanceLabel } from "@/lib/distance";
 import { daysLabel } from "@/lib/filters";
 
@@ -35,57 +25,29 @@ const PLACES = "/catalogue?view=places";
 /** How many other places the merge menu offers, the nearest first: two that are one are never far apart. */
 const NEAREST = 8;
 
-/** Outside the component, so it runs once, when the field appears. */
-const focus = (input: HTMLInputElement | null) => input?.focus();
-
 /** The place's name, and a form in its stead while it is being changed. */
 function Name({ place, onChange }: { place: Place; onChange: (place: Place) => void }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const { saving, error, run } = useSave();
-
-  if (draft === null) {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
     return (
-      <div className="flex items-center gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{placeName(place)}</h1>
-        <Button
-          variant={place.name === null ? "outline" : "ghost"}
-          size="sm"
-          onClick={() => setDraft(place.name ?? "")}
-        >
-          <PencilIcon />
-          {place.name === null ? "Name it" : "Rename"}
-        </Button>
-      </div>
+      <PlaceNameForm
+        place={place}
+        onCancel={() => setEditing(false)}
+        onSaved={(saved) => {
+          onChange(saved);
+          setEditing(false);
+        }}
+      />
     );
   }
   return (
-    <form
-      className="space-y-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void run(async () => {
-          onChange(await api<Place>(`/locations/${place.id}`, json("PATCH", { name: draft })));
-          setDraft(null);
-        }, "Could not save the name");
-      }}
-    >
-      <div className="flex max-w-lg gap-2">
-        <Input
-          aria-label="Name of the place"
-          ref={focus}
-          maxLength={200}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <Button type="submit" disabled={saving || draft.trim() === ""}>
-          Save
-        </Button>
-        <Button type="button" variant="outline" disabled={saving} onClick={() => setDraft(null)}>
-          Cancel
-        </Button>
-      </div>
-      <ErrorAlert message={error} />
-    </form>
+    <div className="flex items-center gap-2">
+      <h1 className="text-2xl font-semibold tracking-tight">{placeName(place)}</h1>
+      <Button variant={place.name === null ? "outline" : "ghost"} size="sm" onClick={() => setEditing(true)}>
+        <PencilIcon />
+        {place.name === null ? "Name it" : "Rename"}
+      </Button>
+    </div>
   );
 }
 
