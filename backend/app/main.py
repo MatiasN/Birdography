@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import DataError
 
-from app import auth, checklists, exiftool, locations, near, photos, species
+from app import auth, checklists, exiftool, locations, near, photos, species, stats
 from app.config import settings
 from app.db import DB
 
@@ -44,7 +44,7 @@ def check_upload_dir() -> None:
 
 app = FastAPI(title="Birdography", lifespan=lifespan)
 app.include_router(auth.router)
-for module in (photos, species, locations, near, checklists):
+for module in (photos, species, locations, near, checklists, stats):
     app.include_router(module.router, dependencies=[Depends(auth.get_current_user)])
 
 

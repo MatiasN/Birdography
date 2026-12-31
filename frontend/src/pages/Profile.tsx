@@ -2,6 +2,7 @@ import { LogOutIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { initial } from "@/lib/initial";
 import NameLanguagePicker from "@/components/NameLanguagePicker";
+import Stats from "@/components/Stats";
 import ThemePicker from "@/components/ThemePicker";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -99,7 +100,7 @@ function PasswordCard() {
   );
 }
 
-/** The account: who is logged in, the theme, species names, the password and logging out (plan 0007 §5.1). */
+/** The account: who is logged in, the stats, the theme, species names, the password and logging out (plan 0007 §5.1). */
 export default function Profile() {
   const { user, logout } = useLayout();
   return (
@@ -114,7 +115,7 @@ export default function Profile() {
             <p className="text-sm text-muted-foreground">Signed in on this device until {dateText(user.expires_at)}</p>
           </div>
         </div>
-        {/* Phase 3's stats go here, above the settings. */}
+        <Stats />
         <Card>
           <CardHeader>
             <CardTitle>

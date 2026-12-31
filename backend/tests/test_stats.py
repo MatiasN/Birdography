@@ -1,0 +1,74 @@
+"""The stats of the profile page (plan 0018)."""
+
+import pytest
+
+from tests.conftest import login, make_jpeg, trash_species
+
+SALREU = {"lat": 40.735, "lon": -8.585}
+MURTOSA = {"lat": 40.735, "lon": -8.640}  # 4.6 km west
+
+
+@pytest.fixture
+def heron(client):
+    return add(client, "Ardea cinerea")
+
+
+@pytest.fixture
+def stork(client):
+    return add(client, "Ciconia ciconia")
+
+
+def add(client, scientific):
+    return client.post("/species", json={"scientific_name": scientific, "name_en": scientific}).json()["id"]
+
+
+def upload(client, *species, at=None):
+    form = {"species_ids": [str(i) for i in species]}
+    photo = client.post("/photos", files={"file": ("bird.jpg", make_jpeg(), "image/jpeg")}, data=form).json()["id"]
+    return client.patch(f"/photos/{photo}", json=at).json() if at else {"id": photo}
+
+
+def totals(client):
+    body = client.get("/stats").raise_for_status().json()
+    return body["photos"], body["species"], body["places"]
+
+
+def test_totals_agree_with_the_lists_they_link_to(client, heron, stork):
+    add(client, "Upupa epops")  # never photographed
+    upload(client, heron, stork, at=SALREU)
+    upload(client, heron, at=SALREU)
+    upload(client, at=MURTOSA)
+    upload(client)  # neither species nor place
+
+    assert totals(client) == (4, 2, 2)
+    assert totals(client) == tuple(len(client.get(f"/photos{path}").json()) for path in ("", "/species", "/locations"))
+
+
+def test_an_account_without_photos(client, heron):
+    assert client.get("/stats").json() == {"photos": 0, "species": 0, "places": 0}
+
+
+def test_the_trash_does_not_count(client, heron, stork):
+    upload(client, heron, at=SALREU)
+    gone = upload(client, stork, at=MURTOSA)
+    assert totals(client) == (2, 2, 2)
+
+    client.delete(f"/photos/{gone['id']}").raise_for_status()
+    assert totals(client) == (1, 1, 1)
+    trash_species(heron)
+    assert totals(client) == (1, 0, 1)
+
+
+def test_a_place_in_the_trash_does_not_count(client):
+    photo = upload(client, at=SALREU)
+    client.delete(f"/locations/{photo['location_id']}").raise_for_status()
+    assert totals(client) == (1, 0, len(client.get("/photos/locations").json())) == (1, 0, 0)
+
+
+def test_another_account_has_stats_of_its_own(client, heron):
+    upload(login("other@example.org"), heron, at=SALREU)
+    assert totals(client) == (0, 0, 0)
+
+
+def test_stats_need_a_login(anon):
+    assert anon.get("/stats").status_code == 401
