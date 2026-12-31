@@ -112,16 +112,18 @@ describe("Catalogue", () => {
   it("opens a photo, keeps it in sync with what the detail saves, and closes it", async () => {
     const saved = makePhoto({ id: 2, lat: 38, lon: -9, point_manual: true });
     await start([makePhoto({ id: 1 }), makePhoto({ id: 2, lat: null, lon: null })], {
+      "GET /photos/locations": { body: [] },
       "PATCH /photos/2": { body: saved },
     });
     await screen.findByText(/No position/);
     await userEvent.click(tiles()[1]);
     const dialog = await screen.findByRole("dialog", { name: "Photo details" });
-    const use = await within(dialog).findByRole("button", { name: "Use this spot" }); // the detail loads lazily
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Choose on the map" })); // the detail loads lazily
     clickMap(38, -9);
-    await userEvent.click(use);
+    await userEvent.click(screen.getByRole("button", { name: "Use this spot" }));
     expect(await within(dialog).findByText("Position chosen by you.")).toBeInTheDocument();
     expect(screen.queryByText(/No position/)).not.toBeInTheDocument(); // the tile got the saved photo too
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Where it was taken" })).not.toBeInTheDocument());
     await userEvent.click(within(dialog).getByRole("button", { name: "Back" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(tiles()[1]).toHaveFocus()); // the sheet has no Radix trigger; focus goes back to the tile
@@ -157,13 +159,15 @@ describe("Catalogue", () => {
       [makePhoto({ id: 1 })],
       {
         "GET /photos/9": { body: older },
+        "GET /photos/locations": { body: [] },
         "PATCH /photos/9": { body: makePhoto({ id: 9, lat: 38, lon: -9, point_manual: true }) },
       },
       "/catalogue?photo=9",
     );
     const dialog = await screen.findByRole("dialog", { name: "Photo details" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Choose on the map" }));
     clickMap(38, -9);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Use this spot" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use this spot" }));
     expect(await within(dialog).findByText("Position chosen by you.")).toBeInTheDocument();
   });
 

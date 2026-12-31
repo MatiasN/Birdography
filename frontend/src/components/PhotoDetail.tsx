@@ -1,7 +1,7 @@
 import "leaflet/dist/leaflet.css";
-import { GitMergeIcon, PlusIcon, XIcon } from "lucide-react";
+import { GitMergeIcon, MapPinIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { CircleMarker, MapContainer, TileLayer, useMapEvents } from "react-leaflet";
+import { CircleMarker, MapContainer, TileLayer } from "react-leaflet";
 import { Link } from "react-router-dom";
 import ErrorAlert from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
@@ -17,11 +17,13 @@ import {
   type Photo,
   type Species,
 } from "@/api";
+import { useBackToClose } from "@/hooks/useBackToClose";
 import { useSave } from "@/hooks/useSave";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 import InvalidateOnResize from "@/components/InvalidateOnResize";
 import SpeciesNames from "@/components/SpeciesNames";
 import SpeciesPicker from "@/components/SpeciesPicker";
+import SpotPicker, { type Spot } from "@/components/SpotPicker";
 import { ATTRIBUTION, DEFAULT_CENTER, DEFAULT_ZOOM, OSM } from "@/map";
 
 type Props = {
@@ -29,19 +31,11 @@ type Props = {
   onChange: (photo: Photo) => void;
 };
 
-type Point = { lat: number; lon: number };
-
-// Markers on the light OSM tiles (D9), so fixed colours rather than theme ones: emerald-700 and amber-700.
+// The marker on the light OSM tiles (D9), so a fixed colour rather than a theme one: emerald-700.
 const SAVED = "#047857";
-const PICKED = "#b45309";
-
-function ClickToPick({ onPick }: { onPick: (point: Point) => void }) {
-  useMapEvents({ click: ({ latlng }) => onPick({ lat: latlng.lat, lon: latlng.wrap().lng }) });
-  return null;
-}
 
 function positionText(photo: Photo): string {
-  if (!position(photo)) return "No position. Click the map where this photo was taken.";
+  if (!position(photo)) return "No position. Choose where this photo was taken on the map.";
   return photo.point_manual ? "Position chosen by you." : "Position from the camera's GPS.";
 }
 
@@ -165,17 +159,13 @@ function SpeciesSection({ photo, onChange }: Props) {
   );
 }
 
-/** Metadata of one photo and a map to set where it was taken when the camera did not know. */
+/** Metadata of one photo and where it was taken, which a full-screen map changes (plan 0020). */
 export default function PhotoDetail({ photo, onChange }: Props) {
-  const [pick, setPick] = useState<Point | null>(null);
+  const picker = useBackToClose("spot");
   const { saving, error, run } = useSave();
 
-  const save = (point: Point | null) =>
-    run(async () => {
-      const body = point ? { lat: point.lat, lon: point.lon } : { lat: null, lon: null };
-      onChange(await api<Photo>(`/photos/${photo.id}`, json("PATCH", body)));
-      setPick(null);
-    }, "Could not save the position");
+  const save = async (spot: Spot | { lat: null; lon: null }) =>
+    onChange(await api<Photo>(`/photos/${photo.id}`, json("PATCH", spot)));
 
   const current = position(photo);
   const center = current ?? DEFAULT_CENTER;
@@ -247,30 +237,59 @@ export default function PhotoDetail({ photo, onChange }: Props) {
             </p>
           )}
           <p className="text-muted-foreground">{positionText(photo)}</p>
-          <div className="isolate overflow-hidden rounded-lg border">
-            <MapContainer center={center} zoom={current ? 12 : DEFAULT_ZOOM} className="h-56">
+          <div className="relative isolate overflow-hidden rounded-lg border">
+            {/* A picture of the spot: the button over it takes every click, so a finger scrolls the page, not the map. */}
+            <MapContainer
+              key={center.join()} // Leaflet reads the centre only once
+              center={center}
+              zoom={current ? 12 : DEFAULT_ZOOM}
+              zoomControl={false}
+              keyboard={false}
+              className="h-56"
+            >
               <TileLayer url={OSM} attribution={ATTRIBUTION} />
-              <ClickToPick onPick={setPick} />
               <InvalidateOnResize />
               {current && <CircleMarker center={current} radius={7} pathOptions={{ color: SAVED }} />}
-              {pick && <CircleMarker center={[pick.lat, pick.lon]} radius={7} pathOptions={{ color: PICKED }} />}
             </MapContainer>
+            <button
+              type="button"
+              aria-label="Open the map"
+              onClick={picker.open}
+              className="absolute inset-0 z-[1001] rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
+            />
           </div>
 
           <ErrorAlert message={error} />
 
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!pick || saving} onClick={pick ? () => void save(pick) : undefined}>
-              Use this spot
+            <Button variant="outline" onClick={picker.open}>
+              <MapPinIcon />
+              {current ? "Change" : "Choose on the map"}
             </Button>
             {photo.point_manual && (
-              <Button variant="outline" disabled={saving} onClick={() => void save(null)}>
+              <Button
+                variant="ghost"
+                disabled={saving}
+                onClick={() => void run(() => save({ lat: null, lon: null }), "Could not save the position")}
+              >
                 Remove my position
               </Button>
             )}
           </div>
         </section>
       </div>
+
+      {picker.isOpen && (
+        <SpotPicker
+          title="Where it was taken"
+          start={current && { lat: current[0], lon: current[1] }}
+          onClose={picker.close}
+          onUse={async (spot) => {
+            await save(spot);
+            picker.close();
+          }}
+        />
+      )}
     </div>
   );
 }

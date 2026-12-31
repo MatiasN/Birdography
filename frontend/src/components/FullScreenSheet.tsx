@@ -1,0 +1,44 @@
+import { ArrowLeftIcon } from "lucide-react";
+import { useRef, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+
+type Props = {
+  title: string;
+  onClose: () => void;
+  /** Buttons in the title bar. */
+  actions?: ReactNode;
+  children: ReactNode;
+};
+
+/**
+ * A sheet over the whole screen. It is modal, so Radix traps focus, hides the rest from screen readers and handles
+ * Escape.
+ */
+export default function FullScreenSheet({ title, onClose, actions, children }: Props) {
+  // The sheet has no Radix trigger, so Radix can't return focus on close by itself: remember what opened it.
+  const opener = useRef(document.activeElement);
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="bottom"
+        showCloseButton={false}
+        aria-describedby={undefined}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (opener.current instanceof HTMLElement) opener.current.focus();
+        }}
+        className="top-0 gap-0 bg-background p-0 motion-reduce:animate-none data-[side=bottom]:h-dvh data-[side=bottom]:border-t-0"
+      >
+        <div className="flex h-14 shrink-0 items-center gap-2 border-b px-2">
+          <Button variant="ghost" size="icon" aria-label="Back" onClick={onClose}>
+            <ArrowLeftIcon className="size-5" />
+          </Button>
+          <SheetTitle className="flex-1 truncate font-semibold">{title}</SheetTitle>
+          {actions}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      </SheetContent>
+    </Sheet>
+  );
+}

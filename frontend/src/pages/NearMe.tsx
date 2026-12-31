@@ -9,6 +9,7 @@ import NearMap from "@/components/NearMap";
 import PlaceFinder from "@/components/PlaceFinder";
 import Segmented, { type SegmentedOption } from "@/components/Segmented";
 import { Button } from "@/components/ui/button";
+import type { PlaceCount } from "@/api";
 import { useAnswer } from "@/hooks/useAnswer";
 import { useMyPosition } from "@/hooks/useMyPosition";
 import {
@@ -39,6 +40,7 @@ export default function NearMe() {
   );
   const look = useCallback((where: NonNullable<Near["position"]>) => set({ position: where }), [set]);
   const { locate, locating, problem } = useMyPosition(look);
+  const places = useAnswer<PlaceCount[]>("/photos/locations");
 
   // Until the server says whether it has live sightings, a link to them waits; without any, it shows what is usual.
   const sources = useAnswer<Sources>("/near/sources");
@@ -60,7 +62,7 @@ export default function NearMe() {
           <LocateFixedIcon />
           {locating ? "Finding you…" : "Use my position"}
         </Button>
-        <PlaceFinder onPick={look} />
+        <PlaceFinder places={places?.data ?? []} onPick={({ lat, lon }) => look({ lat, lon })} />
       </div>
       <ErrorAlert message={problem} />
 

@@ -1,11 +1,14 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { Photo } from "@/api";
 import PhotoDetail from "@/components/PhotoDetail";
+import ResponsivePanel from "@/components/ResponsivePanel";
 import { deferred, makePhoto, makeRegion, makeSpecies, mockApi } from "@/test/api";
 import { clickMap } from "@/test/leaflet";
+import { stubMatchMedia } from "@/test/media";
+import { renderAt } from "@/test/router";
 
 vi.mock("react-leaflet", () => import("@/test/leaflet"));
 
@@ -100,34 +103,58 @@ describe("PhotoDetail", () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ point_manual: false }));
   });
 
-  it("places a photo without a position from a click on the map", async () => {
+  it("places a photo without a position from the full-screen map", async () => {
     const saved = makePhoto({ lat: 38.5, lon: -9.25, point_manual: true });
-    const calls = mockApi({ "PATCH /photos/1": { body: saved } });
+    const calls = mockApi({ "GET /photos/locations": { body: [] }, "PATCH /photos/1": { body: saved } });
     const { onChange } = renderDetail(makePhoto({ lat: null, lon: null }));
-    expect(screen.getByText("No position. Click the map where this photo was taken.")).toBeInTheDocument();
+    expect(screen.getByText("No position. Choose where this photo was taken on the map.")).toBeInTheDocument();
     expect(screen.getByTestId("map")).toHaveAttribute("data-zoom", "6");
     expect(markers()).toEqual([]);
-    const use = screen.getByRole("button", { name: "Use this spot" });
-    expect(use).toBeDisabled();
 
+    await userEvent.click(screen.getByRole("button", { name: "Choose on the map" }));
+    expect(screen.getByRole("dialog", { name: "Where it was taken" })).toBeInTheDocument();
     clickMap(38.5, -9.25);
-    expect(markers()).toEqual([["38.5,-9.25", "#b45309"]]);
-    await userEvent.click(use);
-    expect(calls[0]).toEqual({ method: "PATCH", path: "/photos/1", body: { lat: 38.5, lon: -9.25 } });
-    expect(onChange).toHaveBeenCalledWith(saved);
-    expect(markers()).toEqual([]); // the pick is cleared; the parent re-renders with the saved photo
-    expect(use).toBeDisabled();
-  });
-
-  it("takes a spot on a map moved once around the world for what it is", async () => {
-    const calls = mockApi({ "PATCH /photos/1": { body: makePhoto() } });
-    renderDetail(makePhoto({ lat: null, lon: null }));
-    clickMap(38.5, 360 - 9.25);
     await userEvent.click(screen.getByRole("button", { name: "Use this spot" }));
-    expect(calls[0].body).toEqual({ lat: 38.5, lon: -9.25 }); // the API refuses a longitude past 180
+    expect(calls.at(-1)).toEqual({ method: "PATCH", path: "/photos/1", body: { lat: 38.5, lon: -9.25 } });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(saved);
   });
 
-  it("disables the buttons while saving", async () => {
+  it("opens the full-screen map from the small one, at the photo's position; Back closes it", async () => {
+    mockApi({ "GET /photos/locations": { body: [] } });
+    const router = renderAt(
+      <PhotoDetail photo={makePhoto({ lat: 37, lon: -8 })} onChange={() => undefined} />,
+      "/x?photo=1",
+    );
+    expect(screen.getByRole("button", { name: "Change" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Open the map" }));
+    expect(screen.getByTestId("map-marker")).toHaveAttribute("data-position", "37,-8");
+    expect(router.state.location.search).toBe("?photo=1"); // the same address, one step further
+
+    await act(() => router.navigate(-1));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(router.state.location.search).toBe("?photo=1");
+  });
+
+  it("Escape closes the full-screen map but not the panel around it; a second Escape does", async () => {
+    mockApi({ "GET /photos/locations": { body: [] } });
+    stubMatchMedia(false, true); // the side panel, which closes on Escape itself
+    const onClose = vi.fn<() => void>();
+    renderAt(
+      <ResponsivePanel title="Photo" onClose={onClose}>
+        <PhotoDetail photo={makePhoto()} onChange={() => undefined} />
+      </ResponsivePanel>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Change" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("disables removing the position while that is saved", async () => {
     const reply = deferred();
     mockApi({ "PATCH /photos/1": reply.promise });
     renderDetail(makePhoto({ point_manual: true }));
@@ -153,12 +180,10 @@ describe("PhotoDetail", () => {
     ],
   ])("shows %s when saving fails", async (_, setup, message) => {
     setup();
-    const { onChange } = renderDetail(makePhoto({ lat: null, lon: null }));
-    clickMap(1, 2);
-    await userEvent.click(screen.getByRole("button", { name: "Use this spot" }));
+    const { onChange } = renderDetail(makePhoto({ point_manual: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove my position" }));
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
-    expect(markers()).toEqual([["1,2", "#b45309"]]); // kept, to try again
   });
 
   it("writes long exposures in seconds and big files in MB, without unknown dimensions", () => {
