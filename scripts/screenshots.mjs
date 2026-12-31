@@ -227,6 +227,20 @@ await shots(
   { phone: false },
 );
 
+// My places, with the first one that has no name being given one (not saved, so each take starts the same).
+await shots(
+  "my-places",
+  "/profile/places",
+  async (page, path) => {
+    await namePlaces(page);
+    await page.goto(BASE + path);
+    await page.getByRole("button", { name: /^Name it/ }).first().click();
+    await page.getByRole("textbox", { name: "Name of the place" }).fill("River mouth");
+    await page.locator("main li img").first().waitFor();
+  },
+  { phone: false },
+);
+
 // Near me: what is usual around Faro in April, from GBIF's yearly data, so the picture changes once a year at most. Which
 // species are photographed, and their photos, are the dev account's own.
 await shots("near-me", "/near-me?lat=37.1&lon=-7.95&month=4", async (page, path, phone) => {

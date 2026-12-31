@@ -36,7 +36,8 @@ whole screen: tap the spot, search for a region, or take one of the places you h
 **Places.** Photos taken within a kilometre of each other form a place, which you name: "Salreu", with every species you
 have photographed there. The Catalogue groups by place, under country and region, or by species, and finds a place by
 name. Regions are worked out on your own server, from the photo's position. Each place has a page with its map, when you
-were there, its species and its photos.
+were there, its species and its photos. *My places*, on the profile page, lists them all, those without a name first, to
+name and rename one after the other.
 
 <p align="center">
   <img src="docs/screenshots/places.webp" alt="The Catalogue grouped by place, under country and region, light theme" width="49%">
@@ -46,6 +47,11 @@ were there, its species and its photos.
 <p align="center">
   <img src="docs/screenshots/place-page.webp" alt="The page of a place: its name, region, visits, map, species and photos, light theme" width="49%">
   <img src="docs/screenshots/place-page-dark.webp" alt="The page of a place: its name, region, visits, map, species and photos, dark theme" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/my-places.webp" alt="My places: every place with its newest photo, region, number of photos and last visit, one of them being named, light theme" width="49%">
+  <img src="docs/screenshots/my-places-dark.webp" alt="My places: every place with its newest photo, region, number of photos and last visit, one of them being named, dark theme" width="49%">
 </p>
 
 **Upload.** Drop photos on the page or pick them from your phone. Nothing is sent until you confirm it, one photo at a
