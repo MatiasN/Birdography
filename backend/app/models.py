@@ -60,6 +60,8 @@ class Species(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     scientific_name: Mapped[str] = mapped_column(String(200), unique=True)
     name_en: Mapped[str | None] = mapped_column(String(200))
+    # The American name, where it isn't `name_en`: "Gray Heron". Matched and searched, never shown.
+    name_en_us: Mapped[str | None] = mapped_column(String(200))
     name_pt: Mapped[str | None] = mapped_column(String(200))
     family: Mapped[str | None] = mapped_column(String(200))
     order_name: Mapped[str | None] = mapped_column(String(100))
@@ -186,7 +188,9 @@ class Photo(Base):
     @property
     def keywords(self) -> list[str]:
         """The keywords in the file that aren't the name of one of the photo's species."""
-        names = {n.casefold() for s in self.species for n in (s.scientific_name, s.name_en, s.name_pt) if n}
+        names = {
+            n.casefold() for s in self.species for n in (s.scientific_name, s.name_en, s.name_en_us, s.name_pt) if n
+        }
         return [word for word in keywords.read(self.exif or {}) if word.casefold() not in names]
 
     def file(self, kind: str) -> PhotoFile | None:

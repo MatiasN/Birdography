@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app import cli, exiftool, keywords
 from app.db import engine
-from app.models import Photo
+from app.models import Photo, Species
 from tests.conftest import make_jpeg
 
 SUBJECT, PATHS, IPTC = "XMP-dc:Subject", "XMP-lr:HierarchicalSubject", "IPTC:Keywords"
@@ -87,6 +87,16 @@ def test_lightroom_keywords_tag_the_photo(client, birds, tmp_path):
 )
 def test_names_match_whatever_the_case_accents_and_hyphens(client, birds, tmp_path, word, scientific):
     assert names(upload(client, with_tags(tmp_path, f"-XMP-dc:Subject={word}"))) == [scientific]
+
+
+@pytest.mark.exiftool
+def test_american_names_match_and_are_not_listed_as_keywords(client, birds, tmp_path):
+    with Session(engine) as db:
+        db.get(Species, birds["Ardea cinerea"]).name_en_us = "Gray Heron"
+        db.commit()
+    photo = upload(client, with_tags(tmp_path, "-XMP-dc:Subject=Gray Heron", "-XMP-dc:Subject=Tejo estuary"))
+    assert names(photo) == ["Ardea cinerea"]
+    assert photo["keywords"] == ["Tejo estuary"]
 
 
 @pytest.mark.exiftool

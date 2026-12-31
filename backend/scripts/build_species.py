@@ -7,7 +7,8 @@
     uv run --script scripts/build_species.py AviList-v2026-20Oct2026-extended-version.xlsx "Multiling IOC 15.2.xlsx"
 
 Species, their order and English names are AviList's (CC BY 4.0), and so is Cornell's species code, which links to
-eBird and finds the species of an earlier import. Portuguese names are those of Portugal in the IOC World Bird List's
+eBird and finds the species of an earlier import. American names are those of Clements, also in AviList's file, kept
+only where they differ. Portuguese names are those of Portugal in the IOC World Bird List's
 multilingual edition (CC BY 3.0). Download both by hand, since AviList's site turns scripts away:
 
     https://www.avilist.org/checklist/v2026/
@@ -23,6 +24,7 @@ import hashlib
 import io
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -30,7 +32,7 @@ from openpyxl import load_workbook
 AVILIST_SHA256 = "df031d392b766673ce8a9eb37b8e57a91baabf9576b6b2bcfd6cf9aa4902797d"
 IOC_SHA256 = "fb130d0d2431867ca7cf562de385651ea0f7c7515c28d685e715199c97cd5d82"
 OUTPUT = Path(__file__).parents[1] / "app" / "species.csv.gz"
-COLUMNS = ("scientific_name", "name_en", "name_pt", "family", "order_name", "ebird_code")
+COLUMNS = ("scientific_name", "name_en", "name_en_us", "name_pt", "family", "order_name", "ebird_code")
 # Latin endings that change with the genus a species is put in: "holosericea", "holosericeus".
 ENDING = re.compile(r"(us|a|um|is|e|os|on|er|ra|rum)$")
 
@@ -50,6 +52,18 @@ def read(path: str, sha256: str) -> list[dict[str, str]]:
 
 def stem(scientific_name: str) -> str:
     return ENDING.sub("", scientific_name.split()[-1])
+
+
+def normalize(name: str) -> str:
+    """Without case, accents and hyphens, as `app.db.normalize` compares names."""
+    letters = unicodedata.normalize("NFKD", name.lower().replace("-", " "))
+    return "".join(letter for letter in letters if not unicodedata.combining(letter))
+
+
+def american(row: dict[str, str]) -> str:
+    """The Clements name, or "" when it is AviList's too."""
+    name = row["ENGLISH NAME: CLEMENTS v2026"]
+    return "" if normalize(name) == normalize(row["ENGLISH NAME: AVILIST"]) else name
 
 
 def portuguese(species: list[dict], ioc: list[dict]) -> dict[str, str]:
@@ -85,6 +99,7 @@ def main() -> None:
             (
                 scientific,
                 row["ENGLISH NAME: AVILIST"],
+                american(row),
                 names.get(scientific, ""),
                 row["FAMILY"],
                 row["ORDER"],
