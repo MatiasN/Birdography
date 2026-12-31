@@ -19,10 +19,16 @@ const visited = (id: number, name: string | null, rest: Partial<PlaceCount["loca
 });
 const SALREU = visited(1, "Salreu");
 const NEW = visited(2, null, { lat: 37.02, lon: -7.93, region: null });
+/** A place with a name that no photo is in any more. */
+const EMPTY = makePlace({ id: 3, name: "Murtosa", lat: 40.735, lon: -8.64 });
 
 async function open(start: Spot | null = null, routes: Routes = {}) {
-  mockApi({ "GET /photos/locations": { body: [SALREU, NEW] }, ...routes });
-  const onUse = vi.fn<(spot: Spot) => Promise<void>>(() => Promise.resolve());
+  mockApi({
+    "GET /photos/locations": { body: [SALREU, NEW] },
+    "GET /locations": { body: [SALREU.location, NEW.location, EMPTY] },
+    ...routes,
+  });
+  const onUse = vi.fn<(spot: Spot, name: string | null) => Promise<void>>(() => Promise.resolve());
   const onClose = vi.fn<() => void>();
   render(<SpotPicker title="Where it was taken" start={start} onUse={onUse} onClose={onClose} />);
   if (!routes["GET /photos/locations"]) await screen.findByRole("button", { name: "Your places" });
@@ -30,6 +36,12 @@ async function open(start: Spot | null = null, routes: Routes = {}) {
 }
 
 const pin = () => screen.queryByTestId("map-marker")?.dataset.position ?? null;
+/** What the bar says about the pin. */
+const bar = () => {
+  const form = screen.getByRole("button", { name: "Use this spot" }).closest("form");
+  return [...(form?.querySelectorAll("p > span") ?? [])].map((line) => line.textContent).join(" · ");
+};
+const nameField = () => screen.queryByRole("textbox", { name: "Name of the place" });
 const use = () => screen.getByRole("button", { name: "Use this spot" });
 const search = () => screen.getByRole("searchbox", { name: "Search for a place" });
 
@@ -45,12 +57,12 @@ describe("SpotPicker", () => {
 
     clickMap(38.5, 360 - 9.25); // a map moved once around the world: the API refuses a longitude past 180
     expect(pin()).toBe("38.5,-9.25");
-    expect(screen.getByText("38.5000, -9.2500")).toBeInTheDocument();
+    await waitFor(() => expect(bar()).toBe("New place · 38.5000, -9.2500"));
     dragPin(38.6, -9.5);
     expect(pin()).toBe("38.6,-9.5");
     await userEvent.click(screen.getByTestId("map-marker")); // a tap on the pin itself changes nothing
     await userEvent.click(use());
-    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 38.6, lon: -9.5 });
+    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 38.6, lon: -9.5 }, null);
     expect(onClose).not.toHaveBeenCalled(); // closing is up to whoever takes the spot
   });
 
@@ -67,7 +79,7 @@ describe("SpotPicker", () => {
 
   it("opens where the user was last when there is no spot yet", async () => {
     await open();
-    expect(fakeMap.setView).toHaveBeenCalledExactlyOnceWith([40.735, -8.585], 11);
+    await waitFor(() => expect(fakeMap.setView).toHaveBeenCalledExactlyOnceWith([40.735, -8.585], 11));
   });
 
   it("stays on the whole country without any place, and offers no list of them", async () => {
@@ -97,16 +109,66 @@ describe("SpotPicker", () => {
     expect(pin()).toBe("37.02,-7.93");
     expect(fakeMap.setView).toHaveBeenLastCalledWith([37.02, -7.93], 14);
     await userEvent.click(use());
-    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 37.02, lon: -7.93 });
+    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 37.02, lon: -7.93 }, null);
   });
 
   it("takes a place tapped on the map, by its name", async () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Salreu" }));
     expect(pin()).toBe("40.735,-8.585");
-    expect(screen.getByText("Salreu", { selector: "p" })).toBeInTheDocument();
+    await waitFor(() => expect(bar()).toBe("Salreu · 12 photos"));
     clickMap(40.7, -8.6); // somewhere else: not that place any more
-    expect(screen.getByText("40.7000, -8.6000")).toBeInTheDocument();
+    expect(bar()).toBe("New place · 40.7000, -8.6000");
+  });
+
+  it("names a new place, and keeps what was typed while the pin moves", async () => {
+    const { onUse } = await open();
+    expect(nameField()).not.toBeInTheDocument(); // nowhere yet
+    clickMap(38.5, -9.25);
+    await waitFor(() => expect(nameField()).toBeInTheDocument());
+    expect(nameField()).not.toHaveFocus(); // a phone's keyboard would cover the map
+    await userEvent.type(screen.getByRole("textbox", { name: "Name of the place" }), " Cabo da Roca");
+    clickMap(40.738, -8.59375); // some 800 m from Salreu, which has a name: the photo joins it
+    expect(bar()).toBe("Salreu · 12 photos");
+    expect(nameField()).not.toBeInTheDocument();
+    await userEvent.click(use());
+    expect(onUse).toHaveBeenLastCalledWith({ lat: 40.738, lon: -8.59375 }, null);
+    await waitFor(() => expect(use()).toBeEnabled());
+
+    clickMap(38.6, -9.25);
+    expect(nameField()).toHaveValue(" Cabo da Roca");
+    await userEvent.type(screen.getByRole("textbox", { name: "Name of the place" }), " {Enter}");
+    expect(onUse).toHaveBeenLastCalledWith({ lat: 38.6, lon: -9.25 }, "Cabo da Roca");
+    expect(onUse).toHaveBeenCalledTimes(2);
+  });
+
+  it("names a place that has none yet, and knows one without photos", async () => {
+    const { onUse } = await open();
+    clickMap(37.021, -7.9375);
+    await waitFor(() => expect(bar()).toBe("Unnamed place · 12 photos"));
+    await userEvent.type(screen.getByRole("textbox", { name: "Name of the place" }), "Ludo");
+    await userEvent.click(use());
+    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 37.021, lon: -7.9375 }, "Ludo");
+    await waitFor(() => expect(use()).toBeEnabled());
+
+    clickMap(40.735, -8.64);
+    expect(bar()).toBe("Murtosa · 40.7350, -8.6400");
+  });
+
+  it("takes the nearest of two places that reach the pin", async () => {
+    const near = makePlace({ id: 4, name: "Bioria", lat: 40.743, lon: -8.585 });
+    await open(null, { "GET /locations": { body: [SALREU.location, near] } });
+    clickMap(40.7405, -8.585);
+    await waitFor(() => expect(bar()).toMatch(/^Bioria/));
+  });
+
+  it("asks for no name when the places can't be loaded", async () => {
+    const { onUse } = await open(null, { "GET /locations": { status: 500 } });
+    clickMap(38.5, -9.25);
+    expect(bar()).toBe("38.5000, -9.2500");
+    expect(nameField()).not.toBeInTheDocument();
+    await userEvent.click(use());
+    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 38.5, lon: -9.25 }, null);
   });
 
   it("closes the list of places when the map is tapped", async () => {
@@ -145,7 +207,7 @@ describe("SpotPicker", () => {
       within(screen.getByRole("list", { name: "Places found" })).getByRole("button", { name: /Salreu/ }),
     );
     expect(pin()).toBe("40.735,-8.585");
-    expect(screen.getByText("Salreu", { selector: "p" })).toBeInTheDocument();
+    expect(bar()).toBe("Salreu · 12 photos");
   });
 
   it("waits while the spot is saved, and keeps the pin when that fails", async () => {

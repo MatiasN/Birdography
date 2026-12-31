@@ -92,6 +92,7 @@ Make it fast and useful in the field.
 - [x] Lightroom keywords on upload: read the keywords Lightroom saves into a photo, flat or nested (`dc:subject`, `lr:hierarchicalSubject`), match them to species by English, Portuguese or scientific name, tag the photo with the matches and show the others in its details, see [plan 0014](docs/plans/0014-species-from-keywords.md)
 - [x] Confirm before upload: photos wait in the Upload tab until you confirm them, one by one or several selected together, so their details can be changed first, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md)
 - [x] Full-screen map to pick where a photo was taken: opened from its details, with a search and the places you already have, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md)
+- [x] Name a place when you pick it: the full-screen map asks for a name, optional, when the spot is somewhere new or not named yet, see [plan 0022](docs/plans/0022-naming-and-managing-places.md)
 - [ ] One spot for a whole batch: the same map in the Upload tab, for every photo still to confirm; then towns in its search, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md)
 - [ ] Your favourite photo of a species: the one its thumbnail shows, instead of the newest, see [plan 0021](docs/plans/0021-favourite-photo-of-a-species.md)
 - [x] My places: a page opened from the profile with every place, those without a name first, to name and rename them, see [plan 0022](docs/plans/0022-naming-and-managing-places.md)

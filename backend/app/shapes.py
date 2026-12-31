@@ -1,6 +1,10 @@
 """What several parts of the API answer with: a species, a region and a place, as photos and checklists show them."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+PlaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 class SpeciesBrief(BaseModel):

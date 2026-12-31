@@ -164,8 +164,8 @@ export default function PhotoDetail({ photo, onChange }: Props) {
   const picker = useBackToClose("spot");
   const { saving, error, run } = useSave();
 
-  const save = async (spot: Spot | { lat: null; lon: null }) =>
-    onChange(await api<Photo>(`/photos/${photo.id}`, json("PATCH", spot)));
+  const save = async (where: (Spot & { place_name?: string }) | { lat: null; lon: null }) =>
+    onChange(await api<Photo>(`/photos/${photo.id}`, json("PATCH", where)));
 
   const current = position(photo);
   const center = current ?? DEFAULT_CENTER;
@@ -284,8 +284,8 @@ export default function PhotoDetail({ photo, onChange }: Props) {
           title="Where it was taken"
           start={current && { lat: current[0], lon: current[1] }}
           onClose={picker.close}
-          onUse={async (spot) => {
-            await save(spot);
+          onUse={async (spot, name) => {
+            await save(name === null ? spot : { ...spot, place_name: name });
             picker.close();
           }}
         />

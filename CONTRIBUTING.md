@@ -332,13 +332,13 @@ After changing the data, add a migration that updates `regions` and the photos' 
 
 ## Places
 
-A photo with a position belongs to a place, a row of `locations`: the user's nearest one within 1 km, or a new one without a name. `app/places.py` decides when the position is written, and a place never moves afterwards. `PATCH /photos/{id}` with a `location_id` (or null) puts a photo elsewhere for good (`location_manual`). Places are named with `PATCH /locations/{id}` and joined with `POST /locations/{id}/merge-into/{target}`. Photos from before there were places get theirs with:
+A photo with a position belongs to a place, a row of `locations`: the user's nearest one within 1 km, or a new one without a name. `app/places.py` decides when the position is written, and a place never moves afterwards. `PATCH /photos/{id}` with a `location_id` (or null) puts a photo elsewhere for good (`location_manual`). `PATCH /photos/{id}` takes a `place_name` with `lat` and `lon`, for the place at that spot if it has no name yet. Places are renamed with `PATCH /locations/{id}` and joined with `POST /locations/{id}/merge-into/{target}`. Photos from before there were places get theirs with:
 
 ```bash
 python -m app.cli group-photos
 ```
 
-Decisions: [plan 0013](docs/plans/0013-places-and-grouping.md).
+Decisions: [plan 0013](docs/plans/0013-places-and-grouping.md) and, for the names, [plan 0022](docs/plans/0022-naming-and-managing-places.md).
 
 ## Uploads
 
