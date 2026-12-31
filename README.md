@@ -51,10 +51,11 @@ were there, its species and its photos.
 
 **Upload.** Drop photos on the page or pick them from your phone. Nothing is sent until you confirm it, one photo at a
 time or several ticked together, so there is time to pick the species, for the whole batch or for one photo, and to add
-one that isn't in the list yet on the spot. Confirmed files show their progress; two go at a time. A RAW and its camera
+one that isn't in the list yet on the spot. The place too: choose it on the map for the whole batch, for the ticked
+photos or for one, and name it if it is new. Confirmed files show their progress; two go at a time. A RAW and its camera
 JPEG with the same name go up as one photo, the JPEG becoming the preview; before that, Birdography reads both files in
-the browser and, when their date or camera don't match, asks whether they really are the same shot. Files already in your catalogue are recognised and not stored
-twice. A photo you tagged in Lightroom comes with its species: keywords that name one, in British or American
+the browser and, when their date or camera don't match, asks whether they really are the same shot. Files already in
+your catalogue are recognised and not stored twice. A photo you tagged in Lightroom comes with its species: keywords that name one, in British or American
 English, Portuguese or Latin, are matched to the list.
 
 <p align="center">
