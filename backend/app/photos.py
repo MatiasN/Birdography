@@ -14,7 +14,7 @@ from app.auth import CurrentUser
 from app.db import DB, visible, visible_or_404
 from app.ingest import Rejected, ingest
 from app.models import FILE_KINDS, Location, Photo, PhotoFile, PhotoSpecies, Region, Species, User
-from app.shapes import PlaceBrief, PlaceOut, RegionOut, SpeciesBrief
+from app.shapes import PlaceBrief, PlaceName, PlaceOut, RegionOut, SpeciesBrief
 
 router = APIRouter(prefix="/photos", tags=["photos"])
 # A stored file never changes, so a browser needn't ask for it again. `private`: only the user's own browser keeps it.
@@ -71,6 +71,8 @@ class PhotoUpdate(BaseModel):
     # Where the photo was taken, chosen on a map. Both or neither; explicit nulls revert to the camera's GPS.
     lat: float | None = Field(None, ge=-90, le=90)
     lon: float | None = Field(None, ge=-180, le=180)
+    # A name for the place at `lat` and `lon`, new or not named yet; one that has a name keeps it.
+    place_name: PlaceName | None = None
 
     @field_validator("taken_at_local")
     @classmethod
@@ -85,6 +87,8 @@ class PhotoUpdate(BaseModel):
             self.lon is None
         ):
             raise ValueError("lat and lon go together")
+        if self.place_name is not None and (self.lat is None or "location_id" in self.model_fields_set):
+            raise ValueError("place_name goes with lat and lon, and without location_id")
         return self
 
 
@@ -427,7 +431,11 @@ def update_photo(photo_id: int, data: PhotoUpdate, db: DB, user: CurrentUser):
     if "lat" in changes:
         db.flush()
         db.refresh(photo, ["lat", "lon"])
+        if data.place_name is not None:
+            photo.location_manual = False  # naming the place at this spot says the photo belongs there
         places.assign(db, photo, photo.lat, photo.lon)
+        if data.place_name is not None and photo.location.name is None:
+            photo.location.name = data.place_name
 
     db.commit()
     db.refresh(photo)

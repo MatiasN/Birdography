@@ -113,6 +113,7 @@ describe("Catalogue", () => {
     const saved = makePhoto({ id: 2, lat: 38, lon: -9, point_manual: true });
     await start([makePhoto({ id: 1 }), makePhoto({ id: 2, lat: null, lon: null })], {
       "GET /photos/locations": { body: [] },
+      "GET /locations": { body: [] },
       "PATCH /photos/2": { body: saved },
     });
     await screen.findByText(/No position/);
@@ -160,6 +161,7 @@ describe("Catalogue", () => {
       {
         "GET /photos/9": { body: older },
         "GET /photos/locations": { body: [] },
+        "GET /locations": { body: [] },
         "PATCH /photos/9": { body: makePhoto({ id: 9, lat: 38, lon: -9, point_manual: true }) },
       },
       "/catalogue?photo=9",

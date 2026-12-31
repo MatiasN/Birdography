@@ -117,6 +117,47 @@ def test_naming_a_place(client):
     assert login("other@example.org").patch(f"/locations/{place}", json={"name": "Mine"}).status_code == 404
 
 
+def test_naming_the_place_of_a_spot_picked_on_the_map(client):
+    def pick(photo, position, name):
+        body = {"lat": position[0], "lon": position[1], "place_name": name}
+        return client.patch(f"/photos/{photo['id']}", json=body).json()["location"]
+
+    photo, other = upload(client), upload(client)
+    salreu = pick(photo, SALREU, "  Salreu ")
+    assert salreu["name"] == "Salreu"
+    assert pick(other, SALREU_FAR_HIDE, "Far hide") == salreu  # within a kilometre: it has a name already
+
+    unnamed = upload(client, MURTOSA)["location"]
+    assert pick(other, MURTOSA, None) == unnamed
+    assert pick(other, MURTOSA, "Murtosa") == {"id": unnamed["id"], "name": "Murtosa"}
+
+
+def test_a_named_spot_takes_a_merged_photo_out_of_its_place(client):
+    photo, other = upload(client, SALREU), upload(client, MURTOSA)
+    client.post(f"/locations/{photo['location_id']}/merge-into/{other['location_id']}")
+    lisbon = {"lat": 38.72, "lon": -9.14}
+    assert client.patch(f"/photos/{photo['id']}", json=lisbon).json()["location_id"] == other["location_id"]
+    named = client.patch(f"/photos/{photo['id']}", json=lisbon | {"place_name": "Lisbon"}).json()
+    assert named["location_id"] != other["location_id"]
+    assert named["location"]["name"] == "Lisbon"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"place_name": "Salreu"},
+        {"place_name": "Salreu", "lat": None, "lon": None},
+        {"place_name": "Salreu", "lat": 40.7, "lon": -8.6, "location_id": None},
+        {"place_name": " ", "lat": 40.7, "lon": -8.6},
+        {"place_name": "x" * 201, "lat": 40.7, "lon": -8.6},
+    ],
+)
+def test_a_place_name_needs_a_spot(client, body):
+    photo = upload(client, SALREU)
+    assert client.patch(f"/photos/{photo['id']}", json=body).status_code == 422
+    assert client.get(f"/photos/{photo['id']}").json() == photo
+
+
 def test_merging_two_places(client):
     photo, other = upload(client, SALREU), upload(client, MURTOSA)
     source, target = photo["location_id"], other["location_id"]
