@@ -11,6 +11,7 @@ class SpeciesBrief(BaseModel):
     id: int
     scientific_name: str
     name_en: str | None
+    name_en_us: str | None  # to search by, where it isn't `name_en`
     name_pt: str | None
     ebird_code: str | None  # None for a species added by hand, and for a few of the list
     taxon_order: float | None  # None for a species added by hand

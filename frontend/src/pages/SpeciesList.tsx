@@ -25,7 +25,7 @@ const ORDERS: SegmentedOption<Order>[] = [
 ];
 
 const matches = ({ species }: SpeciesCount, search: string) =>
-  matchesText(search, species.name_en, species.name_pt, species.scientific_name);
+  matchesText(search, species.name_en, species.name_en_us, species.name_pt, species.scientific_name);
 
 /** The API's order is the field guide's; the others keep it among equals. Species without a date come last. */
 function sorted(list: SpeciesCount[], order: Order): SpeciesCount[] {

@@ -15,6 +15,8 @@ from app.models import Photo, PhotoSpecies, Species, User
 
 router = APIRouter(prefix="/species", tags=["species"])
 NOT_FOUND = "Species not found"
+# What keywords and the search are compared with
+NAMES = (Species.scientific_name, Species.name_en, Species.name_en_us, Species.name_pt)
 
 
 class SpeciesFields(BaseModel):
@@ -65,8 +67,9 @@ def by_scientific_name(db: Session, names: Iterable[str]) -> dict[str, Species]:
 
 
 def from_keywords(db: Session, words: list[str]) -> list[PhotoSpecies]:
-    """Links to the species that keywords name in English, Portuguese or by scientific name (ignoring case, accents
-    and hyphens), in the order of the words. A word that is the name of several species says nothing."""
+    """Links to the species that keywords name in English (British or American), Portuguese or by scientific name
+    (ignoring case, accents and hyphens), in the order of the words. A word that is the name of several species
+    says nothing."""
     if not words:
         return []
     word = func.unnest(cast(words, ARRAY(String))).table_valued("value", with_ordinality="place").render_derived()
@@ -75,7 +78,7 @@ def from_keywords(db: Session, words: list[str]) -> list[PhotoSpecies]:
         select(word.c.place, Species.id)
         .join_from(word, Species, normalize(name) == normalize(word.c.value))
         .where(Species.deleted_at.is_(None))
-        for name in (Species.scientific_name, Species.name_en, Species.name_pt)
+        for name in NAMES
     )
     found = union(*per_name).subquery()
     matches: dict[int, list[int]] = {}
@@ -121,9 +124,10 @@ def list_species(
     limit: int = Query(50, ge=0, le=200),
     offset: int = Query(0, ge=0),
 ):
-    """Species in taxonomic order. With `q`, those with a name containing it (any of the three names, ignoring
-    case, accents and hyphens), ranked: species you have photographed first, then names starting with it (or with
-    a word starting with it), then taxonomic order. `photographed` keeps only species you have photographed."""
+    """Species in taxonomic order. With `q`, those with a name containing it (English, American, Portuguese
+    or scientific, ignoring case, accents and hyphens), ranked: species you have photographed first, then names
+    starting with it (or with a word starting with it), then taxonomic order. `photographed` keeps only species
+    you have photographed."""
     mine = _photographed_by(user)
     query = select(Species).where(Species.deleted_at.is_(None))
     if photographed:
@@ -131,10 +135,10 @@ def list_species(
     order = [Species.taxon_order.asc().nulls_last(), Species.scientific_name]
     if q and q.strip():
         text = q.strip()
-        names = (Species.scientific_name, Species.name_en, Species.name_pt)
-        query = query.where(or_(*(contains(name, text) for name in names)))
-        starts = or_(*(starts_with(name, text) for name in names), *(contains(name, f" {text}") for name in names))
-        order = [mine.desc(), starts.desc(), *order]
+        query = query.where(or_(*(contains(name, text) for name in NAMES)))
+        starts = or_(*(starts_with(name, text) for name in NAMES), *(contains(name, f" {text}") for name in NAMES))
+        # NULL when a name is missing and none starts with it: it would sort before true
+        order = [mine.desc(), func.coalesce(starts, False).desc(), *order]
     return db.scalars(query.order_by(*order).limit(limit).offset(offset)).all()
 
 

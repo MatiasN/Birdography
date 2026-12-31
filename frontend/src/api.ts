@@ -13,6 +13,8 @@ export type Species = {
   id: number;
   scientific_name: string;
   name_en: string | null;
+  /** The American name where it differs: found by the searches, never shown. */
+  name_en_us?: string | null;
   name_pt: string | null;
   /** The eBird code; null for a species added by hand, and for a few of the list. */
   ebird_code?: string | null;

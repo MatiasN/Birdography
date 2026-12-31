@@ -69,6 +69,13 @@ describe("Species tab with a region", () => {
     expect(screen.getByText("No species of this list matches the search.")).toBeInTheDocument();
   });
 
+  it("finds a species by its American name, and shows the usual one", async () => {
+    const heron = row(3, "Grey Heron");
+    open({ species: [row(1, "White Stork"), { ...heron, species: { ...heron.species, name_en_us: "Gray Heron" } }] });
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Search this checklist" }), "gray heron");
+    expect(listed("Regular species")).toEqual(["Grey Heron"]);
+  });
+
   it("says so when all are photographed", async () => {
     open({ species: [row(1, "White Stork", 2)] }, "?region=PT-11&show=missing");
     expect(await screen.findByText(/every regular species of this region/)).toBeInTheDocument();
