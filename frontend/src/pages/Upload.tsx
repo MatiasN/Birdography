@@ -5,6 +5,7 @@ import {
   ImageUpIcon,
   PlusIcon,
   RotateCwIcon,
+  Trash2Icon,
   TriangleAlertIcon,
   UnlinkIcon,
 } from "lucide-react";
@@ -13,12 +14,15 @@ import { Link } from "react-router-dom";
 import Chip from "@/components/Chip";
 import SpeciesPicker from "@/components/SpeciesPicker";
 import { Button } from "@/components/ui/button";
-import { heldForPair, inProgress, useUploads, type UploadItem } from "@/hooks/useUploads";
-import { fileSize, IMAGE_EXTENSIONS } from "@/api";
+import { confirmable, needsChoice, unfinished, useUploads, type UploadItem } from "@/hooks/useUploads";
+import { fileSize, IMAGE_EXTENSIONS, plural } from "@/api";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 import { cn } from "cn";
 
 const ACCEPT = IMAGE_EXTENSIONS.map((ext) => `.${ext}`).join(",");
+const CHECKBOX =
+  "size-5 cursor-pointer rounded accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+const LIST = "divide-y rounded-xl border bg-card px-4 text-card-foreground";
 
 /** The photo's details in the catalogue: an uploaded file, or the copy a duplicate matched. */
 function OpenLink({ id }: { id: number | undefined }) {
@@ -29,12 +33,38 @@ function OpenLink({ id }: { id: number | undefined }) {
   );
 }
 
+/** What a photo still to confirm offers: sending it as the row shows it, or leaving it out. */
+function DraftActions({ item }: { item: UploadItem }) {
+  const { confirm, remove } = useUploads();
+  return (
+    <span className="flex items-center justify-end gap-2">
+      {item.pairCheck === "checking" && <span className="text-muted-foreground">Checking…</span>}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="text-muted-foreground"
+        aria-label={`Remove ${item.file.name}`}
+        onClick={() => remove([item.key])}
+      >
+        <Trash2Icon />
+      </Button>
+      <Button
+        variant="outline"
+        aria-label={`Confirm ${item.file.name}`}
+        disabled={!confirmable(item)}
+        onClick={() => confirm([item.key])}
+      >
+        <CheckIcon />
+        Confirm
+      </Button>
+    </span>
+  );
+}
+
 function Status({ item }: { item: UploadItem }) {
   const { retry } = useUploads();
-  if (item.status === "waiting") {
-    const text = item.pairCheck === "checking" ? "Checking…" : heldForPair(item) ? "Waiting for you" : "Waiting";
-    return <span className="text-muted-foreground">{text}</span>;
-  }
+  if (item.status === "draft") return <DraftActions item={item} />;
+  if (item.status === "waiting") return <span className="text-muted-foreground">Waiting</span>;
   if (item.status === "uploading") {
     const percent = Math.round(item.progress * 100);
     return (
@@ -85,11 +115,11 @@ function PairNotice({ item, onSeparate }: { item: UploadItem; onSeparate: () => 
   const { keepPair } = useUploads();
   const check = item.pairCheck;
   if (!check || check === "checking" || check.state === "same") return null;
-  if (check.state === "unknown" || item.pairKept || item.status !== "waiting") {
+  if (!needsChoice(item) || item.status !== "draft") {
     return (
       <p className="text-xs text-muted-foreground">
         {check.message}
-        {item.pairKept && "; uploaded as a pair, as you chose"}
+        {item.pairKept && "; kept as a pair, as you chose"}
       </p>
     );
   }
@@ -100,11 +130,11 @@ function PairNotice({ item, onSeparate }: { item: UploadItem; onSeparate: () => 
     >
       <p className="flex items-start gap-1.5">
         <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-        <span>{check.message}. Upload them as one photo anyway, or each on its own?</span>
+        <span>{check.message}. Keep them as one photo anyway, or separate them?</span>
       </p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={() => keepPair(item.key)}>
-          Upload as a pair
+          Keep as a pair
         </Button>
         <Button size="sm" variant="outline" onClick={onSeparate}>
           <UnlinkIcon />
@@ -117,15 +147,28 @@ function PairNotice({ item, onSeparate }: { item: UploadItem; onSeparate: () => 
 
 function Row({ item }: { item: UploadItem }) {
   const { name } = useSpeciesNames();
-  const { setSpecies, unpair } = useUploads();
+  const { select, setSpecies, unpair } = useUploads();
   const separate = () => unpair(item.key);
   const [adding, setAdding] = useState(false);
   // Species go with the file; while it is being sent they can't change, and a refused file has no photo to change.
-  const editable = item.status === "waiting" || item.status === "done" || (item.status === "failed" && item.retryable);
+  const editable = item.status === "failed" ? item.retryable : item.status !== "uploading";
+  const draft = item.status === "draft";
 
   return (
     <li className="space-y-2 py-3">
-      <div className="flex gap-3">
+      {/* On a phone a draft's buttons go under its details, which need the width. */}
+      <div className={cn("flex gap-3", draft && "flex-wrap sm:flex-nowrap")}>
+        {draft && (
+          <label className="-m-2 grid shrink-0 cursor-pointer place-items-center self-start p-2 pt-7">
+            <input
+              type="checkbox"
+              className={CHECKBOX}
+              aria-label={`Select ${item.file.name}`}
+              checked={item.selected}
+              onChange={(event) => select([item.key], event.target.checked)}
+            />
+          </label>
+        )}
         {item.preview ? (
           <img src={item.preview} alt="" className="size-14 shrink-0 rounded-md bg-muted object-cover" />
         ) : (
@@ -142,12 +185,12 @@ function Row({ item }: { item: UploadItem }) {
             {fileSize(item.file.size)}
             {item.companion && ` + ${fileSize(item.companion.size)}`}
             {item.companion && <span>· RAW+JPEG pair, the JPEG becomes the preview</span>}
-            {item.companion && (item.status === "waiting" || item.status === "failed") && (
+            {item.companion && (draft || item.status === "failed") && (
               <Button
                 variant="ghost"
                 size="sm"
                 className="h-5 px-1.5 text-xs"
-                aria-label={`Upload ${item.file.name} and ${item.companion.name} separately`}
+                aria-label={`Separate ${item.file.name} and ${item.companion.name}`}
                 onClick={separate}
               >
                 <UnlinkIcon />
@@ -208,7 +251,7 @@ function Row({ item }: { item: UploadItem }) {
           )}
           {item.speciesProblem && <p className="text-xs text-destructive">{item.speciesProblem}</p>}
         </div>
-        <div className="shrink-0 pt-0.5 text-sm">
+        <div className={cn("shrink-0 pt-0.5 text-sm", draft && "basis-full sm:basis-auto")}>
           <Status item={item} />
         </div>
       </div>
@@ -218,9 +261,67 @@ function Row({ item }: { item: UploadItem }) {
   );
 }
 
+/** The photos still to confirm (plan 0020): nothing of them is sent until the user says so, for one or for several. */
+function ToConfirm({ drafts }: { drafts: UploadItem[] }) {
+  const { select, confirm, remove } = useUploads();
+  const selected = drafts.filter((item) => item.selected);
+  const ready = selected.filter(confirmable).length;
+  const held = selected.filter(needsChoice).length;
+  const all = selected.length === drafts.length;
+  const keys = selected.map((item) => item.key);
+
+  return (
+    <section aria-label="To confirm" className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 className="text-sm font-medium">
+          To confirm <span className="text-muted-foreground tabular-nums">{drafts.length}</span>
+        </h2>
+        <label className="-my-2 flex cursor-pointer items-center gap-2 py-2 text-sm">
+          <input
+            type="checkbox"
+            className={CHECKBOX}
+            checked={all}
+            ref={(box) => {
+              if (box) box.indeterminate = selected.length > 0 && !all;
+            }}
+            onChange={() =>
+              select(
+                drafts.map((item) => item.key),
+                !all,
+              )
+            }
+          />
+          Select all
+        </label>
+      </div>
+      <ul aria-label="To confirm" className={LIST}>
+        {drafts.map((item) => (
+          <Row key={item.key} item={item} />
+        ))}
+      </ul>
+      {selected.length > 0 && (
+        // Stays in view while the list scrolls, on a phone right above the tab bar.
+        <div className="sticky bottom-[calc(var(--tab-bar-height)+0.5rem)] z-10 flex items-center gap-2 rounded-xl border bg-popover px-4 py-2 text-popover-foreground shadow-md md:bottom-4">
+          <p className="min-w-0 flex-1 text-sm">
+            {selected.length} selected
+            {held > 0 && <span className="block text-xs text-warning">{plural(held, "pair")} to keep or separate</span>}
+          </p>
+          <Button variant="ghost" onClick={() => remove(keys)}>
+            Remove
+          </Button>
+          <Button disabled={ready === 0} onClick={() => confirm(keys)}>
+            <CheckIcon />
+            Confirm {ready}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /**
- * The Upload tab (plan 0008 §7): drop photos or choose them, give them species for the whole batch or one by one,
- * and watch each file go. The queue itself lives in UploadsProvider, so it keeps going on other tabs.
+ * The Upload tab (plan 0008 §7, plan 0020): drop photos or choose them, give them species for the whole batch or one by
+ * one, confirm them, and watch each file go. The queue itself lives in UploadsProvider, so it keeps going on other tabs.
  */
 export default function Upload() {
   const { items, batch, limits, add, addBatchSpecies, removeBatchSpecies, clearFinished } = useUploads();
@@ -229,10 +330,10 @@ export default function Upload() {
   const picker = useRef<HTMLInputElement>(null);
 
   const done = items.filter((item) => item.status === "done").length;
-  const held = items.filter(
-    (item) => item.status === "waiting" && heldForPair(item) && item.pairCheck !== "checking",
-  ).length;
-  const finished = items.some((item) => !inProgress(item));
+  const drafts = items.filter((item) => item.status === "draft");
+  const confirmed = items.filter((item) => item.status !== "draft");
+  const held = drafts.filter(needsChoice).length;
+  const finished = items.some((item) => !unfinished(item));
 
   function drop(event: DragEvent) {
     event.preventDefault();
@@ -302,7 +403,7 @@ export default function Upload() {
         <p className="text-xs text-muted-foreground">
           JPEG, PNG, TIFF, HEIC, WebP and RAW
           {limits && ` · up to ${limits.upload_mb} MB, ${limits.raw_upload_mb} MB for RAW`}. Date, camera and position
-          are read from the files.
+          are read from the files. Nothing is uploaded until you confirm it.
         </p>
       </div>
 
@@ -322,7 +423,7 @@ export default function Upload() {
           onPick={addBatchSpecies}
         />
         <p className="text-xs text-muted-foreground">
-          Search in English, Portuguese or Latin. They go to every photo still waiting; change one photo's species in
+          Search in English, Portuguese or Latin. They go to every photo still to confirm; change one photo's species in
           the list below. A photo you give none gets those named in its keywords, from Lightroom for example.
         </p>
       </section>
@@ -330,17 +431,22 @@ export default function Upload() {
       {held > 0 && (
         <p className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
           <TriangleAlertIcon className="size-4 shrink-0 text-warning" aria-hidden="true" />
-          {held === 1 ? "A RAW+JPEG pair looks" : `${held} RAW+JPEG pairs look`} like two different shots. Nothing is
-          sent for {held === 1 ? "it" : "them"} until you choose below.
+          {held === 1 ? "A RAW+JPEG pair looks" : `${held} RAW+JPEG pairs look`} like two different shots. Keep or
+          separate {held === 1 ? "it" : "them"} below to confirm {held === 1 ? "it" : "them"}.
         </p>
       )}
 
-      {items.length > 0 && (
-        <ul aria-label="Files" className="divide-y rounded-xl border bg-card px-4 text-card-foreground">
-          {items.map((item) => (
-            <Row key={item.key} item={item} />
-          ))}
-        </ul>
+      {drafts.length > 0 && <ToConfirm drafts={drafts} />}
+
+      {confirmed.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-medium">Uploads</h2>
+          <ul aria-label="Uploads" className={LIST}>
+            {confirmed.map((item) => (
+              <Row key={item.key} item={item} />
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );

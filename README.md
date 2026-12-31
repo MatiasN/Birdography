@@ -47,11 +47,11 @@ were there, its species and its photos.
   <img src="docs/screenshots/place-page-dark.webp" alt="The page of a place: its name, region, visits, map, species and photos, dark theme" width="49%">
 </p>
 
-**Upload.** Drop photos on the page or pick them from your phone. Each file shows its progress; two go at a time.
-Pick the species for the whole batch, or for one photo, while they upload, and add a species that isn't in the
-list yet on the spot. A RAW and its camera JPEG with the same name go up as one photo, the JPEG becoming the
-preview; before they are sent, Birdography reads both files in the browser and, when their date or camera don't
-match, asks whether they really are the same shot. Files already in your catalogue are recognised and not stored
+**Upload.** Drop photos on the page or pick them from your phone. Nothing is sent until you confirm it, one photo at a
+time or several ticked together, so there is time to pick the species, for the whole batch or for one photo, and to add
+one that isn't in the list yet on the spot. Confirmed files show their progress; two go at a time. A RAW and its camera
+JPEG with the same name go up as one photo, the JPEG becoming the preview; before that, Birdography reads both files in
+the browser and, when their date or camera don't match, asks whether they really are the same shot. Files already in your catalogue are recognised and not stored
 twice. A photo you tagged in Lightroom comes with its species: keywords that name one, in British or American
 English, Portuguese or Latin, are matched to the list.
 
@@ -111,7 +111,7 @@ is around you on the map.
 <p align="center">
   <img src="docs/screenshots/catalogue-phone.webp" alt="The Catalogue on a phone" width="30%">
   <img src="docs/screenshots/photo-phone.webp" alt="A photo's details on a phone: species, when and how it was taken, and its position" width="30%">
-  <img src="docs/screenshots/upload-phone.webp" alt="The Upload tab on a phone: a RAW+JPEG pair waiting for a decision, a JPEG already uploaded" width="30%">
+  <img src="docs/screenshots/upload-phone.webp" alt="The Upload tab on a phone: the species of the batch, and a RAW+JPEG pair waiting for a decision" width="30%">
 </p>
 <p align="center">
   <img src="docs/screenshots/places-phone.webp" alt="The Catalogue grouped by place on a phone" width="30%">
