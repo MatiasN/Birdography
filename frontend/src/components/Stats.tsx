@@ -24,7 +24,7 @@ export default function Stats() {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <ul className="grid grid-cols-3 gap-2">
+        <ul className="-mx-2 grid grid-cols-3 gap-2">
           {TOTALS.map(({ key, label, to }) => (
             <li key={key}>
               <Link
