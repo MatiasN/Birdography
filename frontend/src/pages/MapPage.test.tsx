@@ -204,6 +204,7 @@ describe("MapPage", () => {
     const routes: Routes = {
       "GET /photos/points": { body: [1, 2].map((id) => ({ id, ...PORTUGAL })) },
       "GET /photos/1": { body: makePhoto({ id: 1, point_manual: true }) },
+      "GET /photos/locations": { body: [] },
       "PATCH /photos/1": { body: makePhoto({ id: 1, lat: SYDNEY.lat, lon: SYDNEY.lon, point_manual: true }) },
     };
     const calls = await start(routes);
@@ -217,8 +218,10 @@ describe("MapPage", () => {
         { id: 2, ...PORTUGAL },
       ],
     };
+    await userEvent.click(within(dialog).getByRole("button", { name: "Change" }));
     clickMap(SYDNEY.lat, SYDNEY.lon);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Use this spot" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use this spot" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Where it was taken" })).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getAllByTitle("Open photo")).toHaveLength(2));
     expect(requests(calls).filter((r) => r === "GET /photos/points")).toHaveLength(2);
     // The group may have split; closing the photo shows the map, not a stale group.

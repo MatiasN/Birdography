@@ -91,7 +91,8 @@ Make it fast and useful in the field.
 
 - [x] Lightroom keywords on upload: read the keywords Lightroom saves into a photo, flat or nested (`dc:subject`, `lr:hierarchicalSubject`), match them to species by English, Portuguese or scientific name, tag the photo with the matches and show the others in its details, see [plan 0014](docs/plans/0014-species-from-keywords.md)
 - [x] Confirm before upload: photos wait in the Upload tab until you confirm them, one by one or several selected together, so their details can be changed first, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md)
-- [ ] Full-screen map to pick where a photo was taken: opened from its details, with a search and the places you already have; the same map sets one spot for a whole batch in the Upload tab, and the search finds towns, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md)
+- [x] Full-screen map to pick where a photo was taken: opened from its details, with a search and the places you already have, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md)
+- [ ] One spot for a whole batch: the same map in the Upload tab, for every photo still to confirm; then towns in its search, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md)
 - [ ] Your favourite photo of a species: the one its thumbnail shows, instead of the newest, see [plan 0021](docs/plans/0021-favourite-photo-of-a-species.md)
 - [ ] Lightroom keywords of RAW files: upload the `.xmp` file beside a RAW with it, paired by name, and read its keywords the same way; American English names too, so "Gray Heron" matches, see [plan 0019](docs/plans/0019-raw-keywords-and-american-names.md)
 - [ ] API access for other tools: personal access tokens, created and revoked on the profile page, and endpoints to look up a photo by its content hash and read or set its species, so a photo editor can keep its tags in step with Birdography

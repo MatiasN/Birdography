@@ -1,11 +1,12 @@
 /** Stand-in for react-leaflet: Leaflet needs layout and SVG/canvas APIs jsdom doesn't have. Use with
  * `vi.mock("react-leaflet", () => import("@/test/leaflet"))`.
  *
- * - Circle, CircleMarker and Marker render as elements carrying their props; a Marker is a button showing its icon's HTML.
+ * - Circle, CircleMarker and Marker render as elements carrying their props; a Marker is a button showing its icon's HTML,
+ *   and so is a CircleMarker that listens for clicks.
  * - `clickMap(lat, lon)` fires the map click handler (useMapEvents `click`); `dragPin(lat, lon)` drops the draggable
  *   Marker there.
  * - `fakeMap` is the map instance (useMap): its view is set with `fakeMap.view(bounds, zoom)`,
- *   which fires `moveend` like a pan or zoom; `fitBounds`, `flyTo` and `invalidateSize` are spies. Reset it with `fakeMap.reset()`. */
+ *   which fires `moveend` like a pan or zoom; `fitBounds`, `flyTo`, `setView` and `invalidateSize` are spies. Reset it with `fakeMap.reset()`. */
 import { act } from "@testing-library/react";
 import type { DivIcon } from "leaflet";
 import { useEffect, type ReactNode } from "react";
@@ -26,6 +27,7 @@ class FakeMap {
   zoom = 6;
   fitBounds = vi.fn<(box: [LatLng, LatLng], options?: object) => void>();
   flyTo = vi.fn<(center: LatLng, zoom: number) => void>((_, zoom) => this.view(this.bounds, zoom));
+  setView = vi.fn<(center: LatLng, zoom: number) => void>();
   invalidateSize = vi.fn<() => void>();
   container = document.createElement("div");
 
@@ -55,6 +57,7 @@ class FakeMap {
     this.zoom = 6;
     this.fitBounds.mockClear();
     this.flyTo.mockClear();
+    this.setView.mockClear();
     this.invalidateSize.mockClear();
   }
 }
@@ -71,11 +74,23 @@ export function MapContainer({ children, center, zoom }: { children: ReactNode; 
 
 export const TileLayer = () => null;
 
-export function CircleMarker(props: { children?: ReactNode; center: LatLng; pathOptions?: { color?: string } }) {
+export function CircleMarker(props: {
+  children?: ReactNode;
+  center: LatLng;
+  pathOptions?: { color?: string };
+  eventHandlers?: { click?: () => void };
+}) {
+  const data = {
+    "data-testid": "marker",
+    "data-center": props.center.join(","),
+    "data-color": props.pathOptions?.color,
+  };
+  const click = props.eventHandlers?.click;
+  if (!click) return <div {...data}>{props.children}</div>;
   return (
-    <div data-testid="marker" data-center={props.center.join(",")} data-color={props.pathOptions?.color}>
+    <button type="button" {...data} onClick={() => click()}>
       {props.children}
-    </div>
+    </button>
   );
 }
 
