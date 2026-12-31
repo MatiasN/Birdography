@@ -3,6 +3,7 @@ import Layout from "@/Layout";
 import { PageFailed } from "@/components/Problem";
 import Login from "@/pages/Login";
 import Catalogue from "@/pages/Catalogue";
+import MyPlaces from "@/pages/MyPlaces";
 import PlacePage from "@/pages/PlacePage";
 import Profile from "@/pages/Profile";
 import SpeciesList from "@/pages/SpeciesList";
@@ -24,6 +25,7 @@ const pages: RouteObject[] = [
   // Loaded when first opened, like the Map: it brings Leaflet.
   { path: "/near-me", lazy: async () => ({ Component: (await import("@/pages/NearMe")).default }) },
   { path: "/profile", element: <Profile /> },
+  { path: "/profile/places", element: <MyPlaces /> },
 ];
 
 export const routes: RouteObject[] = [

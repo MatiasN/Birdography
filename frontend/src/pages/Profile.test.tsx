@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@/api";
 import type { LayoutContext } from "@/hooks/useLayout";
-import { deferred, me, mockApi, type Call, type Routes } from "@/test/api";
+import { deferred, makePlace, me, mockApi, type Call, type Routes } from "@/test/api";
 import Profile from "@/pages/Profile";
 
 /** Profile inside a parent that provides what Layout gives its pages. */
@@ -27,7 +27,8 @@ async function fill(current: string, fresh: string, repeat = fresh) {
 }
 
 /** The stats of an account without photos, which the page asks for whatever the test is about. */
-const NO_STATS: Routes = { "GET /stats": { body: { photos: 0, species: 0, places: 0 } } };
+const NO_PLACES: Routes = { "GET /locations": { body: [] }, "GET /photos/locations": { body: [] } };
+const NO_STATS: Routes = { "GET /stats": { body: { photos: 0, species: 0, places: 0 } }, ...NO_PLACES };
 
 const changes = (calls: Call[]) => calls.filter(({ method }) => method !== "GET");
 
@@ -97,7 +98,7 @@ const total = (name: string) => screen.findByRole("link", { name });
 
 describe("Profile stats", () => {
   it("shows the totals, each a link to its list", async () => {
-    mockApi({ "GET /stats": { body: { photos: 1893, species: 87, places: 41 } } });
+    mockApi({ ...NO_PLACES, "GET /stats": { body: { photos: 1893, species: 87, places: 41 } } });
     renderProfile();
     expect(await total("87 Species")).toHaveAttribute("href", "/species");
     expect(await total(`${(1893).toLocaleString()} Photos`)).toHaveAttribute("href", "/catalogue");
@@ -106,7 +107,7 @@ describe("Profile stats", () => {
 
   it("keeps their place while they load", async () => {
     const stats = deferred();
-    mockApi({ "GET /stats": stats.promise });
+    mockApi({ ...NO_PLACES, "GET /stats": stats.promise });
     renderProfile();
     expect(await total("… Species")).toBeInTheDocument();
     stats.resolve({ body: { photos: 2, species: 1, places: 0 } });
@@ -123,11 +124,34 @@ describe("Profile stats", () => {
   });
 
   it("says when they can't be loaded, and keeps the settings", async () => {
-    mockApi({ "GET /stats": { status: 500 } });
+    mockApi({ ...NO_PLACES, "GET /stats": { status: 500 } });
     renderProfile();
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your stats");
     expect(screen.queryByRole("heading", { name: "Totals" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change password" })).toBeInTheDocument();
+  });
+});
+
+const visited = (id: number, name: string | null) => ({ location: makePlace({ id, name }), photos: 1, species: 1 });
+
+describe("Profile places", () => {
+  it.each([
+    [[visited(1, null), visited(2, "Ludo")], "2 places, 1 without a name."],
+    [[visited(2, "Ludo")], "1 place, all with a name."],
+  ])("says how many there are and how many need a name", async (places, text) => {
+    const every = places.map(({ location }) => location);
+    mockApi({ ...NO_STATS, "GET /locations": { body: every }, "GET /photos/locations": { body: places } });
+    renderProfile();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Name and rename places" })).toHaveAttribute("href", "/profile/places");
+  });
+
+  it("still leads there when they can't be loaded", async () => {
+    const calls = mockApi({ ...NO_STATS, "GET /locations": { status: 500 } });
+    renderProfile();
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(screen.getByText("Where you took your photos, to name and rename.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Name and rename places" })).toBeInTheDocument();
   });
 });
 
