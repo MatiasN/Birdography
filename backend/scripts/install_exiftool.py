@@ -17,9 +17,9 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-VERSION = "13.63"
+VERSION = "13.68"
 # Of the .tar inside the .tar.gz: GitHub makes these on request, and has changed how it compresses them before.
-TAR_SHA256 = "925dd69a1026ce47fdb3e73fa19e37d1103bcd3033bbd4e58ea2cd94e79af064"
+TAR_SHA256 = "e8f38bb2a7bc6c2dee7bf6977d862c4c0d6511ec1565cc10ebb97680aeb75a2f"
 # The tags of ExifTool's own repository. exiftool.org and SourceForge don't keep every release.
 URL = f"https://github.com/exiftool/exiftool/archive/refs/tags/{VERSION}.tar.gz"
 
