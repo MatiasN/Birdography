@@ -205,6 +205,7 @@ describe("MapPage", () => {
       "GET /photos/points": { body: [1, 2].map((id) => ({ id, ...PORTUGAL })) },
       "GET /photos/1": { body: makePhoto({ id: 1, point_manual: true }) },
       "GET /photos/locations": { body: [] },
+      "GET /locations": { body: [] },
       "PATCH /photos/1": { body: makePhoto({ id: 1, lat: SYDNEY.lat, lon: SYDNEY.lon, point_manual: true }) },
     };
     const calls = await start(routes);

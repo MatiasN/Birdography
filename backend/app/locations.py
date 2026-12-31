@@ -1,29 +1,27 @@
 from datetime import UTC, datetime
-from typing import Annotated
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app import places
 from app.auth import CurrentUser
 from app.db import DB, visible_or_404
 from app.models import Location
-from app.shapes import PlaceOut
+from app.shapes import PlaceName, PlaceOut
 
 router = APIRouter(prefix="/locations", tags=["locations"])
 NOT_FOUND = "Location not found"
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 class LocationIn(BaseModel):
-    name: Name
+    name: PlaceName
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
 
 
 class LocationUpdate(BaseModel):
-    name: Name
+    name: PlaceName
 
 
 @router.get("", response_model=list[PlaceOut])

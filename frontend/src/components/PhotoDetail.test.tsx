@@ -105,7 +105,11 @@ describe("PhotoDetail", () => {
 
   it("places a photo without a position from the full-screen map", async () => {
     const saved = makePhoto({ lat: 38.5, lon: -9.25, point_manual: true });
-    const calls = mockApi({ "GET /photos/locations": { body: [] }, "PATCH /photos/1": { body: saved } });
+    const calls = mockApi({
+      "GET /photos/locations": { body: [] },
+      "GET /locations": { body: [] },
+      "PATCH /photos/1": { body: saved },
+    });
     const { onChange } = renderDetail(makePhoto({ lat: null, lon: null }));
     expect(screen.getByText("No position. Choose where this photo was taken on the map.")).toBeInTheDocument();
     expect(screen.getByTestId("map")).toHaveAttribute("data-zoom", "6");
@@ -120,8 +124,23 @@ describe("PhotoDetail", () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith(saved);
   });
 
+  it("names the place of the spot with it", async () => {
+    const saved = makePhoto({ lat: 38.5, lon: -9.25, point_manual: true, location: { id: 5, name: "Cabo da Roca" } });
+    const calls = mockApi({
+      "GET /photos/locations": { body: [] },
+      "GET /locations": { body: [] },
+      "PATCH /photos/1": { body: saved },
+    });
+    const { onChange } = renderDetail(makePhoto({ lat: null, lon: null }));
+    await userEvent.click(screen.getByRole("button", { name: "Choose on the map" }));
+    clickMap(38.5, -9.25);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Name of the place" }), "Cabo da Roca{Enter}");
+    await waitFor(() => expect(onChange).toHaveBeenCalledExactlyOnceWith(saved));
+    expect(calls.at(-1)?.body).toEqual({ lat: 38.5, lon: -9.25, place_name: "Cabo da Roca" });
+  });
+
   it("opens the full-screen map from the small one, at the photo's position; Back closes it", async () => {
-    mockApi({ "GET /photos/locations": { body: [] } });
+    mockApi({ "GET /photos/locations": { body: [] }, "GET /locations": { body: [] } });
     const router = renderAt(
       <PhotoDetail photo={makePhoto({ lat: 37, lon: -8 })} onChange={() => undefined} />,
       "/x?photo=1",
@@ -137,7 +156,7 @@ describe("PhotoDetail", () => {
   });
 
   it("Escape closes the full-screen map but not the panel around it; a second Escape does", async () => {
-    mockApi({ "GET /photos/locations": { body: [] } });
+    mockApi({ "GET /photos/locations": { body: [] }, "GET /locations": { body: [] } });
     stubMatchMedia(false, true); // the side panel, which closes on Escape itself
     const onClose = vi.fn<() => void>();
     renderAt(
