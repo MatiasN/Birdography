@@ -132,6 +132,52 @@ def test_naming_the_place_of_a_spot_picked_on_the_map(client):
     assert pick(other, MURTOSA, "Murtosa") == {"id": unnamed["id"], "name": "Murtosa"}
 
 
+def test_a_spot_and_its_name_sent_with_the_upload(client):
+    def send(expected=201, **form):
+        response = client.post("/photos", files={"file": ("bird.jpg", make_jpeg(), "image/jpeg")}, data=form)
+        assert response.status_code == expected
+        return response.json()
+
+    lat, lon = SALREU
+    unnamed = send(lat=lat, lon=lon)
+    assert (unnamed["lat"], unnamed["lon"], unnamed["point_manual"]) == (*map(pytest.approx, SALREU), True)
+    assert unnamed["region"]["code"] == "PT-01"
+    assert unnamed["location"]["name"] is None
+
+    named = send(lat=lat, lon=lon, place_name=" Salreu ")
+    assert named["location"] == {"id": unnamed["location_id"], "name": "Salreu"}
+    far_hide = send(lat=SALREU_FAR_HIDE[0], lon=SALREU_FAR_HIDE[1], place_name="Far hide")
+    assert far_hide["location"] == named["location"]  # within a kilometre: it has a name already
+    assert send()["location"] is None
+
+    for form in (
+        {"lat": lat},
+        {"lon": lon},
+        {"lat": 91, "lon": lon},
+        {"lat": lat, "lon": 181},
+        {"lat": "nan", "lon": lon},
+        {"place_name": "Salreu"},
+        {"lat": lat, "lon": lon, "place_name": " "},
+        {"lat": lat, "lon": lon, "place_name": "x" * 201},
+    ):
+        send(422, **form)
+    assert client.get("/photos/summary").json()["photos"] == 4  # nothing refused was stored
+
+
+@pytest.mark.exiftool
+def test_a_spot_sent_with_the_upload_replaces_the_cameras(client):
+    data = make_jpeg(taken_at="2026:05:14 07:32:10", lat=SALREU[0], lon=SALREU[1])
+    new_york = {"lat": 40.7, "lon": -74.0}
+    photo = client.post("/photos", files={"file": ("bird.jpg", data, "image/jpeg")}, data=new_york).json()
+    assert (photo["lon"], photo["point_manual"]) == (pytest.approx(-74.0), True)
+    assert photo["taken_offset_minutes"] == -240  # the time zone follows the spot
+    assert [place["location"]["id"] for place in listed(client)] == [photo["location_id"]]  # none where the GPS was
+
+    back = client.patch(f"/photos/{photo['id']}", json={"lat": None, "lon": None}).json()
+    assert (back["lon"], back["point_manual"]) == (pytest.approx(SALREU[1]), False)
+    assert back["taken_offset_minutes"] == 60
+
+
 def test_a_named_spot_takes_a_merged_photo_out_of_its_place(client):
     photo, other = upload(client, SALREU), upload(client, MURTOSA)
     client.post(f"/locations/{photo['location_id']}/merge-into/{other['location_id']}")

@@ -55,12 +55,15 @@ def ingest(
     species: list[PhotoSpecies] | None = None,
     companion: BinaryIO | None = None,
     companion_name: str | None = None,
+    position: exif.Position | None = None,
+    place_name: str | None = None,
 ) -> Ingested:
     """Store one photo for `user` and commit it; shared by the upload endpoint and the dev seeder.
 
     Raises `Rejected` for content that is not accepted. With a `companion` (the camera JPEG of a RAW+JPEG pair),
     the main file must be RAW and the companion a JPEG; it is stored as the preview after its metadata is dropped.
-    Without `species`, the photo gets those its keywords name.
+    Without `species`, the photo gets those its keywords name. A `position` is where the user says it was taken: it
+    replaces the camera's GPS, and the place there takes `place_name` if it has none.
     """
     try:
         temp = storage.save_temp(stream, max_bytes=settings.max_raw_upload_mb * MB)
@@ -86,7 +89,7 @@ def ingest(
     written = [name]
     try:
         try:
-            meta = exif.read(storage.path(name))
+            meta = exif.read(storage.path(name), position)
         except exiftool.ExifToolError as err:
             # The photo is still worth keeping; `python -m app.cli reread-metadata` fills the gap later.
             log.warning("%s: metadata not read (%s)", name, err)
@@ -117,12 +120,14 @@ def ingest(
         links = species or from_keywords(db, keywords.read(meta["exif"]))
         photo = Photo(owner_id=user.id, files=files, species_links=links)
         exif.apply(photo, meta)
+        if position:
+            exif.set_point(photo, *position, manual=True)
         db.add(photo)
         inline = temp.size <= settings.background_derivatives_mb * MB
         if inline:
             written += derivatives.build(photo)
         db.flush()
-        places.assign(db, photo, meta["lat"], meta["lon"])
+        places.assign(db, photo, *(position or (meta["lat"], meta["lon"])), place_name)
         db.commit()
     except IntegrityError:
         db.rollback()

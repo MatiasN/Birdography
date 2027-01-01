@@ -38,6 +38,12 @@ export class FakeXhr {
     return { file: name("file"), companion: name("companion"), species: this.body?.getAll("species_ids") ?? [] };
   }
 
+  /** The spot and place name sent with the file, as text; null for what wasn't sent. */
+  get spot() {
+    const text = (field: string) => this.body?.get(field) ?? null;
+    return { lat: text("lat"), lon: text("lon"), name: text("place_name") };
+  }
+
   progress(loaded: number, total: number, lengthComputable = true) {
     for (const listener of this.uploadListeners)
       listener(new ProgressEvent("progress", { loaded, total, lengthComputable }));

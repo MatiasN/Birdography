@@ -6,7 +6,7 @@ Three changes:
 
 1. The Upload tab saves nothing until you confirm, one photo at a time or several together.
 2. In a photo's details, clicking the map opens it full screen, with a search and your earlier places.
-3. In the Upload tab, one spot can be picked for every photo in the batch.
+3. In the Upload tab, a spot can be picked for every photo in the batch, for the ticked ones, or for one.
 
 ## 1. What happens today
 
@@ -67,21 +67,31 @@ Notes for building it:
 - On wide screens the side panel closes on any Escape. It has to ignore one the picker already handled, or both close.
 - `SpotPicker` takes a start position and gives back a spot, and knows nothing of photos, so §4 uses it too.
 
-## 4. One spot for the whole batch
+## 4. Spots in the Upload tab
 
-Under the batch species in the Upload tab: *Spot for every photo in this batch*, with a *Choose on the map* button
-that opens the same `SpotPicker`.
+*Changed on 2026-12-31, when it was built: one photo or the ticked ones can get a spot too. It was first planned for the
+whole batch only.*
 
-- The spot goes to every photo in **To confirm** and to files added later, like the batch species.
-- Each row shows it, by the place's name or its coordinates, with an × to leave it off that photo.
-- Photos already uploaded keep what they have. To give two groups different spots, confirm the first, then change it.
+The same `SpotPicker`, with its field to name a new place (plan 0022), opens from three buttons:
+
+| Button | Photos that get the spot |
+|---|---|
+| *Choose on the map*, under the batch species | Every photo in **To confirm** without one of its own, and files added later |
+| *Place*, on a row | That photo |
+| The pin in the bar of the ticked photos | The ticked ones |
+
+- Each row shows its spot, by the place's name or its coordinates, with an × to leave it off that photo.
+- Changing or removing the batch's spot leaves the ones picked for a photo alone.
+- Photos already confirmed keep what they have.
+- A place chosen here isn't on the server until its first photo is. The map shows it all the same, with the name typed for
+  it, so the next photos can join it.
 - A spot replaces the camera's GPS. *Remove my position* in the details brings the GPS back.
-- A single photo's own spot is picked in its details after uploading, not here.
 
-On the server, `POST /photos` takes optional `lat` and `lon`: both or neither, in range, else 422. `ingest` stores them
-as `PATCH` does: a position chosen by you, the time zone worked out from it when the camera recorded none, and the
-place found from it. Sending them with the file, not in a second request, means a photo is never saved half done and no
-place is started at a position about to be replaced. No migration.
+On the server, `POST /photos` takes optional `lat` and `lon`: both or neither, in range, else 422. An optional
+`place_name` goes with them, as in `PATCH /photos/{id}`. `ingest` stores them as `PATCH` does: a position chosen by you,
+the time zone worked out from it when the camera recorded none, and the place found from it. Sending them with the file,
+not in a second request, means a photo is never saved half done and no place is started at a position about to be
+replaced. No migration.
 
 ## 5. Searching for towns
 
@@ -128,7 +138,6 @@ One pull request each, in this order, each with its tests (100% coverage, as CI 
 
 ## 8. Not here
 
-- Picking a spot for one photo, or a selection, in the Upload tab.
 - Changing the date before uploading. The API can change it, but no page does yet.
 - Keeping drafts after the browser is closed.
-- Naming a place in the picker: its page does that.
+- Naming a place in the picker: plan 0022 adds that.

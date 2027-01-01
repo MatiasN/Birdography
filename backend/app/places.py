@@ -22,16 +22,23 @@ def new(owner_id: int, name: str | None, lat: float, lon: float) -> Location:
     return Location(owner_id=owner_id, name=name, point=point, region_code=regions.code_at(lat, lon))
 
 
-def assign(db: Session, photo: Photo, lat: float | None, lon: float | None) -> None:
+def assign(db: Session, photo: Photo, lat: float | None, lon: float | None, name: str | None = None) -> None:
     """Put `photo` in the place at its position; call this whenever the position is written. One the user chose stays.
+
+    With a `name`, which needs a position, the photo goes to the place there even so: naming it says it belongs there.
+    The place takes the name if it has none.
 
     Holds a lock on the user's places until the transaction ends, so two uploads from the same spot at the same time
     don't both start a place there: call it last, just before the commit."""
+    if name is not None:
+        photo.location_manual = False
     if photo.location_manual:
         return
     before = photo.location_id
     db.execute(select(func.pg_advisory_xact_lock(LOCK, photo.owner_id)))
     photo.location = _at(db, photo.owner_id, lat, lon) if lat is not None and lon is not None else None
+    if name is not None and photo.location.name is None:
+        photo.location.name = name
     db.flush()
     if before is not None and before != photo.location_id:
         drop_if_unused(db, before)

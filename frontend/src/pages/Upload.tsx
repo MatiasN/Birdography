@@ -3,6 +3,7 @@ import {
   CircleAlertIcon,
   FileImageIcon,
   ImageUpIcon,
+  MapPinIcon,
   PlusIcon,
   RotateCwIcon,
   Trash2Icon,
@@ -13,8 +14,19 @@ import { useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import Chip from "@/components/Chip";
 import SpeciesPicker from "@/components/SpeciesPicker";
+import SpotButton from "@/components/SpotButton";
+import SpotPicker from "@/components/SpotPicker";
 import { Button } from "@/components/ui/button";
-import { confirmable, needsChoice, unfinished, useUploads, type UploadItem } from "@/hooks/useUploads";
+import { useBackToClose } from "@/hooks/useBackToClose";
+import {
+  confirmable,
+  needsChoice,
+  placeable,
+  spotLabel,
+  unfinished,
+  useUploads,
+  type UploadItem,
+} from "@/hooks/useUploads";
 import { fileSize, IMAGE_EXTENSIONS, plural } from "@/api";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 import { cn } from "cn";
@@ -23,6 +35,9 @@ const ACCEPT = IMAGE_EXTENSIONS.map((ext) => `.${ext}`).join(",");
 const CHECKBOX =
   "size-5 cursor-pointer rounded accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 const LIST = "divide-y rounded-xl border bg-card px-4 text-card-foreground";
+
+/** Opens the map to choose where these photos were taken. */
+type Place = (keys: number[]) => void;
 
 /** The photo's details in the catalogue: an uploaded file, or the copy a duplicate matched. */
 function OpenLink({ id }: { id: number | undefined }) {
@@ -145,9 +160,9 @@ function PairNotice({ item, onSeparate }: { item: UploadItem; onSeparate: () => 
   );
 }
 
-function Row({ item }: { item: UploadItem }) {
+function Row({ item, onPlace }: { item: UploadItem; onPlace: Place }) {
   const { name } = useSpeciesNames();
-  const { select, setSpecies, unpair } = useUploads();
+  const { select, setSpecies, setSpot, unpair } = useUploads();
   const separate = () => unpair(item.key);
   const [adding, setAdding] = useState(false);
   // Species go with the file; while it is being sent they can't change, and a refused file has no photo to change.
@@ -232,6 +247,22 @@ function Row({ item }: { item: UploadItem }) {
               )}
             </ul>
           )}
+          {placeable(item) && (
+            <SpotButton
+              small
+              spot={item.spot}
+              of={item.file.name}
+              empty="Place"
+              onChoose={() => onPlace([item.key])}
+              onRemove={() => setSpot([item.key], null)}
+            />
+          )}
+          {!placeable(item) && item.spot && (
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <MapPinIcon className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{spotLabel(item.spot)}</span>
+            </p>
+          )}
           {adding && editable && (
             <div className="flex items-start gap-2">
               <SpeciesPicker
@@ -262,7 +293,7 @@ function Row({ item }: { item: UploadItem }) {
 }
 
 /** The photos still to confirm (plan 0020): nothing of them is sent until the user says so, for one or for several. */
-function ToConfirm({ drafts }: { drafts: UploadItem[] }) {
+function ToConfirm({ drafts, onPlace }: { drafts: UploadItem[]; onPlace: Place }) {
   const { select, confirm, remove } = useUploads();
   const selected = drafts.filter((item) => item.selected);
   const ready = selected.filter(confirmable).length;
@@ -296,7 +327,7 @@ function ToConfirm({ drafts }: { drafts: UploadItem[] }) {
       </div>
       <ul aria-label="To confirm" className={LIST}>
         {drafts.map((item) => (
-          <Row key={item.key} item={item} />
+          <Row key={item.key} item={item} onPlace={onPlace} />
         ))}
       </ul>
       {selected.length > 0 && (
@@ -306,8 +337,17 @@ function ToConfirm({ drafts }: { drafts: UploadItem[] }) {
             {selected.length} selected
             {held > 0 && <span className="block text-xs text-warning">{plural(held, "pair")} to keep or separate</span>}
           </p>
-          <Button variant="ghost" onClick={() => remove(keys)}>
-            Remove
+          <Button
+            variant="ghost"
+            aria-label={`Choose a place for ${plural(selected.length, "photo")}`}
+            onClick={() => onPlace(keys)}
+          >
+            <MapPinIcon />
+            <span className="hidden sm:inline">Place</span>
+          </Button>
+          <Button variant="ghost" aria-label="Remove" onClick={() => remove(keys)}>
+            <Trash2Icon className="sm:hidden" />
+            <span className="hidden sm:inline">Remove</span>
           </Button>
           <Button disabled={ready === 0} onClick={() => confirm(keys)}>
             <CheckIcon />
@@ -320,20 +360,51 @@ function ToConfirm({ drafts }: { drafts: UploadItem[] }) {
 }
 
 /**
- * The Upload tab (plan 0008 §7, plan 0020): drop photos or choose them, give them species for the whole batch or one by
- * one, confirm them, and watch each file go. The queue itself lives in UploadsProvider, so it keeps going on other tabs.
+ * The Upload tab (plan 0008 §7, plan 0020): drop photos or choose them, give them species and a place for the whole batch
+ * or one by one, confirm them, and watch each file go. The queue itself lives in UploadsProvider, so it keeps going on other tabs.
  */
 export default function Upload() {
-  const { items, batch, limits, add, addBatchSpecies, removeBatchSpecies, clearFinished } = useUploads();
+  const {
+    items,
+    batch,
+    batchSpot,
+    limits,
+    add,
+    addBatchSpecies,
+    removeBatchSpecies,
+    setBatchSpot,
+    setSpot,
+    clearFinished,
+  } = useUploads();
   const { name } = useSpeciesNames();
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const map = useBackToClose("spot");
+  /** The photos the map is open for; null for the batch. */
+  const [placing, setPlacing] = useState<number[] | null>(null);
 
   const done = items.filter((item) => item.status === "done").length;
   const drafts = items.filter((item) => item.status === "draft");
   const confirmed = items.filter((item) => item.status !== "draft");
   const held = drafts.filter(needsChoice).length;
   const finished = items.some((item) => !unfinished(item));
+
+  /** The places of photos not sent yet, for the map to offer again. */
+  const chosen = [batchSpot, ...items.filter((item) => item.status !== "done").map((item) => item.spot)].flatMap(
+    (spot) => (spot ? [spot.place] : []),
+  );
+
+  function place(keys: number[] | null) {
+    setPlacing(keys);
+    map.open();
+  }
+
+  /** Where the map starts: the spot there already, when the photos share one. */
+  function startSpot() {
+    if (placing === null) return batchSpot;
+    const [first, ...others] = items.filter((item) => placing.includes(item.key));
+    return first && others.every((item) => item.spot === first.spot) ? first.spot : null;
+  }
 
   function drop(event: DragEvent) {
     event.preventDefault();
@@ -428,6 +499,21 @@ export default function Upload() {
         </p>
       </section>
 
+      <section className="space-y-2">
+        <h2 className="text-sm font-medium">Place for every photo in this batch</h2>
+        <SpotButton
+          spot={batchSpot}
+          of="the batch"
+          empty="Choose on the map"
+          onChoose={() => place(null)}
+          onRemove={() => setBatchSpot(null)}
+        />
+        <p className="text-xs text-muted-foreground">
+          It goes to every photo still to confirm, except those you give another in the list below, and replaces the
+          camera's position. Without one, each photo keeps the position the camera saved.
+        </p>
+      </section>
+
       {held > 0 && (
         <p className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
           <TriangleAlertIcon className="size-4 shrink-0 text-warning" aria-hidden="true" />
@@ -436,17 +522,35 @@ export default function Upload() {
         </p>
       )}
 
-      {drafts.length > 0 && <ToConfirm drafts={drafts} />}
+      {drafts.length > 0 && <ToConfirm drafts={drafts} onPlace={place} />}
 
       {confirmed.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-medium">Uploads</h2>
           <ul aria-label="Uploads" className={LIST}>
             {confirmed.map((item) => (
-              <Row key={item.key} item={item} />
+              <Row key={item.key} item={item} onPlace={place} />
             ))}
           </ul>
         </section>
+      )}
+
+      {map.isOpen && (
+        <SpotPicker
+          title={placing === null || placing.length > 1 ? "Where they were taken" : "Where it was taken"}
+          start={startSpot()}
+          chosen={chosen}
+          onClose={map.close}
+          onUse={(spot, typed, here) => {
+            const newId = Math.min(0, ...chosen.map(({ id }) => id)) - 1;
+            const at = here ?? { ...spot, id: newId, name: null, region: null };
+            const picked = { ...spot, place: { ...at, name: at.name ?? typed } };
+            if (placing === null) setBatchSpot(picked);
+            else setSpot(placing, picked);
+            map.close();
+            return Promise.resolve();
+          }}
+        />
       )}
     </div>
   );

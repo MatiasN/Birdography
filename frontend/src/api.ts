@@ -209,7 +209,8 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /**
- * Upload one photo with its species (plan 0008 §7), and the camera JPEG of a RAW+JPEG pair as `companion` (D12).
+ * Upload one photo with its species (plan 0008 §7), and the camera JPEG of a RAW+JPEG pair as `companion` (D12). A
+ * `spot` is where the user says it was taken, instead of the camera's GPS (plan 0020 §4).
  * `fetch` can't report upload progress, so this uses XMLHttpRequest; `onProgress` gets the share sent, 0 to 1.
  * Errors are `ApiError`s as with `api()`, a 401 ends the session the same way, and a failed connection rejects
  * with a TypeError, as fetch does.
@@ -218,6 +219,7 @@ export function uploadFile(
   file: File,
   companion: File | null,
   speciesIds: number[],
+  spot: { lat: number; lon: number; name: string | null } | null,
   onProgress: (share: number) => void,
 ): Promise<Photo> {
   return new Promise((resolve, reject) => {
@@ -245,6 +247,11 @@ export function uploadFile(
     form.append("file", file);
     if (companion) form.append("companion", companion);
     for (const id of speciesIds) form.append("species_ids", String(id));
+    if (spot) {
+      form.append("lat", String(spot.lat));
+      form.append("lon", String(spot.lon));
+      if (spot.name !== null) form.append("place_name", spot.name);
+    }
     xhr.send(form);
   });
 }
