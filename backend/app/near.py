@@ -56,7 +56,7 @@ class NearSpecies(BaseModel):
 class SightingOut(BaseModel):
     species: NearSpecies
     photos: int  # how many the user has of it; 0 is a species still to photograph
-    cover_photo_id: int | None  # the newest one
+    cover_photo_id: int | None  # the favourite, else the newest one
     seen_on: date  # the day of the latest report
     count: int | None  # how many birds, when the observer counted
     lat: float
@@ -154,7 +154,7 @@ class LikelySpecies(BaseModel):
     species: SpeciesBrief
     likely: Literal["very_likely", "likely", "possible", "rare"]
     photos: int  # how many the user has of it; 0 is a species still to photograph
-    cover_photo_id: int | None  # the newest one
+    cover_photo_id: int | None  # the favourite, else the newest one
 
 
 class Likely(BaseModel):

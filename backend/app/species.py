@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app import keywords
 from app.auth import CurrentUser
 from app.db import DB, contains, normalize, starts_with, visible, visible_or_404
-from app.models import Photo, PhotoSpecies, Species, User
+from app.models import Photo, PhotoSpecies, Species, SpeciesFavourite, User
 
 router = APIRouter(prefix="/species", tags=["species"])
 NOT_FOUND = "Species not found"
@@ -191,9 +191,10 @@ def merge_species(species_id: int, target_id: int, db: DB):
 
 def merge(db: Session, source_id: int, target_id: int) -> tuple[Species, Species, int]:
     """Move every photo of the hand-added species `source_id` to `target_id` (keeping its place among the photo's
-    species; a photo that has both keeps the target once), then trash the source. Returns the target, the source
-    and how many photos moved. Affects every account's photos, since species are shared. Raises `LookupError` when
-    either species is missing or in the trash, `ValueError` when the source can't be merged into the target."""
+    species; a photo that has both keeps the target once), then trash the source. An account's favourite photo of the
+    source becomes its favourite of the target, unless it has one already. Returns the target, the source and how
+    many photos moved. Affects every account's photos, since species are shared. Raises `LookupError` when either
+    species is missing or in the trash, `ValueError` when the source can't be merged into the target."""
     source, target = visible(db, Species, source_id), visible(db, Species, target_id)
     if source is None or target is None:
         raise LookupError(NOT_FOUND)
@@ -201,6 +202,13 @@ def merge(db: Session, source_id: int, target_id: int) -> tuple[Species, Species
         raise ValueError("A species cannot be merged into itself")
     if _of_the_list(source):
         raise ValueError("Only a species added by hand can be merged into another, not one of the species list")
+    has_favourite = select(SpeciesFavourite.user_id).where(SpeciesFavourite.species_id == target.id)
+    db.execute(
+        update(SpeciesFavourite)
+        .where(SpeciesFavourite.species_id == source.id, SpeciesFavourite.user_id.not_in(has_favourite))
+        .values(species_id=target.id)
+    )
+    db.execute(delete(SpeciesFavourite).where(SpeciesFavourite.species_id == source.id))
     has_target = select(PhotoSpecies.photo_id).where(PhotoSpecies.species_id == target.id)
     moved = db.execute(
         update(PhotoSpecies)

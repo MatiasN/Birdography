@@ -5,15 +5,15 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import distinct, func, select
-from sqlalchemy.dialects.postgresql import aggregate_order_by
+from sqlalchemy import delete, distinct, func, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by, insert
 from sqlalchemy.orm import Session, aliased
 
 from app import derivatives, exif, filetypes, places, storage
 from app.auth import CurrentUser
 from app.db import DB, visible, visible_or_404
 from app.ingest import Rejected, ingest
-from app.models import FILE_KINDS, Location, Photo, PhotoFile, PhotoSpecies, Region, Species, User
+from app.models import FILE_KINDS, Location, Photo, PhotoFile, PhotoSpecies, Region, Species, SpeciesFavourite, User
 from app.shapes import PlaceBrief, PlaceName, PlaceOut, RegionOut, SpeciesBrief
 
 router = APIRouter(prefix="/photos", tags=["photos"])
@@ -56,6 +56,7 @@ class PhotoOut(BaseModel):
     point_manual: bool
     region: RegionOut | None  # None without a position, and out at sea
     species: list[SpeciesBrief]  # in the order given, skipping species in the trash
+    favourite_of: list[int]  # the ids of those in `species` that this photo is the chosen picture of
     keywords: list[str]  # as an editor saved them into the file, without those that name one of `species`
     location_id: int | None = Field(validation_alias="active_location_id")
     location: PlaceBrief | None = Field(validation_alias="active_location")
@@ -257,7 +258,7 @@ class Taken:
 
     species: Species | None = None
     photos: int = 0
-    cover_photo_id: int | None = None  # the newest one
+    cover_photo_id: int | None = None  # the favourite, else the newest one
     # The first and the last day it was photographed, on the camera's clock; None when no photo has a date.
     first_day: date | None = None
     last_day: date | None = None
@@ -267,17 +268,23 @@ NONE_TAKEN = Taken()
 
 
 def taken_by_species(db: Session, user: User, filters: PhotoFilters) -> dict[int, Taken]:
-    """The species the matching photos show, by id and in taxonomic order. A photo of two species counts for both."""
+    """The species the matching photos show, by id and in taxonomic order. A photo of two species counts for both.
+    The favourite is a species' cover only when it is one of the matching photos."""
     photo = aliased(Photo, filters.apply(select(Photo), user).subquery())
+    favourite = func.max(photo.id).filter(photo.id == SpeciesFavourite.photo_id)
     counts = (
         select(
             PhotoSpecies.species_id,
             func.count().label("photos"),
-            _newest(photo).label("cover_photo_id"),
+            func.coalesce(favourite, _newest(photo)).label("cover_photo_id"),
             func.min(photo.taken_at_local).label("first"),
             func.max(photo.taken_at_local).label("last"),
         )
         .join(photo, photo.id == PhotoSpecies.photo_id)
+        .outerjoin(
+            SpeciesFavourite,
+            (SpeciesFavourite.species_id == PhotoSpecies.species_id) & (SpeciesFavourite.user_id == user.id),
+        )
         .group_by(PhotoSpecies.species_id)
         .subquery()
     )
@@ -304,7 +311,7 @@ class SpeciesCount(BaseModel):
 
     species: SpeciesBrief
     photos: int
-    cover_photo_id: int  # the newest one
+    cover_photo_id: int  # the favourite when it is among them, else the newest one
     # The first and the last day it was photographed, on the camera's clock; None when no photo has a date.
     first_day: date | None
     last_day: date | None
@@ -437,6 +444,35 @@ def update_photo(photo_id: int, data: PhotoUpdate, db: DB, user: CurrentUser):
         if data.place_name is not None and photo.location.name is None:
             photo.location.name = data.place_name
 
+    db.commit()
+    db.refresh(photo)
+    return photo
+
+
+@router.put("/{photo_id}/favourite/{species_id}", response_model=PhotoOut)
+def set_favourite(photo_id: int, species_id: int, db: DB, user: CurrentUser):
+    """Make the photo the user's picture of one of its species, instead of the one chosen before."""
+    photo = _get(db, user, photo_id)
+    if species_id not in [species.id for species in photo.species]:
+        raise HTTPException(400, "The photo doesn't show that species")
+    chosen = insert(SpeciesFavourite).values(user_id=user.id, species_id=species_id, photo_id=photo.id)
+    db.execute(chosen.on_conflict_do_update(index_elements=["user_id", "species_id"], set_={"photo_id": photo.id}))
+    db.commit()
+    db.refresh(photo)
+    return photo
+
+
+@router.delete("/{photo_id}/favourite/{species_id}", response_model=PhotoOut)
+def unset_favourite(photo_id: int, species_id: int, db: DB, user: CurrentUser):
+    """Back to the newest photo of the species. Nothing happens if this one wasn't the favourite."""
+    photo = _get(db, user, photo_id)
+    db.execute(
+        delete(SpeciesFavourite).where(
+            SpeciesFavourite.user_id == user.id,
+            SpeciesFavourite.species_id == species_id,
+            SpeciesFavourite.photo_id == photo.id,
+        )
+    )
     db.commit()
     db.refresh(photo)
     return photo

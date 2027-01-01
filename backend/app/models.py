@@ -170,11 +170,18 @@ class Photo(Base):
     species_links: Mapped[list[PhotoSpecies]] = relationship(
         cascade="all, delete-orphan", lazy="selectin", order_by="PhotoSpecies.position"
     )
+    favourite_links: Mapped[list[SpeciesFavourite]] = relationship(viewonly=True, lazy="selectin")
 
     @property
     def species(self) -> list[Species]:
         """The linked species themselves, in order, skipping those currently in the trash."""
         return [link.species for link in self.species_links if link.species.deleted_at is None]
+
+    @property
+    def favourite_of(self) -> list[int]:
+        """The ids of those of its species that this photo is the user's favourite of, in the same order."""
+        chosen = {link.species_id for link in self.favourite_links}
+        return [species.id for species in self.species if species.id in chosen]
 
     @property
     def active_location(self) -> Location | None:
@@ -236,3 +243,14 @@ class PhotoSpecies(Base):
     position: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
 
     species: Mapped[Species] = relationship(lazy="joined")
+
+
+class SpeciesFavourite(Base):
+    """The photo a user chose as the picture of a species. It stays while the photo is in the trash or no longer shows
+    the species, and counts again once that is undone."""
+
+    __tablename__ = "species_favourites"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    species_id: Mapped[int] = mapped_column(ForeignKey("species.id", ondelete="CASCADE"), primary_key=True)
+    photo_id: Mapped[int] = mapped_column(ForeignKey("photos.id", ondelete="CASCADE"), index=True)
