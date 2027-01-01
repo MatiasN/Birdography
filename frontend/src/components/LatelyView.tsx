@@ -1,7 +1,7 @@
 import { ArrowDownUpIcon, SearchXIcon } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import ErrorAlert from "@/components/ErrorAlert";
-import { Distance, Numbers, Showing, type Choosing } from "@/components/NearChoices";
+import { Numbers, Showing, type Choosing } from "@/components/NearChoices";
 import SightingRow from "@/components/SightingRow";
 import { Button } from "@/components/ui/button";
 import { errorText, plural } from "@/api";
@@ -18,8 +18,7 @@ export default function LatelyView({ near, set, answer }: Choosing & { answer: A
 
   return (
     <>
-      <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,4fr)] gap-2">
-        <Distance near={near} set={set} />
+      <div className="grid gap-2">
         <Numbers
           label="Reported in the last days"
           options={DAYS}
@@ -27,9 +26,7 @@ export default function LatelyView({ near, set, answer }: Choosing & { answer: A
           value={near.days}
           onChange={(days) => set({ days })}
         />
-        <div className="col-span-2">
-          <Showing near={near} set={set} />
-        </div>
+        <Showing near={near} set={set} />
       </div>
 
       {!answer && <p className="text-sm text-muted-foreground">Asking eBird…</p>}

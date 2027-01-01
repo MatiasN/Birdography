@@ -68,6 +68,16 @@ def test_how_likely_compared_with_the_most_reported(client, reports):
     ]
 
 
+@pytest.mark.parametrize(("most", "levels"), [(19, [None, None]), (20, ["very_likely", "likely"])])
+def test_few_reports_say_nothing_of_how_likely(client, reports, most, levels):
+    add(client, "A")
+    add(client, "B")
+    reports.update({"a": most, "b": 2})
+    answer = client.get("/near/likely", params=HERE).json()["species"]
+    assert [row["species"]["scientific_name"] for row in answer] == ["A", "B"]  # still the most reported first
+    assert [row["likely"] for row in answer] == levels
+
+
 def test_species_missing_from_the_list_are_counted(client, reports):
     heron, stork = add(client, "Ardea cinerea"), add(client, "Ciconia ciconia")
     client.delete(f"/species/{stork}")

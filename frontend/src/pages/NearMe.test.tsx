@@ -1,8 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MONTHS, type Likely, type Sighting } from "@/lib/near";
+import { MONTHS, RADII, type Likely, type Near, type Sighting } from "@/lib/near";
 import NearMe from "@/pages/NearMe";
 import {
   deferred,
@@ -14,12 +14,12 @@ import {
   mockApi,
   type Routes,
 } from "@/test/api";
-import { clickMap, dragPin } from "@/test/leaflet";
+import { clickMap, dragPin, fakeMap } from "@/test/leaflet";
 
 vi.mock("react-leaflet", () => import("@/test/leaflet"));
 
 const FARO = "/near-me?lat=37.02&lon=-7.93&view=lately";
-const NEAR = "GET /near?lat=37.02&lon=-7.93&radius=25&days=14";
+const NEAR = "GET /near?lat=37.02&lon=-7.93&radius=2&days=14";
 const HERON = makeSighting({ photos: 2, cover_photo_id: 9, distance_km: 0.4, count: 1 });
 const HOOPOE = makeSighting({
   species: makeSpecies({ id: 3, scientific_name: "Upupa epops", name_en: "Eurasian Hoopoe", name_pt: "Poupa" }),
@@ -32,7 +32,7 @@ const HOOPOE = makeSighting({
 });
 const THIS_MONTH = new Date().getMonth() + 1;
 const USUAL_PATH = "/near/likely?lat=37.02&lon=-7.93";
-const USUAL = `GET ${USUAL_PATH}&radius=25&month=${THIS_MONTH}`;
+const USUAL = `GET ${USUAL_PATH}&radius=2&month=${THIS_MONTH}`;
 const BLACKBIRD = makeLikely({
   species: makeSpecies({ id: 5, scientific_name: "Turdus merula", name_en: "Common Blackbird", name_pt: "Melro" }),
   photos: 1,
@@ -94,6 +94,10 @@ function geolocation(answer: { lat: number; lon: number } | { code: number }, se
   return getCurrentPosition;
 }
 
+const slider = () => screen.getByRole("slider", { name: "Distance" });
+/** Moves the slider there, as one step of a drag. */
+const slide = (radius: Near["radius"]) => fireEvent.change(slider(), { target: { value: RADII.indexOf(radius) } });
+
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 describe("Near me: seen lately", () => {
@@ -129,8 +133,7 @@ describe("Near me: seen lately", () => {
   it("maps the area and its spots, amber where a species is still to photograph", async () => {
     open(FARO);
     await loaded(2);
-    expect(screen.getByTestId("map")).toHaveAttribute("data-zoom", "9");
-    expect(screen.getByTestId("circle")).toHaveAttribute("data-radius", "25000");
+    expect(screen.getByTestId("circle")).toHaveAttribute("data-radius", "2000");
     const [ludo, other] = screen.getAllByTestId("marker");
     expect(ludo).toHaveTextContent("Ludo: 1 species");
     expect(other).toHaveTextContent("Not a hotspot: 1 species, 1 to photograph");
@@ -138,15 +141,17 @@ describe("Near me: seen lately", () => {
   });
 
   it("keeps the distance, the days, the filter and the order in the address", async () => {
-    const { search } = open(FARO, {
+    const { calls, search } = open(FARO, {
       "GET /near?lat=37.02&lon=-7.93&radius=10&days=14": { body: [HERON, HOOPOE] },
+      "GET /near?lat=37.02&lon=-7.93&radius=2&days=7": { body: [HERON, HOOPOE] },
       "GET /near?lat=37.02&lon=-7.93&radius=10&days=7": {
         body: [HERON, { ...HOOPOE, seen_on: "2026-12-24" }] satisfies Sighting[],
       },
     });
     await loaded(2);
-    await userEvent.click(screen.getByRole("radio", { name: "10 km" }));
+    slide(10);
     await userEvent.click(screen.getByRole("radio", { name: "7 d" }));
+    await waitFor(() => expect(calls.at(-1)?.path).toMatch(/radius=10&days=7$/));
     await userEvent.click(screen.getByRole("button", { name: /^Nearest first/ }));
     await waitFor(() => expect(rows()[0]).toHaveTextContent("Eurasian Hoopoe"));
     await userEvent.click(screen.getByRole("button", { name: /^Latest first/ }));
@@ -200,14 +205,15 @@ describe("Near me: seen lately", () => {
   it("drops an answer to a question no longer asked", async () => {
     const slow = deferred();
     const failing = deferred();
-    open(FARO, {
+    const { calls } = open(FARO, {
       [NEAR]: slow.promise,
       "GET /near?lat=37.02&lon=-7.93&radius=10&days=14": failing.promise,
       "GET /near?lat=37.02&lon=-7.93&radius=50&days=14": { body: [HOOPOE] },
     });
     await screen.findByRole("radio", { name: "Seen lately" });
-    await userEvent.click(screen.getByRole("radio", { name: "10 km" }));
-    await userEvent.click(screen.getByRole("radio", { name: "50 km" }));
+    slide(10);
+    await waitFor(() => expect(calls.map((c) => c.path)).toContainEqual(expect.stringContaining("radius=10")));
+    slide(50);
     await loaded(1);
     slow.resolve({ body: [HERON, HOOPOE] });
     failing.resolve({ status: 502, body: { detail: "Too late" } });
@@ -239,14 +245,14 @@ describe("Near me: usual species", () => {
   it("looks at another month, distance or view, all kept in the address", async () => {
     const other = (THIS_MONTH % 12) + 1;
     const { search } = open(HERE, {
-      [`GET ${USUAL_PATH}&radius=25&month=${other}`]: { body: { species: [KITE], unlisted: 0 } },
+      [`GET ${USUAL_PATH}&radius=2&month=${other}`]: { body: { species: [KITE], unlisted: 0 } },
       [`GET ${USUAL_PATH}&radius=50&month=${other}`]: { body: { species: [SNIPE], unlisted: 0 } },
       "GET /near?lat=37.02&lon=-7.93&radius=50&days=14": { body: [HOOPOE] },
     });
     await screen.findByRole("link", { name: "Common Blackbird" });
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Month" }), MONTHS[other - 1]);
     expect(await screen.findByText(`1 species in ${MONTHS[other - 1]} · 1 missing`)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "50 km" }));
+    slide(50);
     await screen.findByRole("link", { name: "Jack Snipe" });
     await userEvent.click(screen.getByRole("radio", { name: "Seen lately" }));
     await loaded(1);
@@ -291,6 +297,89 @@ describe("Near me: usual species", () => {
   });
 });
 
+const usual = (radius: number) => `GET ${USUAL_PATH}&radius=${radius}&month=${THIS_MONTH}`;
+const distancesAsked = (calls: { path: string }[]) =>
+  calls.filter(({ path }) => path.startsWith("/near/likely")).map(({ path }) => /radius=(\d+)/.exec(path)?.[1]);
+const circle = () => screen.getByTestId("circle").dataset.radius;
+
+describe("Near me: the distance", () => {
+  const HERE = "/near-me?lat=37.02&lon=-7.93";
+
+  it("opens at 2 km, and says the distance", async () => {
+    open(HERE);
+    await screen.findByRole("link", { name: "Common Blackbird" });
+    expect(screen.getByText("Within 2 km")).toBeInTheDocument();
+    expect(slider()).toHaveAttribute("aria-valuetext", "2 km");
+  });
+
+  it("follows the slider at once, and asks when it rests, as one step back", async () => {
+    const { calls, router, search } = open(HERE, { [usual(5)]: { body: { species: [KITE], unlisted: 0 } } });
+    await screen.findByRole("link", { name: "Common Blackbird" });
+    slide(3);
+    slide(4);
+    slide(5);
+    expect(screen.getByText("Within 5 km")).toBeInTheDocument();
+    expect(circle()).toBe("5000");
+    expect(screen.getByRole("link", { name: "Common Blackbird" })).toBeInTheDocument(); // the list waits
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Common Blackbird" })).not.toBeInTheDocument());
+    await screen.findByRole("link", { name: "Red Kite" });
+    expect(distancesAsked(calls)).toEqual(["2", "5"]);
+    expect(search()).toBe("?lat=37.02&lon=-7.93&radius=5");
+    await act(() => router.navigate(-1));
+    await screen.findByRole("link", { name: "Common Blackbird" });
+    expect(circle()).toBe("2000");
+  });
+
+  it("asks nothing when it comes back to where it was", async () => {
+    const { calls } = open(HERE);
+    await screen.findByRole("link", { name: "Common Blackbird" });
+    slide(3);
+    slide(2);
+    await pause(450);
+    expect(distancesAsked(calls)).toEqual(["2"]);
+  });
+
+  it("fits the map to the circle, without making another map", () => {
+    fakeMap.reset();
+    open(HERE);
+    const map = screen.getByTestId("map");
+    expect(fakeMap.fitBounds).toHaveBeenCalledTimes(1);
+    slide(50);
+    expect(fakeMap.fitBounds).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("map")).toBe(map);
+  });
+
+  it("lists without levels where there are few reports, and offers to look further", async () => {
+    const few = [BLACKBIRD, KITE].map((row) => ({ ...row, likely: null }));
+    const { search } = open(HERE, {
+      "GET /near/sources": { body: { live: false } },
+      [usual(2)]: { body: { species: few, unlisted: 0 } satisfies Likely },
+      [usual(3)]: { body: { species: [SNIPE], unlisted: 0 } },
+    });
+    const list = await screen.findByRole("list", { name: "Species usually found" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(screen.getByText("Few reports within 2 km, so this can't say how likely each is.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Feeling lucky?" }));
+    expect(screen.getByRole("region", { name: "Feeling lucky" })).toHaveTextContent(/Red Kite/);
+    expect(screen.getByRole("region", { name: "Feeling lucky" })).not.toHaveTextContent(/Possible|likely/i);
+    await userEvent.click(screen.getByRole("button", { name: "Feeling lucky?" })); // closes it
+    await userEvent.click(screen.getByRole("button", { name: "Try 3 km" }));
+    await screen.findByRole("link", { name: "Jack Snipe" });
+    expect(search()).toContain("radius=3");
+    expect(screen.queryByText(/Few reports/)).not.toBeInTheDocument();
+  });
+
+  it("offers to look further where there are no reports, up to the last distance", async () => {
+    const nothing = { body: { species: [], unlisted: 0 } };
+    open(`${HERE}&radius=40`, { [usual(40)]: nothing, [usual(50)]: nothing });
+    await userEvent.click(await screen.findByRole("button", { name: "Try 50 km" }));
+    await waitFor(() => expect(screen.getByText("Within 50 km")).toBeInTheDocument());
+    await screen.findByText(/No reports from this area/);
+    expect(screen.queryByRole("button", { name: /^Try/ })).not.toBeInTheDocument();
+  });
+});
+
 const button = () => screen.findByRole("button", { name: "Feeling lucky?" });
 const card = () => screen.getByRole("region", { name: "Feeling lucky" });
 const sightingsAsked = (calls: { path: string }[]) => calls.filter(({ path }) => path.startsWith("/near?"));
@@ -317,7 +406,7 @@ describe("Feeling lucky?", () => {
     expect(screen.queryByRole("region", { name: "Feeling lucky" })).not.toBeInTheDocument();
   });
 
-  const NEAREST = "GET /near/nearest?species_id=6&lat=37.02&lon=-7.93&radius=25&days=14";
+  const NEAREST = "GET /near/nearest?species_id=6&lat=37.02&lon=-7.93&radius=2&days=14";
 
   it("shows the nearest sighting instead, when asked", async () => {
     const slow = deferred();
@@ -372,7 +461,7 @@ describe("Feeling lucky?", () => {
   it("asks eBird nothing about another month", async () => {
     const other = (THIS_MONTH % 12) + 1;
     const { calls } = open(`${HERE}&month=${other}`, {
-      [`GET ${USUAL_PATH}&radius=25&month=${other}`]: { body: { species: [SNIPE], unlisted: 0 } },
+      [`GET ${USUAL_PATH}&radius=2&month=${other}`]: { body: { species: [SNIPE], unlisted: 0 } },
     });
     await screen.findByRole("radio", { name: "Seen lately" });
     await userEvent.click(await button());
@@ -434,7 +523,7 @@ describe("choosing where to look", () => {
 
   it("looks around a click on the map, also past the date line", async () => {
     const { search } = open("/near-me", {
-      [`GET /near/likely?lat=-17.5&lon=179&radius=25&month=${THIS_MONTH}`]: { body: { species: [], unlisted: 0 } },
+      [`GET /near/likely?lat=-17.5&lon=179&radius=2&month=${THIS_MONTH}`]: { body: { species: [], unlisted: 0 } },
     });
     clickMap(-17.5, -181);
     await screen.findByText(/No reports from this area/);
