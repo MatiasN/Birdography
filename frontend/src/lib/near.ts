@@ -20,7 +20,8 @@ export type Sources = { live: boolean };
 
 /** What `GET /near/likely` answers: the species usually found around a position in a month, the most reported first. */
 export type Likely = {
-  species: { species: Species; likely: Level; photos: number; cover_photo_id: number | null }[];
+  /** `likely` is null for all of them where there are too few reports to say. */
+  species: { species: Species; likely: Level | null; photos: number; cover_photo_id: number | null }[];
   /** How many more were reported there that the species list doesn't have. */
   unlisted: number;
 };
@@ -38,7 +39,8 @@ export const MONTHS = Array.from({ length: 12 }, (_, month) =>
   new Date(2000, month, 1).toLocaleDateString("en", { month: "long" }),
 );
 
-export const RADII = [10, 25, 50] as const;
+/** The distances to choose from, in kilometres (plan 0024): close together where it matters most. */
+export const RADII = [1, 2, 3, 4, 5, 7, 10, 15, 20, 25, 30, 40, 50] as const;
 export const DAYS = [7, 14, 30] as const;
 export type Radius = (typeof RADII)[number];
 export type Days = (typeof DAYS)[number];
@@ -58,7 +60,7 @@ export type Near = {
   order: Order;
 };
 
-const DEFAULTS = { view: "usual", radius: 25, days: 14, show: "all", order: "nearest" } as const;
+const DEFAULTS = { view: "usual", radius: 2, days: 14, show: "all", order: "nearest" } as const;
 
 /** What the tab starts with: the usual species of this month. */
 export const defaults = (): Near => ({ position: null, month: new Date().getMonth() + 1, ...DEFAULTS });
@@ -73,6 +75,13 @@ function coordinate(value: string | null, limit: number): number | null {
 
 const oneOf = <T extends string | number>(options: readonly T[], value: string | null, fallback: T): T =>
   options.find((option) => String(option) === value) ?? fallback;
+
+/** The distance to choose from that is nearest to the one asked for. */
+function readRadius(value: string | null): Radius {
+  const asked = value === null || value.trim() === "" ? NaN : Number(value);
+  if (Number.isNaN(asked)) return DEFAULTS.radius;
+  return RADII.reduce((best, radius) => (Math.abs(radius - asked) < Math.abs(best - asked) ? radius : best));
+}
 
 /** Which species to show, all of them unless the search params say otherwise. */
 export const readShow = (params: URLSearchParams) => oneOf<Show>(SHOWS, params.get("show"), "all");
@@ -89,7 +98,7 @@ export function readNear(params: URLSearchParams): Near {
       params.get("month"),
       defaults().month,
     ),
-    radius: oneOf(RADII, params.get("radius"), DEFAULTS.radius),
+    radius: readRadius(params.get("radius")),
     days: oneOf(DAYS, params.get("days"), DEFAULTS.days),
     show: readShow(params),
     order: oneOf<Order>(["nearest", "latest"], params.get("order"), DEFAULTS.order),

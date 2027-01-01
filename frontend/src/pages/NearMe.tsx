@@ -5,6 +5,7 @@ import EmptyState from "@/components/EmptyState";
 import ErrorAlert from "@/components/ErrorAlert";
 import LatelyView from "@/components/LatelyView";
 import LikelyView from "@/components/LikelyView";
+import { Distance } from "@/components/NearChoices";
 import NearMap from "@/components/NearMap";
 import PlaceFinder from "@/components/PlaceFinder";
 import Segmented, { type SegmentedOption } from "@/components/Segmented";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import type { PlaceCount } from "@/api";
 import { useAnswer } from "@/hooks/useAnswer";
 import { useMyPosition } from "@/hooks/useMyPosition";
+import { useSettled } from "@/hooks/useSettled";
 import {
   listed,
   readNear,
@@ -32,12 +34,15 @@ const VIEWS: SegmentedOption<View>[] = [
 export default function NearMe() {
   const [params, setParams] = useSearchParams();
   const near = readNear(params);
-  const { position, radius, days, month } = near;
+  const { position, days, month } = near;
 
   const set = useCallback(
     (changes: Partial<Near>) => setParams((now) => writeNear({ ...readNear(now), ...changes })),
     [setParams],
   );
+  // The circle follows the slider at once; the address, and with it the question, when the slider rests.
+  const setRadius = useCallback((next: Near["radius"]) => set({ radius: next }), [set]);
+  const [radius, moveTo] = useSettled(near.radius, setRadius);
   const look = useCallback((where: NonNullable<Near["position"]>) => set({ position: where }), [set]);
   const { locate, locating, problem } = useMyPosition(look);
   const places = useAnswer<PlaceCount[]>("/photos/locations");
@@ -47,7 +52,7 @@ export default function NearMe() {
   const live = sources?.data?.live === true;
   const view = sources && !live ? "usual" : near.view;
 
-  const area = position && `lat=${position.lat}&lon=${position.lon}&radius=${radius}`;
+  const area = position && `lat=${position.lat}&lon=${position.lon}&radius=${near.radius}`;
   const likely = useAnswer<Likely>(area && view === "usual" ? `/near/likely?${area}&month=${month}` : null);
   const lately = useAnswer<Sighting[]>(area && live && view === "lately" ? `/near?${area}&days=${days}` : null);
 
@@ -81,6 +86,7 @@ export default function NearMe() {
               {live && (
                 <Segmented label="Species" options={VIEWS} value={view} onChange={(next) => set({ view: next })} />
               )}
+              <Distance value={radius} onChange={moveTo} />
               {view === "usual" ? (
                 <LikelyView near={near} set={set} answer={likely} live={live} />
               ) : (

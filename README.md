@@ -99,8 +99,8 @@ photographed there and which are missing, with rarities apart.
   <img src="docs/screenshots/species-page-dark.webp" alt="The page of the European Robin: its names, family, dates, regions and photos, dark theme" width="49%">
 </p>
 
-**Near me.** The species usually found around you at this time of year, or anywhere you search and in any month, the
-likeliest first, each marked as photographed or not yet; *Missing* leaves only those still to photograph, and
+**Near me.** The species usually found within 1 to 50 km of you at this time of year, or anywhere you search and in any
+month, the likeliest first, each marked as photographed or not yet; *Missing* leaves only those still to photograph, and
 *Feeling lucky?* picks the likeliest of them. It needs no key or account. If you add your own free
 [eBird](https://ebird.org) key, *Seen lately* also shows what was reported in the last days, and where; eBird's terms then
 apply to you, non-commercial use only. See [Near me](CONTRIBUTING.md#near-me).

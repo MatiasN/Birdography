@@ -25,6 +25,8 @@ EARTH_KM = 6371
 # How a species' reports compare with those of the most reported one there. Not a chance of seeing it: that needs the
 # number of outings, which GBIF doesn't give.
 LEVELS = (("very_likely", 1 / 4), ("likely", 1 / 20), ("possible", 1 / 100), ("rare", 0))
+# With fewer reports than this of the most reported one, comparing says nothing: seen twice would be "very likely".
+LEAST_REPORTS = 20
 
 
 def live_source():
@@ -152,7 +154,7 @@ def sighting_out(s: ebird.Sighting, listed: Species | None, taken: Taken, lat: f
 
 class LikelySpecies(BaseModel):
     species: SpeciesBrief
-    likely: Literal["very_likely", "likely", "possible", "rare"]
+    likely: Literal["very_likely", "likely", "possible", "rare"] | None  # None when there are too few reports to say
     photos: int  # how many the user has of it; 0 is a species still to photograph
     cover_photo_id: int | None  # the favourite, else the newest one
 
@@ -172,7 +174,8 @@ def likely(
     month: int = Query(ge=1, le=12),
 ):
     """The species usually found around a position in a month, from ten years of reports: what is usual, not what is
-    there today. GBIF gets the position to two decimals (about a kilometre) and nothing about the user."""
+    there today. Where there are few reports, `likely` is null for all of them. GBIF gets the position to two decimals
+    (about a kilometre) and nothing about the user."""
     try:
         reports = usual.around(db, lat, lon, radius, month)
     except SourceError as err:
@@ -184,7 +187,7 @@ def likely(
     for name, count in reports.items():
         if listed := species.get(name):
             taken = mine.get(listed.id, NONE_TAKEN)
-            level = next(level for level, least in LEVELS if count >= top * least)
+            level = next(level for level, least in LEVELS if count >= top * least) if top >= LEAST_REPORTS else None
             row = LikelySpecies(species=listed, likely=level, photos=taken.photos, cover_photo_id=taken.cover_photo_id)
             found.append(row)
     return Likely(species=found, unlisted=len(reports) - len(found))

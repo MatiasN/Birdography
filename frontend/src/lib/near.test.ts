@@ -34,8 +34,19 @@ describe("Near me in the URL", () => {
     expect(read("lat=north&lon=0")).toEqual(DEFAULTS);
     expect(read("lat=&lon=0")).toEqual(DEFAULTS);
     expect(read("lat=37")).toEqual(DEFAULTS);
-    expect(read("view=all&radius=500&month=13&days=1&show=some&order=random")).toEqual(DEFAULTS);
+    expect(read("view=all&radius=far&month=13&days=1&show=some&order=random")).toEqual(DEFAULTS);
   });
+});
+
+describe("the distance in the URL", () => {
+  it.each([
+    ["5", 5],
+    ["12", 10],
+    ["13", 15],
+    ["0", 1],
+    ["500", 50],
+    ["", 2],
+  ])("%s is %i km", (asked, radius) => expect(read(`radius=${asked}`).radius).toBe(radius));
 });
 
 describe("listed", () => {
