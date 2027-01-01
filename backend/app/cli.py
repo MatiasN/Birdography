@@ -41,7 +41,9 @@ def main():
     restore.add_argument("id", type=int)
     purge = commands.add_parser("purge-trash", help="permanently delete what has been in the trash long enough")
     purge.add_argument("--days", type=int, default=settings.trash_days, help="retention in days (default TRASH_DAYS)")
-    derived = commands.add_parser("backfill-derivatives", help="generate missing previews and thumbnails")
+    derived = commands.add_parser(
+        "backfill-derivatives", help="make missing previews and thumbnails, and old small ones again"
+    )
     derived.add_argument("--photo", type=int, help="only this photo id")
     reread = commands.add_parser("reread-metadata", help="read EXIF again with ExifTool and update the catalog")
     reread.add_argument("--photo", type=int, help="only this photo id")
@@ -124,16 +126,20 @@ def import_species(db: Session) -> None:
 
 
 def backfill_derivatives(db: Session, photo_id: int | None = None) -> int:
-    """Generate the previews and thumbnails photos are missing (failed or lost background jobs)."""
+    """Generate the previews and thumbnails photos are missing (failed or lost background jobs), and make thumbnails
+    again that are smaller than today's."""
     query = select(Photo).where(Photo.deleted_at.is_(None))
     if photo_id is not None:
         query = query.where(Photo.id == photo_id)
     updated = 0
     for photo in db.scalars(query):
         written = derivatives.build(photo)
-        if written:
+        outdated = derivatives.renew_thumbnail(photo)
+        if written or outdated:
             db.commit()
             updated += 1
+        if outdated:
+            storage.remove(outdated)
     print(f"{updated} photos updated")
     return updated
 
