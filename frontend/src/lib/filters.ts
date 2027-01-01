@@ -11,6 +11,7 @@ export type Filters = {
   undated: boolean; // only those without a date, `?dated=false`; never with `from` or `to`
   make: string | null;
   model: string | null;
+  noCamera: boolean; // only those whose camera isn't known, `?has_camera=false`; never with `make` or `model`
   located: boolean | null;
   region: string | null; // an eBird code: a region, "PT-11", or a whole country, "PT"
 };
@@ -22,12 +23,13 @@ export const NO_FILTERS: Filters = {
   undated: false,
   make: null,
   model: null,
+  noCamera: false,
   located: null,
   region: null,
 };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const KEYS = ["species", "from", "to", "dated", "make", "model", "located", "region"] as const;
+const KEYS = ["species", "from", "to", "dated", "make", "model", "has_camera", "located", "region"] as const;
 
 const day = (value: string | null) => (value !== null && DAY.test(value) ? value : null);
 
@@ -40,13 +42,16 @@ export function readFilters(params: URLSearchParams): Filters {
   const located = params.get("located");
   const from = day(params.get("from"));
   const to = day(params.get("to"));
+  const make = params.get("make") || null;
+  const model = params.get("model") || null;
   return {
     species: [...new Set(species)],
     from,
     to,
     undated: params.get("dated") === "false" && from === null && to === null,
-    make: params.get("make") || null,
-    model: params.get("model") || null,
+    make,
+    model,
+    noCamera: params.get("has_camera") === "false" && make === null && model === null,
     located: located === "true" ? true : located === "false" ? false : null,
     region: params.get("region") || null,
   };
@@ -62,6 +67,7 @@ export function writeFilters(params: URLSearchParams, filters: Filters): URLSear
   if (filters.undated) next.set("dated", "false");
   if (filters.make) next.set("make", filters.make);
   if (filters.model) next.set("model", filters.model);
+  if (filters.noCamera) next.set("has_camera", "false");
   if (filters.located !== null) next.set("located", String(filters.located));
   if (filters.region) next.set("region", filters.region);
   return next;
@@ -76,6 +82,7 @@ export function apiQuery(filters: Filters): string {
   if (filters.undated) query.set("dated", "false");
   if (filters.make) query.set("camera_make", filters.make);
   if (filters.model) query.set("camera_model", filters.model);
+  if (filters.noCamera) query.set("has_camera", "false");
   if (filters.located !== null) query.set("located", String(filters.located));
   if (filters.region) query.set("region", filters.region);
   const text = query.toString();

@@ -22,12 +22,13 @@ around you.
 ## A tour
 
 **Catalogue.** Every photo, newest first, with its species, date and camera. Filter by species (search in any of
-the three languages), by the day it was taken (or no date), by camera brand or model, and by whether it has a position. The
+the three languages), by the day it was taken (or no date), by camera brand or model (or unknown), and by whether it has a position. The
 filters live in the address bar, so Back undoes a change and a link keeps them. Open a photo and its details sit
 beside the grid on a wide screen, or fill the screen on a phone: species, when it was taken (with its time zone),
 camera, lens and settings, the file, and where it was. To place a photo the camera couldn't, the map there opens over the
 whole screen: tap the spot, search for a region, or take one of the places you have already been to. Somewhere new can
-get its name right there. A scan or a photo that lost its date can be given one, with or without the time.
+get its name right there. A scan or a photo that lost its data can be given a date, with or
+without the time, and a camera, picked from those you have or typed.
 
 <p align="center">
   <img src="docs/screenshots/catalogue.webp" alt="The Catalogue with a photo's details open beside the grid, light theme" width="49%">

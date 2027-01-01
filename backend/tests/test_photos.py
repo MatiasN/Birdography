@@ -350,6 +350,42 @@ def test_an_unknown_time_goes_with_a_date(client, body):
     assert client.patch(f"/photos/{photo['id']}", json=body).status_code == 422
 
 
+def test_a_camera_by_hand(client):
+    photo = upload(client).json()
+    assert (photo["camera"], photo["camera_manual"]) == (None, False)
+    nikon = patch(client, photo, camera_make=" NIKON ", camera_model="NIKON Z 8")
+    assert (nikon["camera"], nikon["camera_make"], nikon["camera_model"]) == ("Nikon Z 8", "Nikon", "Z 8")
+    assert nikon["camera_manual"] is True
+    assert client.get("/photos/cameras").json() == [{"make": "Nikon", "model": "Z 8", "photos": 1}]
+    only_model = patch(client, photo, camera_make=None, camera_model="Instamatic")
+    assert (only_model["camera"], only_model["camera_make"]) == ("Instamatic", None)
+    assert patch(client, photo, camera_make="Kodak", camera_model=None)["camera"] == "Kodak"
+    gone = patch(client, photo, camera_make=None, camera_model=None)
+    assert (gone["camera"], gone["camera_make"], gone["camera_model"], gone["camera_manual"]) == (None,) * 3 + (False,)
+
+
+@pytest.mark.exiftool
+def test_removing_a_camera_by_hand_goes_back_to_the_file(client):
+    photo = upload(client, make_jpeg(camera="Canon EOS R5")).json()
+    assert patch(client, photo, camera_make="Nikon", camera_model="Z 8")["camera"] == "Nikon Z 8"
+    back = patch(client, photo, camera_make=None, camera_model=None)
+    assert (back["camera"], back["camera_manual"]) == ("Canon EOS R5", False)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"camera_make": "Nikon"},
+        {"camera_model": None},
+        {"camera_make": " ", "camera_model": "Z 8"},
+        {"camera_make": "x" * 101, "camera_model": None},
+    ],
+)
+def test_a_camera_that_makes_no_sense(client, body):
+    photo = upload(client).json()
+    assert client.patch(f"/photos/{photo['id']}", json=body).status_code == 422
+
+
 def test_position_must_be_a_complete_valid_pair(client):
     photo = upload(client).json()
     bodies = ({"lat": 38.7}, {"lon": -9.1}, {"lat": 38.7, "lon": None}, {"lat": 91, "lon": 0}, {"lat": 0, "lon": 181})

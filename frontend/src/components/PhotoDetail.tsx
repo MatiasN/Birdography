@@ -3,6 +3,7 @@ import { GitMergeIcon, MapPinIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { CircleMarker, MapContainer, TileLayer } from "react-leaflet";
 import { Link } from "react-router-dom";
+import CameraRow from "@/components/CameraRow";
 import DetailRow from "@/components/DetailRow";
 import ErrorAlert from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
@@ -185,8 +186,8 @@ export default function PhotoDetail({ photo, onChange }: Props) {
         <section>
           <h3 className="mb-1 font-medium">Details</h3>
           <dl className="divide-y">
-            <TakenRow key={photo.id} photo={photo} onChange={onChange} />
-            {photo.camera && <DetailRow label="Camera">{photo.camera}</DetailRow>}
+            <TakenRow key={`taken-${photo.id}`} photo={photo} onChange={onChange} />
+            <CameraRow key={`camera-${photo.id}`} photo={photo} onChange={onChange} />
             {photo.lens && <DetailRow label="Lens">{photo.lens}</DetailRow>}
             {settings.length > 0 && (
               <DetailRow label="Settings">

@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import type { Photo } from "@/api";
+import type { Camera, Photo } from "@/api";
 import PhotoDetail from "@/components/PhotoDetail";
 import ResponsivePanel from "@/components/ResponsivePanel";
 import { deferred, makePhoto, makeRegion, makeSpecies, mockApi } from "@/test/api";
@@ -24,6 +24,13 @@ const UNDATED = { taken_at: null, taken_at_local: null, taken_offset_minutes: nu
 const taken = () => screen.getByText("Taken").nextElementSibling;
 const date = () => screen.getByLabelText<HTMLInputElement>("Date");
 const time = () => screen.getByLabelText<HTMLInputElement>("Time, if you know it");
+
+const NO_CAMERA = { camera: null, camera_make: null, camera_model: null };
+const CAMERAS: Camera[] = [
+  { make: "Nikon", model: "Z 5", photos: 6 },
+  { make: null, model: "SM-G973U", photos: 1 },
+];
+const camera = () => screen.getByText("Camera").nextElementSibling;
 
 describe("PhotoDetail", () => {
   it("shows the photo's metadata", () => {
@@ -103,12 +110,69 @@ describe("PhotoDetail", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Out of order");
   });
 
+  it("offers no change to the camera the file names", () => {
+    renderDetail(makePhoto());
+    expect(camera()?.querySelector("button")).toBeNull();
+  });
+
+  it("gives a photo one of the cameras the user has, with one tap", async () => {
+    const saved = makePhoto({ camera_manual: true });
+    const cameras = deferred();
+    const calls = mockApi({ "GET /photos/cameras": cameras.promise, "PATCH /photos/1": { body: saved } });
+    const { onChange } = renderDetail(makePhoto(NO_CAMERA));
+    await userEvent.click(screen.getByRole("button", { name: "Add camera" }));
+    expect(camera()).toHaveTextContent("Loading…");
+    cameras.resolve({ body: CAMERAS });
+    const list = within(await screen.findByRole("list", { name: "Your cameras" }));
+    expect(list.getAllByRole("button").map((b) => b.textContent)).toEqual(["Nikon Z 56", "SM-G973U1"]); // with counts
+    expect(list.getByRole("button", { name: /Nikon Z 5/ })).toHaveFocus();
+    await userEvent.click(list.getByRole("button", { name: /Nikon Z 5/ }));
+    expect(calls.at(-1)?.body).toEqual({ camera_make: "Nikon", camera_model: "Z 5" });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(saved);
+  });
+
+  it("takes another camera, by its brand or its model", async () => {
+    const calls = mockApi({ "GET /photos/cameras": { body: CAMERAS }, "PATCH /photos/1": { body: makePhoto() } });
+    renderDetail(makePhoto(NO_CAMERA));
+    await userEvent.click(screen.getByRole("button", { name: "Add camera" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Another camera" }));
+    expect(screen.getByRole("textbox", { name: "Brand" })).toHaveFocus();
+    await userEvent.type(screen.getByRole("textbox", { name: "Brand" }), " ");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "Model" }), "Instamatic{Enter}");
+    expect(calls.at(-1)?.body).toEqual({ camera_make: null, camera_model: "Instamatic" });
+  });
+
+  it.each([
+    ["there are none", { body: [] }],
+    ["they can't be loaded", { status: 500 }],
+  ])("asks for the brand and model at once when of the user's cameras %s", async (_, answer) => {
+    const calls = mockApi({ "GET /photos/cameras": answer, "PATCH /photos/1": { body: makePhoto() } });
+    renderDetail(makePhoto(NO_CAMERA));
+    await userEvent.click(screen.getByRole("button", { name: "Add camera" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Brand" }), "Kodak{Enter}");
+    expect(calls.at(-1)?.body).toEqual({ camera_make: "Kodak", camera_model: null });
+  });
+
+  it("changes or removes a camera set by hand, or leaves it", async () => {
+    const calls = mockApi({ "GET /photos/cameras": { body: CAMERAS }, "PATCH /photos/1": { body: makePhoto() } });
+    renderDetail(makePhoto({ camera_manual: true }));
+    expect(camera()).toHaveTextContent("Nikon Z 5 · set by you");
+    await userEvent.click(screen.getByRole("button", { name: "Change the camera" }));
+    expect(await screen.findByRole("button", { name: /Nikon Z 5/ })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard("{ArrowDown}{Escape}");
+    expect(screen.getByRole("button", { name: "Change the camera" })).toHaveFocus();
+    expect(calls).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Remove the camera" }));
+    expect(calls.at(-1)?.body).toEqual({ camera_make: null, camera_model: null });
+  });
+
   it("leaves out what is unknown", () => {
     renderDetail(
       makePhoto({
         taken_at_local: null,
         taken_offset_minutes: null,
-        camera: null,
+        ...NO_CAMERA,
         lens: null,
         iso: null,
         aperture: null,
@@ -119,7 +183,8 @@ describe("PhotoDetail", () => {
     );
     expect(screen.getByText("No date")).toBeInTheDocument();
     expect(screen.queryByText(/UTC|ISO|NIKON|set by you/)).not.toBeInTheDocument();
-    for (const label of ["Camera", "Lens", "Settings", "Keywords", "File"]) {
+    expect(screen.getByText("Camera").nextElementSibling).toHaveTextContent("Unknown");
+    for (const label of ["Lens", "Settings", "Keywords", "File"]) {
       expect(screen.queryByText(label)).not.toBeInTheDocument();
     }
   });

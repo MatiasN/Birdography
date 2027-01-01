@@ -20,10 +20,8 @@ from app import exiftool, regions, timezones
 DROPPED_GROUPS = ("System:", "ExifTool:")
 Position = tuple[float, float]  # lat, lon
 TAKEN_FIELDS = ("taken_at_local", "taken_offset_minutes", "taken_at")
-CAMERA_FIELDS = (
-    "camera",
-    "camera_make",
-    "camera_model",
+CAMERA_FIELDS = ("camera", "camera_make", "camera_model")
+SETTINGS_FIELDS = (
     "lens",
     "iso",
     "shutter_seconds",
@@ -81,14 +79,23 @@ def offset_at(tags: dict, local: datetime, position: Position | None) -> int | N
 
 
 def apply(photo, meta: dict, *, keep_manual: bool = False) -> None:
-    """Write the fields from `read` onto a Photo. With `keep_manual`, a date or position the user set stays."""
+    """Write the fields from `read` onto a Photo. With `keep_manual`, a date, camera or position the user set stays."""
     photo.exif = meta["exif"]
-    for field in CAMERA_FIELDS:
+    for field in SETTINGS_FIELDS:
         setattr(photo, field, meta[field])
+    if not (keep_manual and photo.camera_manual):
+        set_camera(photo, meta, manual=False)
     if not (keep_manual and photo.point_manual):
         set_point(photo, meta["lat"], meta["lon"], manual=False)
     if not (keep_manual and photo.taken_at_manual):
         set_taken(photo, meta)
+
+
+def set_camera(photo, named: dict, *, manual: bool) -> None:
+    """The camera as `camera` or `parse` names it."""
+    for field in CAMERA_FIELDS:
+        setattr(photo, field, named[field])
+    photo.camera_manual = manual
 
 
 def set_point(photo, lat: float | None, lon: float | None, *, manual: bool) -> None:

@@ -1,6 +1,7 @@
 import { GlobeIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Choice, FilterMenu } from "@/components/FilterBar";
+import Choice from "@/components/Choice";
+import { FilterMenu } from "@/components/FilterBar";
 import SearchBox from "@/components/SearchBox";
 import { regionName, type Region } from "@/api";
 import { useAnswer } from "@/hooks/useAnswer";

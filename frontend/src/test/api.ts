@@ -59,6 +59,7 @@ export function makePhoto(overrides: Partial<Photo> = {}): Photo {
     camera: "Nikon Z 5",
     camera_make: "Nikon",
     camera_model: "Z 5",
+    camera_manual: false,
     lens: "NIKKOR Z 100-400mm",
     iso: 800,
     shutter_seconds: 0.002,
