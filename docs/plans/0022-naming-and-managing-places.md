@@ -1,6 +1,6 @@
 # Plan 0022: Naming places, and My places
 
-Status: proposed, merging it approves it · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Name a place when you pick it" and "My places" · Date: 2026-12-31
+Status: approved, built · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Name a place when you pick it" and "My places" · Date: 2026-12-31
 
 1. When you pick a new place on the map, you can name it there.
 2. *My places*, in your profile, lists all your places. Any name can be given or changed there, at any time.

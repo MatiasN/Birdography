@@ -2,6 +2,8 @@
 
 Where Birdography is heading. Each phase maps to a GitHub milestone, and each item should become an issue linked from here.
 
+**Where it stands (2027-01-01):** Phases 1, 1.5, 2 and 2.5 are done. Phase 3 lacks the last part of the profile stats, and Phase 4 is under way.
+
 Plans can change. Ideas and feedback are welcome in [issues](https://github.com/MatiasN/Birdography/issues).
 
 ## Phase 1: Catalog & basic map
@@ -75,7 +77,7 @@ Fixes from a review of all the code on 2026-12-26, to do before Phase 3 goes on;
 
 Track what you still need to photograph.
 
-- [x] Open bird data: the species list and sightings from sources free for any use (AviList and the IOC's Portuguese names, and eBird's yearly dataset on GBIF) instead of the eBird API, which becomes an optional source of live sightings for installs with their own key, see [plan 0016](docs/plans/0016-open-bird-data.md)
+- [x] Open bird data: the species list and sightings from sources free for any use (AviList and the IOC's Portuguese names, and eBird's yearly dataset on GBIF) instead of the eBird API, which becomes an optional source of live sightings for installs with their own key, see [plan 0016](docs/plans/0016-open-bird-data.md). 194 of the 11,172 species still have no Portuguese name; adding more is on hold until there is a source whose terms allow it
 - [x] "Likely near me", now what Near me shows first: the species usually found around a place in a given month, most reported first, each marked as photographed or not, see [plan 0016](docs/plans/0016-open-bird-data.md)
 - [x] Regional checklists: the species expected in a continent, country or region, with rarities apart, see [plan 0016](docs/plans/0016-open-bird-data.md)
 - [x] Species tab: pick a region and see the species you photographed there and the ones still missing, see [plan 0016](docs/plans/0016-open-bird-data.md)
@@ -83,7 +85,8 @@ Track what you still need to photograph.
 - [x] Drop a pin in Near me: a visible pin on the map at the spot being looked at, placed with a click or tap and movable by dragging it
 - [x] "Missing" filter in Near me: only the species you have not photographed yet that were reported near you in the last 7 days, so a trip can be planned around them, see [plan 0015](docs/plans/0015-near-me.md)
 - [x] Life list in the Species tab: with no region picked ("everywhere"), the tab lists every species you have photographed
-- [ ] Stats on the profile page: totals at the top (species, photos, locations), progress over time, breakdown by family, most-photographed locations; account settings stay below, see [plan 0018](docs/plans/0018-profile-stats.md)
+- [x] Stats on the profile page: totals at the top (species, photos, places) and progress year by year; account settings stay below, see [plan 0018](docs/plans/0018-profile-stats.md)
+- [ ] More stats on the profile page: species by family, and the most-photographed places, see [plan 0018](docs/plans/0018-profile-stats.md) (step 3)
 
 ## Phase 4: Integrations & polish
 
@@ -95,18 +98,22 @@ Make it fast and useful in the field.
 - [x] Name a place when you pick it: the full-screen map asks for a name, optional, when the spot is somewhere new or not named yet, see [plan 0022](docs/plans/0022-naming-and-managing-places.md)
 - [x] Choose the place while uploading: the same map in the Upload tab, for every photo still to confirm, for the ticked ones or for one, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md)
 - [ ] Towns in the map's search, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md) §5
-- [x] Your favourite photo of a species: the one its thumbnail shows, instead of the newest, see [plan 0021](docs/plans/0021-favourite-photo-of-a-species.md)
+- [x] Your favourite photo of a species: the one its thumbnail shows, instead of the newest, starred in the photo's details or on the species' page, see [plan 0021](docs/plans/0021-favourite-photo-of-a-species.md)
 - [x] My places: a page opened from the profile with every place, those without a name first, to name and rename them, see [plan 0022](docs/plans/0022-naming-and-managing-places.md)
-- [ ] Lightroom keywords of RAW files: upload the `.xmp` file beside a RAW with it, paired by name, and read its keywords the same way; American English names too, so "Gray Heron" matches, see [plan 0019](docs/plans/0019-raw-keywords-and-american-names.md)
+- [x] American English names: matched in keywords and found in searches, so "Gray Heron" is a Grey Heron, see [plan 0019](docs/plans/0019-raw-keywords-and-american-names.md)
+- [ ] Lightroom keywords of RAW files: upload the `.xmp` file beside a RAW with it, paired by name, and read its keywords the same way, see [plan 0019](docs/plans/0019-raw-keywords-and-american-names.md) (steps 2 and 3)
 - [x] Date and camera by hand: set the date of a photo that has none, and the camera of one that has none, and find those photos in the Catalogue, see [plan 0023](docs/plans/0023-date-and-camera-by-hand.md)
 - [ ] API access for other tools: personal access tokens, created and revoked on the profile page, and endpoints to look up a photo by its content hash and read or set its species, so a photo editor can keep its tags in step with Birdography
 - [ ] eBird CSV import/export; the import also fills `ebird_code` and `taxon_order` on species, and brings in your checklist history so locations and target species are filled in
 - [x] Distance slider in Near me: from 1 to 50 km instead of three choices, and no guess of how likely a species is where there are few reports, see [plan 0024](docs/plans/0024-near-me-distance-slider.md)
+- [x] HTTPS for your own devices: a guide for Tailscale, and a setting to serve the app under a path (`BASE_PATH`), so that it can share an address with other apps; on a phone, "Use my position" needs HTTPS, see [HTTPS with Tailscale](CONTRIBUTING.md#https-with-tailscale)
 - [ ] PWA: offline cache, install to home screen
 - [ ] Full-text search across notes, tags, locations and names
 - [ ] Compression and external storage (NAS, S3-compatible)
 - [ ] Batch and resumable uploads: several files per request, chunked transfer for large RAW files
 - [ ] RAW+JPEG pairs across uploads: a RAW uploaded after its JPEG (in a later batch, or after the JPEG was already stored as a photo of its own) joins it, the JPEG becoming the preview, instead of making a second photo
+- [ ] Trash in the UI: delete photos, species and places, and restore them; today deleting takes the API, and restoring the command line
+- [ ] Correct a wrong date in the UI, for a camera whose clock was off; only the API does it today
 - [ ] Admin role: browse and restore everyone's trash, change upload limits from the UI instead of the environment
 - [ ] Scheduled `purge-trash` inside Docker (compose sidecar or cron in the backend image) instead of a host cron job
 - [ ] Prebuilt Docker images: built and pushed to a registry by CI (amd64 and arm64), `image:` in docker-compose.yml so installs can `docker compose pull` instead of building
@@ -117,6 +124,7 @@ Improvements without a phase, to pick up between features. They come from a revi
 
 - [x] Keep one ExifTool process running (`-stay_open`) instead of starting one per call: a RAW upload, preview and thumbnail included, takes 130 to 200 ms instead of 575 to 750 (sample files, on a desktop PC)
 - [x] Faster thumbnails: the JPEG decoder reads large photos at a reduced size
+- [x] Sharper thumbnails: 640 px on the short side, as WebP and only the part the tiles show
 - [ ] Type checking in CI for the backend (mypy or ty), after fixing what it finds: 24 reports from mypy on a first run, not looked at yet
 - [ ] Reproducible builds: Docker base images pinned by digest and kept up to date by Dependabot
 - [x] Browser caching for previews and thumbnails: they never change, so the browser keeps them for as long as the session lasts, and then checks instead of downloading them again

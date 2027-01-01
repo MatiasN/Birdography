@@ -1,6 +1,6 @@
 # Plan 0021: Your favourite photo of a species
 
-Status: proposed, merging it approves it · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Your favourite photo of a species" · Date: 2026-12-31
+Status: approved, built · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Your favourite photo of a species" · Date: 2026-12-31
 
 You choose which of your photos stands for a species. Plan 0012 left this for later (its D2).
 

@@ -16,8 +16,7 @@
 Birdography runs on your own machine or server with Docker. It reads the date, camera settings and GPS position
 from your files (JPEG, HEIC and the RAW formats of the main camera brands), keeps the species you tag in English,
 Portuguese and Latin, and puts every photo on a map. It is meant to sit next to tools like eBird and Merlin, not to
-replace them: you own the photos, and the next phases add what you still need to photograph and what is likely
-around you.
+replace them: you own the photos, and it shows what you still need to photograph and what is likely around you.
 
 ## A tour
 
@@ -200,8 +199,9 @@ are credited in [backend/devtools/samples/CREDITS.md](backend/devtools/samples/C
 
 ## What's next
 
-Phase 2, which turned the catalogue into a field guide, is done. Phase 3 tracks the gaps: the species of a region you
-haven't photographed yet, your life list, stats. The full plan, with what is done, is in [ROADMAP.md](ROADMAP.md). Ideas and feedback are welcome in
+Phase 3, which tracks the species you haven't photographed yet, is done but for the last stats on the profile page:
+species by family and the most-photographed places. Phase 4, under way, makes the app faster and more useful in the
+field. The full plan, with what is done, is in [ROADMAP.md](ROADMAP.md). Ideas and feedback are welcome in
 [issues](https://github.com/MatiasN/Birdography/issues).
 
 ## Contributing
