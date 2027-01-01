@@ -42,7 +42,7 @@ def main():
     purge = commands.add_parser("purge-trash", help="permanently delete what has been in the trash long enough")
     purge.add_argument("--days", type=int, default=settings.trash_days, help="retention in days (default TRASH_DAYS)")
     derived = commands.add_parser(
-        "backfill-derivatives", help="make missing previews and thumbnails, and old small ones again"
+        "backfill-derivatives", help="make missing previews and thumbnails, and old JPEG thumbnails again"
     )
     derived.add_argument("--photo", type=int, help="only this photo id")
     reread = commands.add_parser("reread-metadata", help="read EXIF again with ExifTool and update the catalog")
@@ -126,8 +126,8 @@ def import_species(db: Session) -> None:
 
 
 def backfill_derivatives(db: Session, photo_id: int | None = None) -> int:
-    """Generate the previews and thumbnails photos are missing (failed or lost background jobs), and make thumbnails
-    again that are smaller than today's."""
+    """Generate the previews and thumbnails photos are missing (failed or lost background jobs), and make old
+    JPEG thumbnails again as WebP."""
     query = select(Photo).where(Photo.deleted_at.is_(None))
     if photo_id is not None:
         query = query.where(Photo.id == photo_id)

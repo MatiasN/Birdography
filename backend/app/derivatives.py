@@ -19,10 +19,12 @@ from app import exiftool, filetypes, storage
 from app.db import engine
 from app.models import Photo, PhotoFile
 
-# The short side, because the app shows thumbnails cropped to a square or nearly: this fills the widest tile (about
-# 330 px) on a screen with two pixels per point. By the long side, a portrait photo's came out far too narrow.
+# The short side: this fills the widest tile (about 330 px) on a screen with two pixels per point.
+# After a change, raise THUMBNAIL_VERSION in the frontend's api.ts too, or browsers go on showing the ones they kept.
 THUMBNAIL_PX = 640
-THUMBNAIL_MAX_PX = 3 * THUMBNAIL_PX  # the long side, for panoramas
+# The app's tiles are square or 4:3 and show the middle of a photo, so thumbnails hold no more than that: a tall photo
+# is cropped to a square, a wide one to 4:3. A tile of another shape needs these changed and thumbnails made again.
+THUMBNAIL_MAX_RATIO = 4 / 3
 PREVIEW_MAX_PX = 4096
 # Decoding anything over 200 megapixels fails (a derivative failure, not a rejected upload) instead of exhausting
 # memory: Pillow only warns up to twice this number.
@@ -37,13 +39,14 @@ class Derived:
     saved: storage.Saved
     width: int | None  # None when Pillow can't read the file (stored_jpeg); made derivatives always have it
     height: int | None
+    format: str = "jpeg"
 
     def as_file(self, kind: str) -> PhotoFile:
         return PhotoFile(
             kind=kind,
             path=self.saved.name,
-            mime_type="image/jpeg",
-            format="jpeg",
+            mime_type=f"image/{self.format}",
+            format=self.format,
             is_raw=False,
             size_bytes=self.saved.size,
             sha256=self.saved.sha256,
@@ -85,12 +88,9 @@ def _thumbnail_source(photo: Photo) -> PhotoFile | None:
 
 
 def is_outdated(photo: Photo) -> bool:
-    """Whether the photo's thumbnail is smaller than one made today, as those from before 2027 are."""
-    thumbnail, source = photo.file("thumbnail"), _thumbnail_source(photo)
-    if thumbnail is None or source is None or None in (thumbnail.width, source.width):
-        return False
-    wanted = min(thumbnail_size(source.width, source.height))
-    return min(thumbnail.width, thumbnail.height) < wanted - 1  # one for rounding
+    """Whether the photo's thumbnail is a JPEG, as they were until January 2027: too small, or larger than needed."""
+    thumbnail = photo.file("thumbnail")
+    return thumbnail is not None and thumbnail.format != "webp" and _thumbnail_source(photo) is not None
 
 
 def renew_thumbnail(photo: Photo) -> str | None:
@@ -101,6 +101,7 @@ def renew_thumbnail(photo: Photo) -> str | None:
     old = thumbnail.path
     thumbnail.path, thumbnail.size_bytes, thumbnail.sha256 = made.saved.name, made.saved.size, made.saved.sha256
     thumbnail.width, thumbnail.height = made.width, made.height
+    thumbnail.format, thumbnail.mime_type = made.format, f"image/{made.format}"
     return old
 
 
@@ -138,7 +139,7 @@ def make_preview(original: str, ftype: filetypes.FileType) -> Derived | None:
             storage.remove(derived.saved.name)
             return None
         return derived
-    return _jpeg(src, preview_size, quality=90)
+    return _picture(src, preview_size, "jpeg", quality=90)
 
 
 def stored_jpeg(name: str) -> Derived:
@@ -149,7 +150,7 @@ def stored_jpeg(name: str) -> Derived:
 
 
 def make_thumbnail(source: str) -> Derived | None:
-    return _jpeg(storage.path(source), thumbnail_size, quality=80)
+    return _picture(storage.path(source), thumbnail_size, "webp", quality=80)
 
 
 def preview_size(width: int, height: int) -> tuple[int, int]:
@@ -157,7 +158,9 @@ def preview_size(width: int, height: int) -> tuple[int, int]:
 
 
 def thumbnail_size(width: int, height: int) -> tuple[int, int]:
-    return _shrunk(width, height, min(THUMBNAIL_PX / min(width, height), THUMBNAIL_MAX_PX / max(width, height)))
+    """Of the middle part that tiles show."""
+    width, height = min(width, round(height * THUMBNAIL_MAX_RATIO)), min(width, height)
+    return _shrunk(width, height, THUMBNAIL_PX / height)
 
 
 def _shrunk(width: int, height: int, scale: float) -> tuple[int, int]:
@@ -173,8 +176,9 @@ def dimensions(path: Path) -> tuple[int | None, int | None]:
         return None, None
 
 
-def _jpeg(src: Path, size: Callable[[int, int], tuple[int, int]], quality: int) -> Derived | None:
-    """A JPEG copy of `src`, upright, shrunk to what `size` says, flattened on white, with no metadata."""
+def _picture(src: Path, size: Callable[[int, int], tuple[int, int]], fmt: str, quality: int) -> Derived | None:
+    """A copy of `src`, upright, shrunk to what `size` says, flattened on white, with no metadata. Of a size with other
+    proportions it fills all, cropped around the middle."""
     try:
         with Image.open(src) as image:
             # A JPEG can be decoded at a half, a quarter or an eighth of its size, much faster than whole. Twice what is
@@ -182,7 +186,8 @@ def _jpeg(src: Path, size: Callable[[int, int], tuple[int, int]], quality: int) 
             width, height = size(*image.size)
             image.draft(None, (2 * width, 2 * height))
             ImageOps.exif_transpose(image, in_place=True)  # not a second copy of a large picture
-            image.thumbnail(size(*image.size))
+            if (wanted := size(*image.size)) != image.size:
+                image = ImageOps.fit(image, wanted)
             if image.mode in ("RGBA", "LA", "PA") or (image.mode == "P" and "transparency" in image.info):
                 rgba = image.convert("RGBA")
                 image = Image.new("RGB", rgba.size, (255, 255, 255))
@@ -190,10 +195,11 @@ def _jpeg(src: Path, size: Callable[[int, int], tuple[int, int]], quality: int) 
             elif image.mode != "RGB":
                 image = image.convert("RGB")
             buf = io.BytesIO()
-            image.save(buf, "JPEG", quality=quality)
+            image.info.clear()  # Pillow copies some of it, such as colour profiles, into a WebP
+            image.save(buf, fmt, quality=quality)
             width, height = image.size
     except Exception as err:  # as in `dimensions`
-        log.warning("%s: cannot derive JPEG: %s", src.name, err)
+        log.warning("%s: cannot derive %s: %s", src.name, fmt, err)
         return None
     buf.seek(0)
-    return Derived(storage.save(buf, ".jpg"), width, height)
+    return Derived(storage.save(buf, filetypes.TYPES[fmt].ext), width, height, fmt)

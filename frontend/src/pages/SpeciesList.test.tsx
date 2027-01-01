@@ -33,7 +33,7 @@ describe("Species tab", () => {
     const stork = await screen.findByRole("link", { name: /White Stork/ });
     expect(stork).toHaveAttribute("href", "/species/1");
     expect(within(stork).getByText("2 photos")).toBeInTheDocument();
-    expect(stork.querySelector("img")).toHaveAttribute("src", "/api/photos/10/file?kind=thumbnail");
+    expect(stork.querySelector("img")).toHaveAttribute("src", "/api/photos/10/file?kind=thumbnail&v=3");
     expect(screen.getByText("4 species photographed")).toBeInTheDocument();
   });
 
