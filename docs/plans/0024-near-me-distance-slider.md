@@ -13,6 +13,7 @@ for April, asked as the app does, on 2027-01-01:
 | Around | Within | Reports | Species | Of the most reported one | "Very likely" today |
 |---|---|---|---|---|---|
 | Lisbon, centre | 1 km | 1,750 | 67 | 161 | 18 |
+| | 2 km | 7,871 | 88 | 763 | 11 |
 | | 25 km | 158,724 | 274 | 7,392 | 27 |
 | Ludo, Faro | 1 km | 137 | 60 | 6 | 36 |
 | | 2 km | 6,744 | 192 | 177 | 51 |
@@ -38,18 +39,18 @@ for April, asked as the app does, on 2027-01-01:
 - The arrow keys move it one stop.
 - It gets a row of its own on a phone, with the month or the days under it.
 - The address keeps it (`radius=5`), as now. One drag is one step for the back button.
-- **It opens at 1 km** (D1), not at 25 as now. A saved link that doesn't name a distance, because it was 25, opens at 1 too.
+- **It opens at 2 km** (D1), not at 25 as now. A saved link that doesn't name a distance, because it was 25, opens at 2 too.
 
 The map zooms so that the circle fills it, at any distance.
 
 ## 3. When there are few reports
 
 When the most reported species has **fewer than 20 reports** (D2), *Usual* shows the species in one list, the most reported
-first, without *Very likely*, *Likely* and the others. Above it: "Few reports within 1 km, so this can't say how likely each
-is.", with a button to look within the next distance: **Try 2 km**. An area without any reports gets the same button.
+first, without *Very likely*, *Likely* and the others. Above it: "Few reports within 2 km, so this can't say how likely each
+is.", with a button to look within the next distance: **Try 3 km**. An area without any reports gets the same button.
 
-As it opens at 1 km, this is what most places show first, so the button is the quick way out: each press goes one stop
-further, until there is enough to go by.
+At 2 km, where it opens, the three places with a hotspot above have enough reports; inland Alentejo doesn't. There, each
+press of the button goes one stop further, until there is enough to go by.
 
 *Feeling lucky?* still picks from the list, but doesn't say how likely the bird is.
 
@@ -81,7 +82,7 @@ One pull request, with its tests (100% coverage, as CI asks), CONTRIBUTING and t
 
 | # | Proposed | Alternative |
 |---|---|---|
-| D1 | It opens at 1 km. Chosen by Matias on 2027-01-01, knowing that most places start almost empty | 25 km, as now, or 5 km |
+| D1 | It goes down to 1 km and opens at 2 km. Chosen by Matias on 2027-01-01 | Opening at 1 km, where many places start almost empty, or at 25 km, as now |
 | D2 | Under 20 reports of the most reported species, no levels | Levels always, with a warning: simpler, but they would be wrong |
 | D3 | The position stays rounded to about a kilometre | The exact position under 5 km: a truer circle, but GBIF and eBird would be told where you are |
 
