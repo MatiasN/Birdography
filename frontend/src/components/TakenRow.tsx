@@ -1,31 +1,22 @@
-import { PencilIcon } from "lucide-react";
-import { useState, type KeyboardEvent } from "react";
-import DetailRow from "@/components/DetailRow";
-import ErrorAlert from "@/components/ErrorAlert";
+import { useState } from "react";
+import ByHandRow, { type FormProps } from "@/components/ByHandRow";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api, json, offsetLabel, takenText, type Photo } from "@/api";
-import { useSave } from "@/hooks/useSave";
+import { offsetLabel, takenText, type Photo } from "@/api";
 import { isoDay } from "@/lib/filters";
+import { onEscape } from "@/lib/keys";
 
 type Taken = { taken_at_local: string | null; taken_time_known?: boolean };
-type Props = { photo: Photo; onChange: (photo: Photo) => void };
 
-/** Outside the components, so it runs once, when the element appears. */
-const focus = (element: HTMLElement | null) => element?.focus();
-
-type FormProps = { photo: Photo; saving: boolean; onSave: (taken: Taken) => void; onCancel: () => void };
+/** Outside the component, so it runs once, when the field appears. */
+const focus = (input: HTMLInputElement | null) => input?.focus();
 
 /** The day, and the time if it is known. The browser says what is wrong with them, such as a day still to come. */
-function DateForm({ photo, saving, onSave, onCancel }: FormProps) {
+function DateForm({ photo, saving, onSave, onCancel }: FormProps<Taken>) {
   const [day, setDay] = useState(photo.taken_at_local?.slice(0, 10) ?? "");
   const [time, setTime] = useState((photo.taken_time_known && photo.taken_at_local?.slice(11, 16)) || "");
   const [today] = useState(() => isoDay(new Date()));
-  const leave = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault(); // so the panel around it stays open
-    onCancel();
-  };
+  const leave = onEscape(onCancel);
   return (
     <form
       className="w-full space-y-2"
@@ -69,55 +60,23 @@ function DateForm({ photo, saving, onSave, onCancel }: FormProps) {
   );
 }
 
-/** When the photo was taken. One whose file doesn't say can be given a date, and have it changed or removed (plan 0023). */
-export default function TakenRow({ photo, onChange }: Props) {
-  const [editing, setEditing] = useState<boolean | null>(null); // null until it is first changed
-  const { saving, error, run } = useSave();
-  const save = (taken: Taken) =>
-    void run(async () => {
-      onChange(await api<Photo>(`/photos/${photo.id}`, json("PATCH", taken)));
-      setEditing(false);
-    }, "Could not save the date");
-  // Back from the form, the button that opened it has the focus again.
-  const opener = { ref: editing === false ? focus : undefined, onClick: () => setEditing(true), disabled: saving };
-
+/** When the photo was taken; one whose file doesn't say can be given a date. */
+export default function TakenRow({ photo, onChange }: { photo: Photo; onChange: (photo: Photo) => void }) {
   return (
-    <DetailRow label="Taken">
-      {editing ? (
-        <DateForm photo={photo} saving={saving} onSave={save} onCancel={() => setEditing(false)} />
-      ) : (
-        <>
-          <span>
-            {takenText(photo) ?? "No date"}
-            {photo.taken_offset_minutes !== null && photo.taken_time_known && (
-              <span className="text-muted-foreground"> ({offsetLabel(photo.taken_offset_minutes)})</span>
-            )}
-            {photo.taken_at_manual && <span className="text-muted-foreground"> · set by you</span>}
-          </span>
-          {photo.taken_at_local === null && (
-            <Button variant="outline" size="sm" {...opener}>
-              Add date
-            </Button>
-          )}
-          {photo.taken_at_manual && (
-            <span className="flex">
-              <Button variant="ghost" size="icon-sm" aria-label="Change the date" {...opener}>
-                <PencilIcon />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Remove the date"
-                disabled={saving}
-                onClick={() => save({ taken_at_local: null })}
-              >
-                Remove
-              </Button>
-            </span>
-          )}
-        </>
+    <ByHandRow<Taken>
+      label="Taken"
+      what="date"
+      photo={photo}
+      onChange={onChange}
+      missing={photo.taken_at_local === null}
+      byHand={photo.taken_at_manual}
+      nothing={{ taken_at_local: null }}
+      Form={DateForm}
+    >
+      {takenText(photo) ?? "No date"}
+      {photo.taken_offset_minutes !== null && photo.taken_time_known && (
+        <span className="text-muted-foreground"> ({offsetLabel(photo.taken_offset_minutes)})</span>
       )}
-      <ErrorAlert message={error} />
-    </DetailRow>
+    </ByHandRow>
   );
 }

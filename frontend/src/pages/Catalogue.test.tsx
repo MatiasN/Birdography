@@ -425,6 +425,20 @@ describe("Catalogue filters", () => {
     expect(router.state.location.search).toBe("");
   });
 
+  it("finds the photos whose camera isn't known, instead of those of one", async () => {
+    const { router } = await start(many(2), { ...answer("camera_make=Nikon"), ...answer("has_camera=false") });
+    await act(() => router.navigate("/catalogue?make=Nikon&has_camera=false")); // both make no sense: the camera wins
+    await userEvent.click(await screen.findByRole("button", { name: "Camera: Nikon" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Unknown camera" }));
+    expect(router.state.location.search).toBe("?has_camera=false");
+    await userEvent.click(await screen.findByRole("button", { name: "Camera: Unknown camera" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /All Nikon/ }));
+    expect(router.state.location.search).toBe("?make=Nikon");
+    await act(() => router.navigate("/catalogue?has_camera=false"));
+    await userEvent.click(screen.getByRole("button", { name: "Clear the camera filter" }));
+    expect(router.state.location.search).toBe("");
+  });
+
   it("says when no camera is recorded yet", async () => {
     await start(many(1), { "GET /photos/cameras": { body: [] } });
     await userEvent.click(screen.getByRole("button", { name: "Camera: Any camera" }));

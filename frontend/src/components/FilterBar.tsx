@@ -1,12 +1,13 @@
 import { CalendarIcon, CameraIcon, ChevronDownIcon, GlobeIcon, MapPinIcon, XIcon, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import Chip from "@/components/Chip";
+import Choice from "@/components/Choice";
 import SpeciesPicker from "@/components/SpeciesPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { type Camera, type RegionCount, type Species } from "@/api";
+import { cameraName, type Camera, type RegionCount, type Species } from "@/api";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 import { dateLabel, isoDay, type Filters } from "@/lib/filters";
 import { cn } from "cn";
@@ -72,31 +73,6 @@ export function FilterMenu({ icon: Icon, label, name, active, onClear, children 
         </Button>
       )}
     </div>
-  );
-}
-
-/** A choice in a filter's popover. */
-export function Choice({
-  selected,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={cn(
-        "flex w-full items-center justify-between gap-4 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent",
-        selected && "font-medium text-primary",
-      )}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -208,8 +184,6 @@ function regionLabel(code: string | null, regions: RegionCount[]) {
 
 const total = (entries: { photos: number }[]) => entries.reduce((sum, { photos }) => sum + photos, 0);
 
-const cameraLabel = (make: string | null, model: string | null) => [make, model].filter(Boolean).join(" ");
-
 /**
  * The Catalogue's filters (plan 0008 §6): a species search and buttons for the date, the camera, the region
  * and the position.
@@ -220,7 +194,7 @@ export default function FilterBar({ filters, onChange, cameras, regions, species
   const set = (changes: Partial<Filters>) => onChange({ ...filters, ...changes });
   const positionLabel =
     filters.located === null ? "Any position" : filters.located ? "With position" : "Without position";
-  const camera = filters.make || filters.model ? cameraLabel(filters.make, filters.model) : "Any camera";
+  const camera = filters.noCamera ? "Unknown camera" : cameraName(filters.make, filters.model) || "Any camera";
 
   return (
     <div className="space-y-2">
@@ -250,48 +224,61 @@ export default function FilterBar({ filters, onChange, cameras, regions, species
             icon={CameraIcon}
             name="Camera"
             label={camera}
-            active={filters.make !== null || filters.model !== null}
-            onClear={() => set({ make: null, model: null })}
+            active={filters.make !== null || filters.model !== null || filters.noCamera}
+            onClear={() => set({ make: null, model: null, noCamera: false })}
           >
-            {(close) =>
-              cameras.length === 0 ? (
-                <p className="px-2 py-1.5 text-muted-foreground">No camera recorded in your photos yet</p>
-              ) : (
-                <div className="max-h-80 overflow-y-auto">
-                  {cameraGroups(cameras).map(([make, models]) => (
-                    <div key={make ?? ""} className="border-b py-1 last:border-b-0">
-                      {make && (
-                        <Choice
-                          selected={filters.make === make && filters.model === null}
-                          onClick={() => {
-                            set({ make, model: null });
-                            close();
-                          }}
-                        >
-                          <span>All {make}</span>
-                          <span className="text-xs text-muted-foreground tabular-nums">{total(models)}</span>
-                        </Choice>
-                      )}
-                      {models
-                        .filter((m) => m.model !== null)
-                        .map((m) => (
+            {(close) => (
+              <>
+                {cameras.length === 0 ? (
+                  <p className="px-2 py-1.5 text-muted-foreground">No camera recorded in your photos yet</p>
+                ) : (
+                  <div className="max-h-80 overflow-y-auto">
+                    {cameraGroups(cameras).map(([make, models]) => (
+                      <div key={make ?? ""} className="border-b py-1 last:border-b-0">
+                        {make && (
                           <Choice
-                            key={m.model}
-                            selected={filters.make === m.make && filters.model === m.model}
+                            selected={filters.make === make && filters.model === null}
                             onClick={() => {
-                              set({ make: m.make, model: m.model });
+                              set({ make, model: null, noCamera: false });
                               close();
                             }}
                           >
-                            <span className={cn(make && "pl-3")}>{cameraLabel(m.make, m.model)}</span>
-                            <span className="text-xs text-muted-foreground tabular-nums">{m.photos}</span>
+                            <span>All {make}</span>
+                            <span className="text-xs text-muted-foreground tabular-nums">{total(models)}</span>
                           </Choice>
-                        ))}
-                    </div>
-                  ))}
+                        )}
+                        {models
+                          .filter((m) => m.model !== null)
+                          .map((m) => (
+                            <Choice
+                              key={m.model}
+                              selected={filters.make === m.make && filters.model === m.model}
+                              onClick={() => {
+                                set({ make: m.make, model: m.model, noCamera: false });
+                                close();
+                              }}
+                            >
+                              <span className={cn(make && "pl-3")}>{cameraName(m.make, m.model)}</span>
+                              <span className="text-xs text-muted-foreground tabular-nums">{m.photos}</span>
+                            </Choice>
+                          ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="border-t pt-1">
+                  <Choice
+                    selected={filters.noCamera}
+                    onClick={() => {
+                      set({ make: null, model: null, noCamera: true });
+                      close();
+                    }}
+                  >
+                    Unknown camera
+                  </Choice>
                 </div>
-              )
-            }
+              </>
+            )}
           </FilterMenu>
           <FilterMenu
             icon={GlobeIcon}

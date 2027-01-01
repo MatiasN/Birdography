@@ -304,6 +304,7 @@ the restored install has been checked. The dev stack's data is disposable: `scri
 |---|---|
 | `species_id` (repeatable) | photos with any of these species |
 | `camera_make`, `camera_model` | the brand and the model, as listed by `GET /photos/cameras` |
+| `has_camera` | `true` with a known camera, `false` without |
 | `date_from`, `date_to` | the day on the camera's clock (`taken_at_local`), both days included |
 | `dated` | `true` with a date, `false` without |
 | `located` | `true` with a position, `false` without |
@@ -315,7 +316,8 @@ matching photos in taxonomic order, with how many photos each has, its [picture]
 of two species counts for both. `GET /photos/locations` does the same for places, the latest visited first, each with its newest photo. `GET /photos/regions` lists where they were taken, with counts. `GET /photos/cameras` lists the user's cameras
 as `{make, model, photos}`, most used first. Brand and model come from EXIF `Make` and `Model`, with the
 brand written as people know it (`NIKON CORPORATION` → Nikon) and dropped from the model (`NIKON Z 8` → Z 8); the
-list is `BRANDS` in `app/exif.py`.
+list is `BRANDS` in `app/exif.py`. A camera the user names (`PATCH /photos/{id}` with `camera_make` and `camera_model`,
+always both) is written the same way and marked `camera_manual`; two nulls go back to what the file says.
 
 ## Favourite photos
 
@@ -533,7 +535,7 @@ Date, camera settings and GPS are read from every upload with ExifTool and the f
 python -m app.cli reread-metadata [--photo ID]
 ```
 
-It rewrites the metadata columns from the stored originals, and the width and height of RAW originals, keeps dates and positions the user set by hand and skips photos whose original is missing.
+It rewrites the metadata columns from the stored originals, and the width and height of RAW originals, keeps dates, cameras and positions the user set by hand and skips photos whose original is missing.
 
 The backend keeps one ExifTool process running and sends it one call at a time (`app/exiftool.py`), because starting it takes longer than most answers. A call that takes over 20 seconds, or a crash, ends that process, and the next call starts another.
 

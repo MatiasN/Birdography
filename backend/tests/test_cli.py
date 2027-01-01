@@ -117,6 +117,8 @@ def test_reread_metadata(monkeypatch, capsys, client):
     client.patch(f"/photos/{manual['id']}", json={"taken_at_local": "2024-06-01T12:00:00", "taken_time_known": False})
     placed = upload(client, make_jpeg(camera="Nikon Z8", taken_at="2026:05:14 07:32:10"))
     client.patch(f"/photos/{placed['id']}", json={"lat": 38.7, "lon": -9.1})
+    named = upload(client)
+    client.patch(f"/photos/{named['id']}", json={"camera_make": "Kodak", "camera_model": None})
     gone = upload(client)
     with Session(engine) as db:
         # As stored by the exifread-based reader of earlier versions: keys the current parser does not know.
@@ -138,12 +140,13 @@ def test_reread_metadata(monkeypatch, capsys, client):
         assert db.get(Photo, manual["id"]).camera is None  # out of scope of --photo
 
     out = run(monkeypatch, capsys, "reread-metadata")
-    assert f"photo {gone['id']}: original missing, skipped" in out and out.strip().endswith("3 photos updated")
+    assert f"photo {gone['id']}: original missing, skipped" in out and out.strip().endswith("4 photos updated")
     with Session(engine) as db:
         photo = db.get(Photo, manual["id"])
         assert photo.camera == "Nikon Z9"
         assert (photo.taken_at_local, photo.taken_at_manual) == (datetime(2024, 6, 1, 12), True)
         assert photo.taken_time_known is False
+        assert (db.get(Photo, named["id"]).camera, db.get(Photo, named["id"]).camera_manual) == ("Kodak", True)
         photo = db.get(Photo, placed["id"])
         assert photo.camera == "Nikon Z8"
         assert (photo.lat, photo.lon, photo.point_manual) == (pytest.approx(38.7), pytest.approx(-9.1), True)

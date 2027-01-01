@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from sqlalchemy import delete, distinct, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by, insert
 from sqlalchemy.orm import Session, aliased
@@ -47,6 +47,7 @@ class PhotoOut(BaseModel):
     camera: str | None
     camera_make: str | None
     camera_model: str | None
+    camera_manual: bool
     lens: str | None
     iso: int | None
     shutter_seconds: float | None
@@ -64,6 +65,10 @@ class PhotoOut(BaseModel):
     files: list[FileOut]
 
 
+Make = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+Model = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
 class PhotoUpdate(BaseModel):
     species_ids: list[int] | None = None
     location_id: int | None = None
@@ -72,6 +77,9 @@ class PhotoUpdate(BaseModel):
     taken_at_local: datetime | None = None
     # False with a `taken_at_local` of which only the day counts.
     taken_time_known: bool = True
+    # The camera, in its brand, its model or both; always sent together. Two nulls revert to what the file says.
+    camera_make: Make | None = None
+    camera_model: Model | None = None
     # Where the photo was taken, chosen on a map. Both or neither; explicit nulls revert to the camera's GPS.
     lat: float | None = Field(None, ge=-90, le=90)
     lon: float | None = Field(None, ge=-180, le=180)
@@ -93,6 +101,8 @@ class PhotoUpdate(BaseModel):
             raise ValueError("lat and lon go together")
         if self.place_name is not None and (self.lat is None or "location_id" in self.model_fields_set):
             raise ValueError("place_name goes with lat and lon, and without location_id")
+        if ("camera_make" in self.model_fields_set) != ("camera_model" in self.model_fields_set):
+            raise ValueError("camera_make and camera_model go together")
         if "taken_time_known" in self.model_fields_set and self.taken_at_local is None:
             raise ValueError("taken_time_known goes with taken_at_local")
         return self
@@ -169,6 +179,7 @@ class PhotoFilters:
     species_id: Annotated[list[int] | None, Query()] = None
     camera_make: str | None = None  # the brand, as in /photos/cameras: "Nikon"
     camera_model: str | None = None  # without the brand: "Z 8"
+    has_camera: bool | None = None  # with a known camera (true) or without (false)
     # The day on the camera's clock (taken_at_local), both days included: what the Catalogue's date filter uses.
     date_from: date | None = None
     date_to: date | None = None
@@ -185,6 +196,8 @@ class PhotoFilters:
             query = query.where(Photo.camera_make == self.camera_make)
         if self.camera_model:
             query = query.where(Photo.camera_model == self.camera_model)
+        if self.has_camera is not None:
+            query = query.where(Photo.camera.is_not(None) if self.has_camera else Photo.camera.is_(None))
         if self.date_from:
             query = query.where(Photo.taken_at_local >= datetime.combine(self.date_from, datetime.min.time()))
         if self.date_to:
@@ -441,6 +454,11 @@ def update_photo(photo_id: int, data: PhotoUpdate, db: DB, user: CurrentUser):
 
     if "species_ids" in changes:
         photo.species_links = species_links(db, changes["species_ids"] or [])
+
+    if "camera_make" in changes:
+        make, model = changes["camera_make"], changes["camera_model"]
+        by_user = bool(make or model)
+        exif.set_camera(photo, exif.camera(make, model) if by_user else exif.parse(photo.exif or {}), manual=by_user)
 
     before = position = (photo.lat, photo.lon) if photo.lat is not None else None
     if "lat" in changes:

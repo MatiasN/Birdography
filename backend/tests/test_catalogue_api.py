@@ -61,6 +61,14 @@ def test_dated_filter(client):
     assert ids(client, dated=False) == []
 
 
+@pytest.mark.exiftool
+def test_has_camera_filter(client):
+    known = upload(client, make_jpeg(camera="Canon EOS R5")).json()["id"]
+    unknown = upload(client).json()["id"]
+    assert ids(client, has_camera=True) == [known]
+    assert ids(client, has_camera=False) == [unknown]
+
+
 def test_located_filter(client):
     placed = upload(client, make_jpeg(lat=38.7, lon=-9.1)).json()["id"]
     loose = upload(client).json()["id"]

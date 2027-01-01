@@ -66,6 +66,8 @@ export type Photo = {
   camera: string | null;
   camera_make: string | null;
   camera_model: string | null;
+  /** The user named it, not the file. */
+  camera_manual: boolean;
   lens: string | null;
   iso: number | null;
   shutter_seconds: number | null;
@@ -93,6 +95,9 @@ export const photoTitle = (photo: Photo, language: NameLanguage = "en") =>
 
 /** One of the user's cameras, from /photos/cameras. */
 export type Camera = { make: string | null; model: string | null; photos: number };
+
+/** "Nikon Z 8", or the half there is. */
+export const cameraName = (make: string | null, model: string | null) => [make, model].filter(Boolean).join(" ");
 
 /** A region the user has photos in, from /photos/regions. */
 export type RegionCount = { region: Region; photos: number };

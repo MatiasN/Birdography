@@ -146,6 +146,7 @@ class Photo(Base):
     camera: Mapped[str | None] = mapped_column(String(200))  # brand and model, as shown
     camera_make: Mapped[str | None] = mapped_column(String(100))  # the brand: Nikon, Canon
     camera_model: Mapped[str | None] = mapped_column(String(200))  # without the brand: Z 8, EOS R5
+    camera_manual: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # named by the user
     lens: Mapped[str | None] = mapped_column(String(200))
     iso: Mapped[int | None]
     shutter_seconds: Mapped[Decimal | None] = mapped_column(Numeric(10, 6))
