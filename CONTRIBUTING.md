@@ -231,6 +231,7 @@ In `.env` or the environment. A test (`tests/test_config.py`) fails when a backe
 | `PUID`, `PGID` | 1000 | user and group the backend runs as and the photo files belong to; not 0 |
 | `API_PORT` | 8000 | port the API is published on, on `127.0.0.1`, by the development override only |
 | `TRUSTED_PROXIES` | empty | addresses or CIDRs of a reverse proxy in front of the frontend (space or comma separated), whose `X-Forwarded-For` is then trusted |
+| `BASE_PATH` | empty | path the app is served under, such as `/birdography`, so that other apps can share the address; empty: at the top. Works whether or not the proxy in front takes the path off. Without a proxy the app is then at `http://<address>:3000/birdography`, and older links lead there |
 | `CLIENT_MAX_BODY_SIZE` | `115m` | nginx limit for an upload (any other request may have 1 MB); keep it above `MAX_RAW_UPLOAD_MB` + `MAX_UPLOAD_MB`, since a RAW+JPEG pair is one request. A pair over it gets nginx's own 413, which the Upload tab shows as "Too large for the server's request limit" with *Separate* to send the two files one by one |
 | `API_URL` | `http://localhost:8000` | where `npm run dev` proxies `/api` (Vite only) |
 | `ENV_FILE` | `.env` | file the `db` and `backend` containers read their settings from; `scripts/dev.sh` points it at `.dev/config.env` |
@@ -510,6 +511,11 @@ domain or an open port. "Use my position" then works on a phone.
 4. On the server, run `tailscale serve --bg 3000` (your `HTTP_PORT`). It prints the address,
    `https://<server>.<tailnet>.ts.net`, and keeps serving after a restart. `tailscale serve reset` stops it.
 5. Open that address on the phone and log in.
+
+To keep the rest of the address free for other apps, set `BASE_PATH=/birdography` in step 3 and run
+`tailscale serve --bg --set-path /birdography 3000` in step 4. The app is then at
+`https://<server>.<tailnet>.ts.net/birdography`. Browsers treat apps that share an address as one site, so only put apps
+you trust beside it. The certificate is for the full name only: `https://<server>` doesn't work.
 
 All requests now reach the app from one address, so failed logins on one device can block the others for a while. To
 count each device on its own, find that address at the start of the lines of `docker compose logs frontend` (usually the

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Sourced by the image's entrypoint before it renders nginx.conf.template: writes BASE_PATH the one way the template
+# expects, "/" or "/birdography/", whether it was given as "birdography", "/birdography" or "/birdography/".
+BASE_PATH=$(echo "${BASE_PATH:-}" | sed 's|^/*||; s|/*$||')
+if [ -n "$BASE_PATH" ]; then
+    # It ends up in a regular expression and in the page, so nothing with a meaning there.
+    if ! echo "$BASE_PATH" | grep -Eq '^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$'; then
+        echo "base-path.envsh: BASE_PATH may only have letters, digits, - and _ between slashes: $BASE_PATH" >&2
+        exit 1
+    fi
+    BASE_PATH="/$BASE_PATH/"
+else
+    BASE_PATH=/
+fi
+export BASE_PATH

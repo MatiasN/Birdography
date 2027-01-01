@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, errorText, json } from "@/api";
+import { BASE } from "@/base";
 
 /** Only same-site paths: "/map" yes, "//evil.example" or full URLs no; otherwise the Catalogue. */
 const safePath = (next: string | null) => (next?.startsWith("/") && !next.startsWith("//") ? next : "/catalogue");
@@ -34,7 +35,7 @@ export default function Login() {
     <main className="flex min-h-dvh items-center justify-center bg-background p-4 text-foreground">
       <div className="flex w-full max-w-sm flex-col items-center gap-6">
         <div className="flex flex-col items-center gap-2 text-center">
-          <img src="/logo.svg" alt="" className="size-20" />
+          <img src={`${BASE}logo.svg`} alt="" className="size-20" />
           <h1 className="text-2xl font-semibold tracking-tight">Birdography</h1>
           <p className="text-sm text-muted-foreground">Your bird photography catalogue</p>
         </div>

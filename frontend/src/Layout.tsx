@@ -6,6 +6,7 @@ import UploadsProvider from "@/components/UploadsProvider";
 import { unfinished, useUploads } from "@/hooks/useUploads";
 import type { LayoutContext } from "@/hooks/useLayout";
 import { cn } from "cn";
+import { BASE } from "@/base";
 import { api, ApiError, send, SESSION_EXPIRED, type User } from "@/api";
 import { NameLanguageContext } from "@/hooks/useSpeciesNames";
 import { pageTitle, TABS } from "@/nav";
@@ -14,7 +15,7 @@ import { pageTitle, TABS } from "@/nav";
 const MAX_DELAY_MS = 2 ** 31 - 1;
 
 function Logo({ className }: { className?: string }) {
-  return <img src="/logo.svg" alt="" className={className} />;
+  return <img src={`${BASE}logo.svg`} alt="" className={className} />;
 }
 
 /**

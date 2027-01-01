@@ -46,6 +46,7 @@ services:
     environment:
       CLIENT_MAX_BODY_SIZE: ${CLIENT_MAX_BODY_SIZE:-115m}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      BASE_PATH: ${BASE_PATH:-}
     ports:
       # Reachable from other devices on the network by default; BIND_ADDRESS=127.0.0.1 keeps it to this machine.
       - "${BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-3000}:8080"

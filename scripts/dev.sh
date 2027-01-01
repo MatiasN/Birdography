@@ -168,7 +168,7 @@ data_dir() {
 compose_env() {
     # What the compose files interpolate. Unset first what a real install's shell might export, so it can't leak
     # into the dev stack; it can still be set in the config file.
-    unset TRUSTED_PROXIES CLIENT_MAX_BODY_SIZE
+    unset TRUSTED_PROXIES CLIENT_MAX_BODY_SIZE BASE_PATH
     export ENV_FILE="$CONFIG"
     export HTTP_PORT="$DEV_HTTP_PORT" API_PORT="$DEV_API_PORT" POSTGRES_PORT="$DEV_DB_PORT"
     export BIND_ADDRESS="$DEV_BIND_ADDRESS" UPLOAD_DIR
