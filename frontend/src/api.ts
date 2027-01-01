@@ -280,6 +280,12 @@ export const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
+/** Make the photo the picture of one of its species, or go back to the newest one when it already is (plan 0021). */
+export const toggleFavourite = (photo: Photo, species: Species) =>
+  api<Photo>(`/photos/${photo.id}/favourite/${species.id}`, {
+    method: photo.favourite_of.includes(species.id) ? "DELETE" : "PUT",
+  });
+
 /** Smallest browser-viewable file; the API falls back to larger kinds and finally the original. */
 export const fileUrl = (photoId: number, kind: PhotoFile["kind"] = "thumbnail") =>
   `/api/photos/${photoId}/file?kind=${kind}`;

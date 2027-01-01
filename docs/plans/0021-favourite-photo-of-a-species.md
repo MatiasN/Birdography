@@ -15,7 +15,8 @@ the Catalogue's *Species* view, the checklists and Near me. So the last blurry s
   the favourite. Pressing it again goes back to the newest photo.
 - **One favourite per species**: starring another photo moves the star. It is saved at once, like the species.
 - A photo of two species has a star for each, and can be the favourite of one, both or neither.
-- On the species' page, the favourite's tile has a small star, so you see which it is. The photos stay in date order.
+- On the species' page, every tile has the star in its corner, to choose without opening the photo (asked for on
+  2027-01-01; before, only the favourite's had one, as a mark). The photos stay in date order.
 - Without a favourite, the newest photo is shown, as now.
 
 ## 3. When the favourite can't be shown

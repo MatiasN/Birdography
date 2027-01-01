@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef } from "react";
 import { cn } from "cn";
 import PhotoTile from "@/components/PhotoTile";
+import TileStar from "@/components/TileStar";
 import { Button } from "@/components/ui/button";
+import type { Species } from "@/api";
 import type { PhotoList } from "@/hooks/usePhotoList";
 
 type Props = {
   list: PhotoList;
-  /** The species all of them show, on its own page: its favourite gets a mark. */
-  speciesId?: number;
+  /** The species all of them show, on its own page: each gets a star, to be its picture. */
+  species?: Species;
 };
 
 /** The photos of a list as tiles, loading the next page when the end scrolls into view. */
-export default function PhotoGrid({ list, speciesId }: Props) {
-  const { photos, selected, open, more, loadingMore, loadMore } = list;
+export default function PhotoGrid({ list, species }: Props) {
+  const { photos, selected, open, more, loadingMore, loadMore, replace } = list;
 
   // Load the next page when the "Load more" button scrolls into view; the button also works on its own.
   const loadMoreNow = useRef(loadMore);
@@ -41,7 +43,7 @@ export default function PhotoGrid({ list, speciesId }: Props) {
             key={photo.id}
             photo={photo}
             selected={photo.id === selected?.id}
-            favourite={speciesId !== undefined && photo.favourite_of.includes(speciesId)}
+            star={species && <TileStar photo={photo} species={species} onChange={replace} />}
             onOpen={() => open(photo.id)}
           />
         ))}

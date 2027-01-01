@@ -1,9 +1,8 @@
 import "leaflet/dist/leaflet.css";
-import { GitMergeIcon, MapPinIcon, PlusIcon, StarIcon, XIcon } from "lucide-react";
+import { GitMergeIcon, MapPinIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CircleMarker, MapContainer, TileLayer } from "react-leaflet";
 import { Link } from "react-router-dom";
-import { cn } from "cn";
 import ErrorAlert from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +14,7 @@ import {
   placeName,
   position,
   regionName,
+  toggleFavourite,
   type Photo,
   type Species,
 } from "@/api";
@@ -24,6 +24,7 @@ import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 import InvalidateOnResize from "@/components/InvalidateOnResize";
 import SpeciesNames from "@/components/SpeciesNames";
 import SpeciesPicker from "@/components/SpeciesPicker";
+import StarButton from "@/components/StarButton";
 import SpotPicker, { type Spot } from "@/components/SpotPicker";
 import { ATTRIBUTION, DEFAULT_CENTER, DEFAULT_ZOOM, OSM } from "@/map";
 
@@ -66,12 +67,8 @@ function SpeciesSection({ photo, onChange }: Props) {
       "Could not save the species",
     );
 
-  /** Make this photo the picture of one of its species, or go back to the newest one (plan 0021). */
   const star = (species: Species) =>
-    run(async () => {
-      const method = photo.favourite_of.includes(species.id) ? "DELETE" : "PUT";
-      onChange(await api<Photo>(`/photos/${photo.id}/favourite/${species.id}`, { method }));
-    }, "Could not save the favourite");
+    run(async () => onChange(await toggleFavourite(photo, species)), "Could not save the favourite");
 
   /** Merge a hand-added species into the one it really is (plan 0009 D11a), then show the photo as it is now. */
   const merge = (source: Species, target: Species) =>
@@ -97,17 +94,7 @@ function SpeciesSection({ photo, onChange }: Props) {
                 >
                   <SpeciesNames species={species} />
                 </Link>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Use as the picture of ${name(species)}`}
-                  title={`Use as the picture of ${name(species)}`}
-                  aria-pressed={photo.favourite_of.includes(species.id)}
-                  disabled={saving}
-                  onClick={() => void star(species)}
-                >
-                  <StarIcon className={cn(photo.favourite_of.includes(species.id) && "fill-current text-primary")} />
-                </Button>
+                <StarButton photo={photo} species={species} saving={saving} onClick={() => void star(species)} />
                 {species.ebird_code === null && !species.taxon_order && (
                   <Button
                     variant="ghost"

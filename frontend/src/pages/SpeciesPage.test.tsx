@@ -44,6 +44,9 @@ function open(extra: Routes = {}, path = "/species/4") {
 
 const fact = (label: string) => screen.getByText(label).nextSibling?.textContent;
 const tiles = () => screen.queryAllByRole("button").filter((b) => b.querySelector("img"));
+const stars = () => screen.queryAllByRole("button", { name: "Use as the picture of Garça-real" });
+/** For each tile, whether its star is filled. */
+const marked = () => stars().map((star) => star.getAttribute("aria-pressed") === "true");
 const day = (value: string) =>
   new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
@@ -82,7 +85,6 @@ describe("Species page", () => {
       [PHOTOS]: { body: photos },
       "PUT /photos/1/favourite/4": { body: { ...photos[0], favourite_of: [4, 9] } },
     });
-    const marked = () => tiles().map((tile) => within(tile).queryByText("Favourite") !== null);
     await waitFor(() => expect(marked()).toEqual([false, true, false]));
     await userEvent.click(tiles()[0]);
     await userEvent.click(await screen.findByRole("button", { name: "Use as the picture of Garça-real" }));
@@ -94,6 +96,39 @@ describe("Species page", () => {
     );
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(marked()).toEqual([true, false, false]));
+  });
+
+  it("stars a photo from its tile, without opening it", async () => {
+    const photos = [makePhoto({ id: 1, species: [HERON] }), makePhoto({ id: 2, species: [HERON], favourite_of: [4] })];
+    const { calls, router } = open({
+      [PHOTOS]: { body: photos },
+      "PUT /photos/1/favourite/4": { body: { ...photos[0], favourite_of: [4] } },
+      "DELETE /photos/1/favourite/4": { body: photos[0] },
+    });
+    await waitFor(() => expect(marked()).toEqual([false, true]));
+    await userEvent.click(stars()[0]);
+    await waitFor(() => expect(marked()).toEqual([true, false]));
+    await userEvent.click(stars()[0]);
+    await waitFor(() => expect(marked()).toEqual([false, false]));
+    expect(calls.filter(({ path }) => path.includes("favourite")).map(({ method }) => method)).toEqual([
+      "PUT",
+      "DELETE",
+    ]);
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("says on the tile when starring it fails", async () => {
+    open({
+      "PUT /photos/1/favourite/4": () => {
+        throw new TypeError("offline");
+      },
+    });
+    await waitFor(() => expect(stars()).toHaveLength(2));
+    await userEvent.click(stars()[0]);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not save the favourite");
+    expect(alert.parentElement).toContainElement(tiles()[0]);
+    expect(stars()[0]).toHaveAttribute("aria-pressed", "false");
   });
 
   it("does with what a hand-added species has", async () => {
