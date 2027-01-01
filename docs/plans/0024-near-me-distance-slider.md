@@ -37,8 +37,8 @@ for April, asked as the app does, on 2027-01-01:
 - **While you drag,** the number and the circle on the map follow. The list is asked for once, when you stop.
 - The arrow keys move it one stop.
 - It gets a row of its own on a phone, with the month or the days under it.
-- The address keeps it (`radius=5`), as now, so old links work. One drag is one step for the back button.
-- **It opens at 25 km**, as now (D1).
+- The address keeps it (`radius=5`), as now. One drag is one step for the back button.
+- **It opens at 1 km** (D1), not at 25 as now. A saved link that doesn't name a distance, because it was 25, opens at 1 too.
 
 The map zooms so that the circle fills it, at any distance.
 
@@ -47,6 +47,9 @@ The map zooms so that the circle fills it, at any distance.
 When the most reported species has **fewer than 20 reports** (D2), *Usual* shows the species in one list, the most reported
 first, without *Very likely*, *Likely* and the others. Above it: "Few reports within 1 km, so this can't say how likely each
 is.", with a button to look within the next distance: **Try 2 km**. An area without any reports gets the same button.
+
+As it opens at 1 km, this is what most places show first, so the button is the quick way out: each press goes one stop
+further, until there is enough to go by.
 
 *Feeling lucky?* still picks from the list, but doesn't say how likely the bird is.
 
@@ -78,7 +81,7 @@ One pull request, with its tests (100% coverage, as CI asks), CONTRIBUTING and t
 
 | # | Proposed | Alternative |
 |---|---|---|
-| D1 | The slider goes down to 1 km, and opens at 25 km | It opens at 1 km: as the table shows, most places would start almost empty. 5 km is a middle way |
+| D1 | It opens at 1 km. Chosen by Matias on 2027-01-01, knowing that most places start almost empty | 25 km, as now, or 5 km |
 | D2 | Under 20 reports of the most reported species, no levels | Levels always, with a warning: simpler, but they would be wrong |
 | D3 | The position stays rounded to about a kilometre | The exact position under 5 km: a truer circle, but GBIF and eBird would be told where you are |
 
