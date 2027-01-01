@@ -141,6 +141,8 @@ class Photo(Base):
     taken_at_local: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     taken_offset_minutes: Mapped[int | None] = mapped_column(SmallInteger)
     taken_at_manual: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # False when the user gave only the day: it is then stored at 12:00, which no time zone moves to another day.
+    taken_time_known: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     camera: Mapped[str | None] = mapped_column(String(200))  # brand and model, as shown
     camera_make: Mapped[str | None] = mapped_column(String(100))  # the brand: Nikon, Canon
     camera_model: Mapped[str | None] = mapped_column(String(200))  # without the brand: Z 8, EOS R5

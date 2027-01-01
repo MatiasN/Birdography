@@ -538,6 +538,28 @@ describe("Catalogue filters", () => {
     expect(router.state.location.search).toBe("");
   });
 
+  it("finds the photos without a date, instead of a range of days", async () => {
+    const { router } = await start(many(2), {
+      ...answer("date_to=2026-05-14"),
+      ...answer("dated=false"),
+    });
+    await act(() => router.navigate("/catalogue?to=2026-05-14&dated=false")); // both make no sense: the days win
+    await waitFor(() => expect(dateButton()).toHaveAccessibleName(/Date: Until/));
+    await userEvent.click(dateButton());
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Without a date" }));
+    expect(router.state.location.search).toBe("?dated=false");
+    expect(dateButton()).toHaveAccessibleName("Date: Without a date");
+    await userEvent.click(dateButton());
+    const menu = within(await screen.findByRole("dialog"));
+    expect(menu.getByRole("button", { name: "Without a date" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.type(menu.getByLabelText("To"), "2026-05-14");
+    await userEvent.click(menu.getByRole("button", { name: "Apply" }));
+    expect(router.state.location.search).toBe("?to=2026-05-14");
+    await act(() => router.navigate("/catalogue?dated=false"));
+    await userEvent.click(screen.getByRole("button", { name: "Clear the date filter" }));
+    expect(router.state.location.search).toBe("");
+  });
+
   it("shows the filtered photos without a count when the count can't be loaded", async () => {
     await start(
       many(2),

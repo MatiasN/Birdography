@@ -305,7 +305,7 @@ the restored install has been checked. The dev stack's data is disposable: `scri
 | `species_id` (repeatable) | photos with any of these species |
 | `camera_make`, `camera_model` | the brand and the model, as listed by `GET /photos/cameras` |
 | `date_from`, `date_to` | the day on the camera's clock (`taken_at_local`), both days included |
-| `taken_from`, `taken_to` | the instant (`taken_at`), for API clients |
+| `dated` | `true` with a date, `false` without |
 | `located` | `true` with a position, `false` without |
 | `location_id` | a place, as listed by `GET /photos/locations` |
 | `region` | a region (`PT-11`), a country with all its regions (`PT`), or a continent (`Europe`), as listed by `GET /photos/regions` |
@@ -554,7 +554,7 @@ Limits and decisions: [plan 0014](docs/plans/0014-species-from-keywords.md).
 
 ### Time zone of the taken date
 
-`taken_offset_minutes` is the camera's `OffsetTimeOriginal` when it records one (bodies from about 2019 on). Otherwise it is the offset of the time zone at the photo's position on that date, looked up with tzfpy and `zoneinfo`; without a position it stays null and `taken_at` reads the local time as UTC. The position is the camera's GPS, or a spot the user chose on the map (`POST /photos` or `PATCH /photos/{id}` with `lat` and `lon`, both or neither; nulls go back to the camera's GPS; `point_manual` in the response tells which). A date set by the user is never touched by a position change; reverting it (`taken_at_local: null`) derives the offset again from the current position.
+`taken_offset_minutes` is the camera's `OffsetTimeOriginal` when it records one (bodies from about 2019 on). Otherwise it is the offset of the time zone at the photo's position on that date, looked up with tzfpy and `zoneinfo`; without a position it stays null and `taken_at` reads the local time as UTC. The position is the camera's GPS, or a spot the user chose on the map (`POST /photos` or `PATCH /photos/{id}` with `lat` and `lon`, both or neither; nulls go back to the camera's GPS; `point_manual` in the response tells which). A date set by the user (`PATCH /photos/{id}` with `taken_at_local`) gets its offset the same way, and follows a later position, unless it was sent with an offset of its own; `taken_at_local: null` goes back to what the file says. With `taken_time_known: false` only the day counts: it is stored at 12:00, which no time zone moves to another day, and the UI leaves the time out. Decisions: [plan 0023](docs/plans/0023-date-and-camera-by-hand.md).
 
 ## Migrations
 

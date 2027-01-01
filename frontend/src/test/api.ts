@@ -55,6 +55,7 @@ export function makePhoto(overrides: Partial<Photo> = {}): Photo {
     taken_at_local: "2026-05-01T09:00:00",
     taken_offset_minutes: 60,
     taken_at_manual: false,
+    taken_time_known: true,
     camera: "Nikon Z 5",
     camera_make: "Nikon",
     camera_model: "Z 5",

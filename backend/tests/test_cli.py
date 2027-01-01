@@ -114,7 +114,7 @@ def test_reread_metadata(monkeypatch, capsys, client):
     settings = {"iso": 800, "exposure": (1, 500), "fnumber": (28, 5), "focal_length": (600, 1)}
     legacy = upload(client, make_jpeg(camera="Canon EOS R5", taken_at="2026:05:14 07:32:10", settings=settings))
     manual = upload(client, make_jpeg(camera="Nikon Z9", taken_at="2020:01:01 00:00:00"))
-    client.patch(f"/photos/{manual['id']}", json={"taken_at_local": "2024-06-01T12:00:00"})
+    client.patch(f"/photos/{manual['id']}", json={"taken_at_local": "2024-06-01T12:00:00", "taken_time_known": False})
     placed = upload(client, make_jpeg(camera="Nikon Z8", taken_at="2026:05:14 07:32:10"))
     client.patch(f"/photos/{placed['id']}", json={"lat": 38.7, "lon": -9.1})
     gone = upload(client)
@@ -143,6 +143,7 @@ def test_reread_metadata(monkeypatch, capsys, client):
         photo = db.get(Photo, manual["id"])
         assert photo.camera == "Nikon Z9"
         assert (photo.taken_at_local, photo.taken_at_manual) == (datetime(2024, 6, 1, 12), True)
+        assert photo.taken_time_known is False
         photo = db.get(Photo, placed["id"])
         assert photo.camera == "Nikon Z8"
         assert (photo.lat, photo.lon, photo.point_manual) == (pytest.approx(38.7), pytest.approx(-9.1), True)

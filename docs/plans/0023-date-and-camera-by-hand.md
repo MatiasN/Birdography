@@ -1,6 +1,6 @@
 # Plan 0023: A date and a camera for photos that have none
 
-Status: proposed, merging it approves it · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Date and camera by hand" · Date: 2027-01-01
+Status: approved, step 1 built · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Date and camera by hand" · Date: 2027-01-01
 
 Scans, screenshots and photos that came through a chat app often lost their metadata. Two things to fill in yourself:
 

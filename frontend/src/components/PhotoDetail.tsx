@@ -1,8 +1,9 @@
 import "leaflet/dist/leaflet.css";
 import { GitMergeIcon, MapPinIcon, PlusIcon, XIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { CircleMarker, MapContainer, TileLayer } from "react-leaflet";
 import { Link } from "react-router-dom";
+import DetailRow from "@/components/DetailRow";
 import ErrorAlert from "@/components/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,7 +11,6 @@ import {
   fileSize,
   fileUrl,
   json,
-  offsetLabel,
   placeName,
   position,
   regionName,
@@ -26,6 +26,7 @@ import SpeciesNames from "@/components/SpeciesNames";
 import SpeciesPicker from "@/components/SpeciesPicker";
 import StarButton from "@/components/StarButton";
 import SpotPicker, { type Spot } from "@/components/SpotPicker";
+import TakenRow from "@/components/TakenRow";
 import { ATTRIBUTION, DEFAULT_CENTER, DEFAULT_ZOOM, OSM } from "@/map";
 
 type Props = {
@@ -43,15 +44,6 @@ function positionText(photo: Photo): string {
 
 /** 0.002 -> "1/500 s", 2 -> "2 s". */
 const shutterText = (seconds: number) => (seconds >= 1 ? `${seconds} s` : `1/${Math.round(1 / seconds)} s`);
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[6.5rem_1fr] gap-2 py-1.5">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="flex flex-wrap gap-x-1.5">{children}</dd>
-    </div>
-  );
-}
 
 /** The photo's species: shown, added with the picker, removed, and starred to be their picture; each change saved at once. */
 function SpeciesSection({ photo, onChange }: Props) {
@@ -175,7 +167,6 @@ export default function PhotoDetail({ photo, onChange }: Props) {
 
   const current = position(photo);
   const center = current ?? DEFAULT_CENTER;
-  const taken = photo.taken_at_local ? new Date(photo.taken_at_local).toLocaleString() : "No date";
   const original = photo.files.find((file) => file.kind === "original");
   const settings = [
     photo.iso !== null && `ISO ${photo.iso}`,
@@ -194,34 +185,26 @@ export default function PhotoDetail({ photo, onChange }: Props) {
         <section>
           <h3 className="mb-1 font-medium">Details</h3>
           <dl className="divide-y">
-            <Row label="Taken">
-              <span>
-                {taken}
-                {photo.taken_offset_minutes !== null && (
-                  <span className="text-muted-foreground"> ({offsetLabel(photo.taken_offset_minutes)})</span>
-                )}
-                {photo.taken_at_manual && <span className="text-muted-foreground"> · set by you</span>}
-              </span>
-            </Row>
-            {photo.camera && <Row label="Camera">{photo.camera}</Row>}
-            {photo.lens && <Row label="Lens">{photo.lens}</Row>}
+            <TakenRow key={photo.id} photo={photo} onChange={onChange} />
+            {photo.camera && <DetailRow label="Camera">{photo.camera}</DetailRow>}
+            {photo.lens && <DetailRow label="Lens">{photo.lens}</DetailRow>}
             {settings.length > 0 && (
-              <Row label="Settings">
+              <DetailRow label="Settings">
                 {settings.map((part, i) => (
                   <span key={part}>
                     {i > 0 && <span className="text-muted-foreground">· </span>}
                     <span>{part}</span>
                   </span>
                 ))}
-              </Row>
+              </DetailRow>
             )}
-            {photo.keywords.length > 0 && <Row label="Keywords">{photo.keywords.join(", ")}</Row>}
+            {photo.keywords.length > 0 && <DetailRow label="Keywords">{photo.keywords.join(", ")}</DetailRow>}
             {original && (
-              <Row label="File">
+              <DetailRow label="File">
                 {original.format.toUpperCase()}
                 {original.width !== null && original.height !== null && `, ${original.width} × ${original.height}`}
                 {` · ${fileSize(original.size_bytes)}`}
-              </Row>
+              </DetailRow>
             )}
           </dl>
         </section>

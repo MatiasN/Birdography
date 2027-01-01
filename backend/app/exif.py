@@ -54,11 +54,8 @@ def parse(tags: dict, position: Position | None = None) -> dict:
     none, instead of the GPS tags. `lat`/`lon` in the result are always the camera's.
     """
     local = _local_time(_first(tags, "ExifIFD:DateTimeOriginal", "ExifIFD:CreateDate"))
-    offset = _offset_minutes(tags.get("ExifIFD:OffsetTimeOriginal")) if local else None
     lat, lon = _gps(tags) or (None, None)
-    position = position or _gps(tags)
-    if local and offset is None and position is not None:
-        offset = timezones.offset_minutes(*position, local)
+    offset = offset_at(tags, local, position or _gps(tags)) if local else None
     lens_keys = ["ExifIFD:LensModel", *(k for k in tags if k.endswith(":LensModel"))]
     return {
         "taken_at_local": local,
@@ -73,6 +70,14 @@ def parse(tags: dict, position: Position | None = None) -> dict:
         "lat": lat,
         "lon": lon,
     }
+
+
+def offset_at(tags: dict, local: datetime, position: Position | None) -> int | None:
+    """The UTC offset of a local time: what the camera recorded, else that of the time zone at the position."""
+    recorded = _offset_minutes(tags.get("ExifIFD:OffsetTimeOriginal"))
+    if recorded is not None or position is None:
+        return recorded
+    return timezones.offset_minutes(*position, local)
 
 
 def apply(photo, meta: dict, *, keep_manual: bool = False) -> None:
@@ -97,6 +102,7 @@ def set_taken(photo, meta: dict) -> None:
     for field in TAKEN_FIELDS:
         setattr(photo, field, meta[field])
     photo.taken_at_manual = False
+    photo.taken_time_known = True
 
 
 def manual_position(photo) -> Position | None:

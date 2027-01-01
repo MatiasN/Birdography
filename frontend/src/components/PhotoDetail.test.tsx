@@ -20,6 +20,11 @@ function renderDetail(photo: Photo) {
 
 const markers = () => screen.queryAllByTestId("marker").map((m) => [m.dataset.center, m.dataset.color]);
 
+const UNDATED = { taken_at: null, taken_at_local: null, taken_offset_minutes: null };
+const taken = () => screen.getByText("Taken").nextElementSibling;
+const date = () => screen.getByLabelText<HTMLInputElement>("Date");
+const time = () => screen.getByLabelText<HTMLInputElement>("Time, if you know it");
+
 describe("PhotoDetail", () => {
   it("shows the photo's metadata", () => {
     renderDetail(
@@ -36,6 +41,66 @@ describe("PhotoDetail", () => {
     expect(screen.getByText("400 mm")).toBeInTheDocument();
     expect(screen.getByText("JPEG, 8 × 8 · 1 KB")).toBeInTheDocument();
     expect(document.querySelector("img")).toHaveAttribute("src", "/api/photos/1/file?kind=preview");
+  });
+
+  it("offers no change to the date the camera recorded", () => {
+    renderDetail(makePhoto());
+    expect(taken()?.querySelector("button")).toBeNull();
+  });
+
+  it("adds a date to a photo without one, the time being optional", async () => {
+    const saved = makePhoto({ taken_at_local: "2009-07-14T12:00:00", taken_time_known: false, taken_at_manual: true });
+    const calls = mockApi({ "PATCH /photos/1": { body: saved } });
+    const { onChange } = renderDetail(makePhoto(UNDATED));
+    await userEvent.click(screen.getByRole("button", { name: "Add date" }));
+    expect(date()).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await userEvent.type(date(), "2009-07-14");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(calls[0].body).toEqual({ taken_at_local: "2009-07-14T12:00:00", taken_time_known: false });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(saved);
+    expect(screen.getByRole("button", { name: "Add date" })).toHaveFocus(); // the page would now show the saved photo
+  });
+
+  it("refuses a day still to come", async () => {
+    const calls = mockApi({});
+    renderDetail(makePhoto(UNDATED));
+    await userEvent.click(screen.getByRole("button", { name: "Add date" }));
+    await userEvent.type(date(), "2999-01-01");
+    expect(date()).toBeInvalid();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(calls).toHaveLength(0);
+  });
+
+  it("shows only the day when the time isn't known", () => {
+    renderDetail(makePhoto({ taken_at_local: "2009-07-14T12:00:00", taken_time_known: false, taken_at_manual: true }));
+    expect(taken()).toHaveTextContent(`${new Date("2009-07-14T12:00:00").toLocaleDateString()} · set by you`);
+    expect(taken()).not.toHaveTextContent(/12:00|UTC/);
+  });
+
+  it("changes a date set by hand, or leaves it", async () => {
+    const calls = mockApi({ "PATCH /photos/1": { body: makePhoto() } });
+    renderDetail(makePhoto({ taken_at_local: "2009-07-14T08:30:00", taken_at_manual: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Change the date" }));
+    expect([date().value, time().value]).toEqual(["2009-07-14", "08:30"]);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Change the date" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Change the date" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(calls).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Change the date" }));
+    await userEvent.clear(time());
+    await userEvent.type(time(), "19:05");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(calls[0].body).toEqual({ taken_at_local: "2009-07-14T19:05:00", taken_time_known: true });
+  });
+
+  it("removes a date set by hand, and says when that fails", async () => {
+    const calls = mockApi({ "PATCH /photos/1": { status: 500, body: { detail: "Out of order" } } });
+    renderDetail(makePhoto({ taken_at_manual: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove the date" }));
+    expect(calls[0].body).toEqual({ taken_at_local: null });
+    expect(screen.getByRole("alert")).toHaveTextContent("Out of order");
   });
 
   it("leaves out what is unknown", () => {
@@ -153,6 +218,21 @@ describe("PhotoDetail", () => {
     await act(() => router.navigate(-1));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(router.state.location.search).toBe("?photo=1");
+  });
+
+  it("Escape closes the date's form but not the panel around it", async () => {
+    const onClose = vi.fn<() => void>();
+    stubMatchMedia(false, true); // the side panel, which closes on Escape itself
+    renderAt(
+      <ResponsivePanel title="Photo" onClose={onClose}>
+        <PhotoDetail photo={makePhoto(UNDATED)} onChange={() => undefined} />
+      </ResponsivePanel>,
+      "/x?photo=1",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add date" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByLabelText("Date")).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("Escape closes the full-screen map but not the panel around it; a second Escape does", async () => {

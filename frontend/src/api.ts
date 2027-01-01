@@ -61,6 +61,8 @@ export type Photo = {
   taken_at_local: string | null;
   taken_offset_minutes: number | null;
   taken_at_manual: boolean;
+  /** False when only the day is known; `taken_at_local` then says 12:00, which isn't shown. */
+  taken_time_known: boolean;
   camera: string | null;
   camera_make: string | null;
   camera_model: string | null;
@@ -299,6 +301,10 @@ export const fileUrl = (photoId: number, kind: PhotoFile["kind"] = "thumbnail") 
 /** The date the photo was taken as the camera (or the user) recorded it, without time zone shifts. */
 export const takenDate = (photo: Photo) =>
   photo.taken_at_local ? new Date(photo.taken_at_local).toLocaleDateString() : null;
+
+/** The date and time the photo was taken, or only the day when that is all there is. */
+export const takenText = (photo: Photo) =>
+  photo.taken_at_local && photo.taken_time_known ? new Date(photo.taken_at_local).toLocaleString() : takenDate(photo);
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

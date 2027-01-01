@@ -8,6 +8,7 @@ export type Filters = {
   species: number[];
   from: string | null; // YYYY-MM-DD, the day on the camera's clock
   to: string | null;
+  undated: boolean; // only those without a date, `?dated=false`; never with `from` or `to`
   make: string | null;
   model: string | null;
   located: boolean | null;
@@ -18,6 +19,7 @@ export const NO_FILTERS: Filters = {
   species: [],
   from: null,
   to: null,
+  undated: false,
   make: null,
   model: null,
   located: null,
@@ -25,7 +27,7 @@ export const NO_FILTERS: Filters = {
 };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const KEYS = ["species", "from", "to", "make", "model", "located", "region"] as const;
+const KEYS = ["species", "from", "to", "dated", "make", "model", "located", "region"] as const;
 
 const day = (value: string | null) => (value !== null && DAY.test(value) ? value : null);
 
@@ -36,10 +38,13 @@ export function readFilters(params: URLSearchParams): Filters {
     .filter((part) => /^\d+$/.test(part))
     .map(Number);
   const located = params.get("located");
+  const from = day(params.get("from"));
+  const to = day(params.get("to"));
   return {
     species: [...new Set(species)],
-    from: day(params.get("from")),
-    to: day(params.get("to")),
+    from,
+    to,
+    undated: params.get("dated") === "false" && from === null && to === null,
     make: params.get("make") || null,
     model: params.get("model") || null,
     located: located === "true" ? true : located === "false" ? false : null,
@@ -54,6 +59,7 @@ export function writeFilters(params: URLSearchParams, filters: Filters): URLSear
   if (filters.species.length > 0) next.set("species", filters.species.join(","));
   if (filters.from) next.set("from", filters.from);
   if (filters.to) next.set("to", filters.to);
+  if (filters.undated) next.set("dated", "false");
   if (filters.make) next.set("make", filters.make);
   if (filters.model) next.set("model", filters.model);
   if (filters.located !== null) next.set("located", String(filters.located));
@@ -67,6 +73,7 @@ export function apiQuery(filters: Filters): string {
   for (const id of filters.species) query.append("species_id", String(id));
   if (filters.from) query.set("date_from", filters.from);
   if (filters.to) query.set("date_to", filters.to);
+  if (filters.undated) query.set("dated", "false");
   if (filters.make) query.set("camera_make", filters.make);
   if (filters.model) query.set("camera_model", filters.model);
   if (filters.located !== null) query.set("located", String(filters.located));
@@ -91,7 +98,8 @@ export function daysLabel({ first_day: first, last_day: last }: Pick<SpeciesCoun
 }
 
 /** What the date filter's button says. */
-export function dateLabel({ from, to }: Pick<Filters, "from" | "to">): string {
+export function dateLabel({ from, to, undated }: Pick<Filters, "from" | "to" | "undated">): string {
+  if (undated) return "Without a date";
   if (from && to) return from === to ? dayLabel(from) : `${dayLabel(from)} – ${dayLabel(to)}`;
   if (from) return `From ${dayLabel(from)}`;
   if (to) return `Until ${dayLabel(to)}`;

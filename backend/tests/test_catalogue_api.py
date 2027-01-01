@@ -51,6 +51,16 @@ def test_species_filter_matches_any_of_several(client):
 
 
 @pytest.mark.exiftool
+@pytest.mark.exiftool
+def test_dated_filter(client):
+    dated = upload(client, make_jpeg(taken_at="2026:05:14 07:32:10")).json()["id"]
+    loose = upload(client).json()["id"]
+    assert ids(client, dated=True) == [dated]
+    assert ids(client, dated=False) == [loose]
+    client.patch(f"/photos/{loose}", json={"taken_at_local": "2009-07-14T12:00:00"})
+    assert ids(client, dated=False) == []
+
+
 def test_located_filter(client):
     placed = upload(client, make_jpeg(lat=38.7, lon=-9.1)).json()["id"]
     loose = upload(client).json()["id"]
