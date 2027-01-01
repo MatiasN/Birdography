@@ -71,6 +71,31 @@ describe("Species page", () => {
     await waitFor(() => expect(calls.filter((c) => c.path === "/photos/species?species_id=4")).toHaveLength(2));
   });
 
+  it("marks the favourite, and moves the mark when another photo is starred", async () => {
+    const egret = makeSpecies({ id: 9, name_pt: "Garça-branca" });
+    const photos = [
+      makePhoto({ id: 1, species: [HERON, egret], favourite_of: [9] }), // another species' favourite: no mark here
+      makePhoto({ id: 2, species: [HERON, egret], favourite_of: [4] }),
+      makePhoto({ id: 3, species: [HERON] }),
+    ];
+    open({
+      [PHOTOS]: { body: photos },
+      "PUT /photos/1/favourite/4": { body: { ...photos[0], favourite_of: [4, 9] } },
+    });
+    const marked = () => tiles().map((tile) => within(tile).queryByText("Favourite") !== null);
+    await waitFor(() => expect(marked()).toEqual([false, true, false]));
+    await userEvent.click(tiles()[0]);
+    await userEvent.click(await screen.findByRole("button", { name: "Use as the picture of Garça-real" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Use as the picture of Garça-real" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(marked()).toEqual([true, false, false]));
+  });
+
   it("does with what a hand-added species has", async () => {
     open({
       "GET /species/4": {
