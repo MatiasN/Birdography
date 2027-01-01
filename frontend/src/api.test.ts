@@ -51,7 +51,7 @@ describe("photo helpers", () => {
   });
 
   it("fileUrl defaults to the thumbnail", () => {
-    expect(fileUrl(7)).toBe("/api/photos/7/file?kind=thumbnail");
+    expect(fileUrl(7)).toBe("/api/photos/7/file?kind=thumbnail&v=2");
     expect(fileUrl(7, "preview")).toBe("/api/photos/7/file?kind=preview");
   });
 

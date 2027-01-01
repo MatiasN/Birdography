@@ -21,6 +21,7 @@ from app.models import Photo, PhotoFile
 
 # The short side, because the app shows thumbnails cropped to a square or nearly: this fills the widest tile (about
 # 330 px) on a screen with two pixels per point. By the long side, a portrait photo's came out far too narrow.
+# After a change, raise THUMBNAIL_VERSION in the frontend's api.ts too, or browsers go on showing the ones they kept.
 THUMBNAIL_PX = 640
 THUMBNAIL_MAX_PX = 3 * THUMBNAIL_PX  # the long side, for panoramas
 PREVIEW_MAX_PX = 4096

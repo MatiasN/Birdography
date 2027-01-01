@@ -51,7 +51,7 @@ describe("My places", () => {
     expect(empty).toHaveTextContent("Aveiro, PortugalNo photos");
     expect(empty.querySelector("img")).toBeNull();
     expect(salreu).toHaveTextContent(`Aveiro, Portugal12 photos · ${dayLabel("2026-05-02")}`);
-    expect(salreu.querySelector("img")).toHaveAttribute("src", "/api/photos/42/file?kind=thumbnail");
+    expect(salreu.querySelector("img")).toHaveAttribute("src", "/api/photos/42/file?kind=thumbnail&v=2");
     expect(within(salreu).getByRole("link")).toHaveAttribute("href", "/catalogue/places/2");
     expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument(); // few enough to see at once

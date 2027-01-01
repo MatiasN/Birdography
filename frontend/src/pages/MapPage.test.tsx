@@ -49,7 +49,7 @@ describe("MapPage", () => {
       { padding: [MARKER_PX, MARKER_PX], maxZoom: 12 },
     );
     const photo = screen.getAllByTitle("Open photo")[0];
-    expect(photo.querySelector("span")?.style.backgroundImage).toBe('url("/api/photos/1/file?kind=thumbnail")');
+    expect(photo.querySelector("span")?.style.backgroundImage).toBe('url("/api/photos/1/file?kind=thumbnail&v=2")');
   });
 
   it("joins overlapping markers into one showing how many photos it holds", async () => {
@@ -158,9 +158,9 @@ describe("MapPage", () => {
     const panel = await sheet("3 photos here");
     const thumbnails = within(panel).getAllByRole("button", { name: /^Photo \d of 3$/ });
     expect(thumbnails.map((t) => t.querySelector("img")?.getAttribute("src"))).toEqual([
-      "/api/photos/30/file?kind=thumbnail",
-      "/api/photos/10/file?kind=thumbnail",
-      "/api/photos/20/file?kind=thumbnail",
+      "/api/photos/30/file?kind=thumbnail&v=2",
+      "/api/photos/10/file?kind=thumbnail&v=2",
+      "/api/photos/20/file?kind=thumbnail&v=2",
     ]);
     // Same spot: zooming in would never split them, so the panel doesn't offer it.
     expect(within(panel).queryByRole("button", { name: "Zoom in" })).not.toBeInTheDocument();

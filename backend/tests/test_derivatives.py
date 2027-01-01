@@ -143,7 +143,7 @@ def shrink_thumbnail(photo_id: int) -> str:
 def test_a_small_thumbnail_is_made_again(client):
     photo = upload(client, make_image("JPEG", size=(900, 1600)))
     old = shrink_thumbnail(photo["id"])
-    address = f"/photos/{photo['id']}/file?kind=thumbnail"
+    address = f"/photos/{photo['id']}/file?kind=thumbnail&v=2"
     assert client.get(address).headers["cache-control"] == "private, no-cache"  # so that the new one shows up
     with Session(engine) as db:
         assert backfill_derivatives(db) == 1

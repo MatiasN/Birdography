@@ -504,8 +504,8 @@ def get_file(
 ):
     """Serve a stored file. Preview and thumbnail fall back to the original when absent.
 
-    Browsers keep previews and thumbnails for as long as the session lasts: `Vary` ties their copy to the login, so
-    after a logout, or for another account, they ask again."""
+    Browsers keep previews and thumbnails for up to a year. `Vary` is meant to tie their copy to the login, but Chrome
+    ignores it for cookies, so a file that is made again needs a new address (`THUMBNAIL_VERSION` in api.ts)."""
     photo = _get(db, user, photo_id)
     chain = FILE_KINDS[FILE_KINDS.index(kind) :: -1]  # requested kind, then larger ones down to the original
     file = next((f for k in chain if (f := photo.file(k))), None)
