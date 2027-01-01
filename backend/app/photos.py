@@ -43,6 +43,7 @@ class PhotoOut(BaseModel):
     taken_at_local: datetime | None
     taken_offset_minutes: int | None
     taken_at_manual: bool
+    taken_time_known: bool  # false when only the day is known: `taken_at_local` then says 12:00
     camera: str | None
     camera_make: str | None
     camera_model: str | None
@@ -69,6 +70,8 @@ class PhotoUpdate(BaseModel):
     # A naive value is the camera's local time; an offset-aware value also sets taken_offset_minutes.
     # Explicit null reverts to the EXIF date.
     taken_at_local: datetime | None = None
+    # False with a `taken_at_local` of which only the day counts.
+    taken_time_known: bool = True
     # Where the photo was taken, chosen on a map. Both or neither; explicit nulls revert to the camera's GPS.
     lat: float | None = Field(None, ge=-90, le=90)
     lon: float | None = Field(None, ge=-180, le=180)
@@ -90,6 +93,8 @@ class PhotoUpdate(BaseModel):
             raise ValueError("lat and lon go together")
         if self.place_name is not None and (self.lat is None or "location_id" in self.model_fields_set):
             raise ValueError("place_name goes with lat and lon, and without location_id")
+        if "taken_time_known" in self.model_fields_set and self.taken_at_local is None:
+            raise ValueError("taken_time_known goes with taken_at_local")
         return self
 
 
@@ -167,6 +172,7 @@ class PhotoFilters:
     # The day on the camera's clock (taken_at_local), both days included: what the Catalogue's date filter uses.
     date_from: date | None = None
     date_to: date | None = None
+    dated: bool | None = None  # with a date (true) or without (false)
     located: bool | None = None  # with a position (true) or without (false)
     location_id: int | None = None  # a place, as in /photos/locations
     region: str | None = None  # a region ("PT-11"), a country with all its regions ("PT"), or a continent ("Europe")
@@ -183,6 +189,8 @@ class PhotoFilters:
             query = query.where(Photo.taken_at_local >= datetime.combine(self.date_from, datetime.min.time()))
         if self.date_to:
             query = query.where(Photo.taken_at_local <= datetime.combine(self.date_to, datetime.max.time()))
+        if self.dated is not None:
+            query = query.where(Photo.taken_at_local.is_not(None) if self.dated else Photo.taken_at_local.is_(None))
         if self.located is not None:
             query = query.where(Photo.point.is_not(None) if self.located else Photo.point.is_(None))
         if self.location_id is not None:
@@ -434,17 +442,18 @@ def update_photo(photo_id: int, data: PhotoUpdate, db: DB, user: CurrentUser):
     if "species_ids" in changes:
         photo.species_links = species_links(db, changes["species_ids"] or [])
 
-    position = exif.manual_position(photo)
+    before = position = (photo.lat, photo.lon) if photo.lat is not None else None
     if "lat" in changes:
-        exif.set_point(photo, changes["lat"], changes["lon"], manual=True)
-        if changes["lat"] is None:  # back to the camera's GPS
-            meta = exif.parse(photo.exif or {})
-            exif.set_point(photo, meta["lat"], meta["lon"], manual=False)
-        position = (changes["lat"], changes["lon"]) if changes["lat"] is not None else None
+        by_hand = changes["lat"] is not None
+        spot = changes if by_hand else exif.parse(photo.exif or {})  # else back to the camera's GPS
+        exif.set_point(photo, spot["lat"], spot["lon"], manual=by_hand)
+        position = (spot["lat"], spot["lon"]) if spot["lat"] is not None else None
 
     if "taken_at_local" in changes:
-        _set_taken_at(photo, changes["taken_at_local"], position)
-    elif "lat" in changes and not photo.taken_at_manual:
+        _set_taken_at(photo, changes["taken_at_local"], data.taken_time_known, position)
+    elif "lat" in changes and photo.taken_at_manual:
+        _follow_position(photo, before, position)
+    elif "lat" in changes:
         exif.set_taken(photo, exif.parse(photo.exif or {}, position))  # the offset may follow the position
 
     if "lat" in changes:
@@ -534,16 +543,30 @@ def _is_final(photo: Photo, file: PhotoFile, kind: str) -> bool:
     return kind == "preview" and ftype is not None and ftype.browser_viewable
 
 
-def _set_taken_at(photo: Photo, value: datetime | None, position: exif.Position | None) -> None:
+def _set_taken_at(photo: Photo, value: datetime | None, time_known: bool, position: exif.Position | None) -> None:
     if value is None:
         exif.set_taken(photo, exif.parse(photo.exif or {}, position))
         return
+    if not time_known:
+        value = value.replace(hour=12, minute=0, second=0, microsecond=0)
     if value.tzinfo is not None:
         photo.taken_offset_minutes = int(value.utcoffset().total_seconds() // 60)
         value = value.replace(tzinfo=None)
+    elif (offset := exif.offset_at(photo.exif or {}, value, position)) is not None:
+        photo.taken_offset_minutes = offset
+    photo.taken_time_known = time_known
     photo.taken_at_local = value
     photo.taken_at = exif.instant(value, photo.taken_offset_minutes)
     photo.taken_at_manual = True
+
+
+def _follow_position(photo: Photo, before: exif.Position | None, after: exif.Position | None) -> None:
+    """The time zone of a date set by hand, once the photo has another position. It stays when it isn't the one of the
+    position before: then it was given with the date."""
+    tags, local = photo.exif or {}, photo.taken_at_local
+    if photo.taken_offset_minutes in (None, exif.offset_at(tags, local, before)):
+        photo.taken_offset_minutes = exif.offset_at(tags, local, after)
+        photo.taken_at = exif.instant(local, photo.taken_offset_minutes)
 
 
 def _get(db: Session, user: User, photo_id: int) -> Photo:

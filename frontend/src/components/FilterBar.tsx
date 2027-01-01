@@ -112,7 +112,7 @@ function DateChoices({
   const [from, setFrom] = useState(filters.from ?? "");
   const [to, setTo] = useState(filters.to ?? "");
   const apply = (next: { from: string; to: string }) => {
-    onChange({ ...filters, from: next.from || null, to: next.to || null });
+    onChange({ ...filters, from: next.from || null, to: next.to || null, undated: false });
     close();
   };
   return (
@@ -161,6 +161,17 @@ function DateChoices({
       <Button type="submit" size="sm" className="w-full">
         Apply
       </Button>
+      <div className="-mx-2 border-t px-1 pt-1">
+        <Choice
+          selected={filters.undated}
+          onClick={() => {
+            onChange({ ...filters, from: null, to: null, undated: true });
+            close();
+          }}
+        >
+          Without a date
+        </Choice>
+      </div>
     </form>
   );
 }
@@ -230,8 +241,8 @@ export default function FilterBar({ filters, onChange, cameras, regions, species
             icon={CalendarIcon}
             name="Date"
             label={dateLabel(filters)}
-            active={filters.from !== null || filters.to !== null}
-            onClear={() => set({ from: null, to: null })}
+            active={filters.from !== null || filters.to !== null || filters.undated}
+            onClear={() => set({ from: null, to: null, undated: false })}
           >
             {(close) => <DateChoices filters={filters} onChange={onChange} close={close} />}
           </FilterMenu>

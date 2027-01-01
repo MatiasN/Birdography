@@ -302,6 +302,54 @@ def test_manual_date_is_left_alone_when_the_position_changes(client):
     assert both["taken_offset_minutes"] == -240
 
 
+def patch(client, photo, **changes):
+    response = client.patch(f"/photos/{photo['id']}", json=changes)
+    response.raise_for_status()
+    return response.json()
+
+
+@pytest.mark.exiftool
+def test_a_date_by_hand_gets_the_time_zone_of_the_position(client):
+    photo = upload(client, make_jpeg(lat=38.7, lon=-9.1)).json()  # GPS, and no date
+    assert (photo["taken_at_local"], photo["taken_time_known"]) == (None, True)
+    summer = patch(client, photo, taken_at_local="2009-07-14T08:30:00")
+    assert (summer["taken_offset_minutes"], summer["taken_at"]) == (60, "2009-07-14T07:30:00Z")
+    assert (summer["taken_at_manual"], summer["taken_time_known"]) == (True, True)
+    assert patch(client, photo, taken_at_local="2009-01-14T08:30:00")["taken_offset_minutes"] == 0  # winter
+    gone = patch(client, photo, taken_at_local=None)
+    assert (gone["taken_at"], gone["taken_offset_minutes"], gone["taken_at_manual"]) == (None, None, False)
+
+
+@pytest.mark.exiftool
+def test_the_time_zone_of_a_date_by_hand_follows_a_later_position(client):
+    photo = upload(client).json()
+    assert patch(client, photo, taken_at_local="2009-07-14T08:30:00")["taken_offset_minutes"] is None
+    lisbon = patch(client, photo, lat=38.7, lon=-9.1)
+    assert (lisbon["taken_offset_minutes"], lisbon["taken_at"]) == (60, "2009-07-14T07:30:00Z")
+    assert patch(client, photo, lat=40.7, lon=-74.0)["taken_offset_minutes"] == -240
+    nowhere = patch(client, photo, lat=None, lon=None)
+    assert (nowhere["taken_offset_minutes"], nowhere["taken_at"]) == (None, "2009-07-14T08:30:00Z")
+    assert (nowhere["taken_at_local"], nowhere["taken_at_manual"]) == ("2009-07-14T08:30:00", True)
+
+
+def test_a_day_without_a_time_is_kept_at_noon(client):
+    photo = upload(client).json()
+    day = patch(client, photo, taken_at_local="2009-07-14T00:00:00", taken_time_known=False)
+    assert (day["taken_at_local"], day["taken_time_known"]) == ("2009-07-14T12:00:00", False)
+    for end in ("date_from", "date_to"):
+        assert len(client.get("/photos", params={end: "2009-07-14"}).json()) == 1
+    assert patch(client, photo, lat=38.7, lon=-9.1)["taken_time_known"] is False
+    assert patch(client, photo, taken_at_local="2009-07-14T08:30:00")["taken_time_known"] is True
+    patch(client, photo, taken_at_local="2009-07-14T08:30:00", taken_time_known=False)
+    assert patch(client, photo, taken_at_local=None)["taken_time_known"] is True
+
+
+@pytest.mark.parametrize("body", [{"taken_time_known": False}, {"taken_time_known": False, "taken_at_local": None}])
+def test_an_unknown_time_goes_with_a_date(client, body):
+    photo = upload(client).json()
+    assert client.patch(f"/photos/{photo['id']}", json=body).status_code == 422
+
+
 def test_position_must_be_a_complete_valid_pair(client):
     photo = upload(client).json()
     bodies = ({"lat": 38.7}, {"lon": -9.1}, {"lat": 38.7, "lon": None}, {"lat": 91, "lon": 0}, {"lat": 0, "lon": 181})
