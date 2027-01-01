@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { User } from "@/api";
+import type { Stats, User } from "@/api";
 import type { LayoutContext } from "@/hooks/useLayout";
 import { deferred, makePlace, me, mockApi, type Call, type Routes } from "@/test/api";
 import Profile from "@/pages/Profile";
@@ -28,7 +28,15 @@ async function fill(current: string, fresh: string, repeat = fresh) {
 
 /** The stats of an account without photos, which the page asks for whatever the test is about. */
 const NO_PLACES: Routes = { "GET /locations": { body: [] }, "GET /photos/locations": { body: [] } };
-const NO_STATS: Routes = { "GET /stats": { body: { photos: 0, species: 0, places: 0 } }, ...NO_PLACES };
+const makeStats = (overrides: Partial<Stats> = {}): Stats => ({
+  photos: 0,
+  species: 0,
+  places: 0,
+  undated: { photos: 0, species: 0 },
+  years: [],
+  ...overrides,
+});
+const NO_STATS: Routes = { "GET /stats": { body: makeStats() }, ...NO_PLACES };
 
 const changes = (calls: Call[]) => calls.filter(({ method }) => method !== "GET");
 
@@ -98,7 +106,7 @@ const total = (name: string) => screen.findByRole("link", { name });
 
 describe("Profile stats", () => {
   it("shows the totals, each a link to its list", async () => {
-    mockApi({ ...NO_PLACES, "GET /stats": { body: { photos: 1893, species: 87, places: 41 } } });
+    mockApi({ ...NO_PLACES, "GET /stats": { body: makeStats({ photos: 1893, species: 87, places: 41 }) } });
     renderProfile();
     expect(await total("87 Species")).toHaveAttribute("href", "/species");
     expect(await total(`${(1893).toLocaleString()} Photos`)).toHaveAttribute("href", "/catalogue");
@@ -110,7 +118,7 @@ describe("Profile stats", () => {
     mockApi({ ...NO_PLACES, "GET /stats": stats.promise });
     renderProfile();
     expect(await total("… Species")).toBeInTheDocument();
-    stats.resolve({ body: { photos: 2, species: 1, places: 0 } });
+    stats.resolve({ body: makeStats({ photos: 2, species: 1 }) });
     expect(await total("1 Species")).toBeInTheDocument();
     expect(await total("0 Places")).toBeInTheDocument();
   });
@@ -129,6 +137,50 @@ describe("Profile stats", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your stats");
     expect(screen.queryByRole("heading", { name: "Totals" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change password" })).toBeInTheDocument();
+  });
+});
+
+/** The page with these stats, once their years are there. */
+const showYears = (stats: Partial<Stats>) => {
+  mockApi({ ...NO_PLACES, "GET /stats": { body: makeStats(stats) } });
+  renderProfile();
+  return screen.findByRole("heading", { name: "Year by year" });
+};
+/** How long each year's bar is. */
+const bars = () => [...document.querySelectorAll<HTMLElement>("[data-slot=bar]")].map((bar) => bar.style.width);
+
+describe("Profile years", () => {
+  it("shows each year's new species, all so far and photos, and leads to its photos", async () => {
+    await showYears({
+      photos: 1351,
+      years: [
+        { year: 2026, photos: 1340, new_species: 3 },
+        { year: 2025, photos: 1, new_species: 0 },
+        { year: 2023, photos: 10, new_species: 12 },
+      ],
+    });
+    const rows = screen.getAllByRole("link", { name: /new species/ });
+    expect(rows.map((row) => row.textContent)).toEqual([
+      `2026 3 new species · 15 in all · ${(1340).toLocaleString()} photos`,
+      "2025 0 new species · 12 in all · 1 photo",
+      "2023 12 new species · 12 in all · 10 photos",
+    ]);
+    expect(rows[0]).toHaveAttribute("href", "/catalogue?from=2026-01-01&to=2026-12-31");
+    expect(bars()).toEqual(["25%", "0%", "100%"]);
+    expect(screen.queryByText(/without a date/)).not.toBeInTheDocument();
+  });
+
+  it("has no bars while no photo shows a species", async () => {
+    await showYears({ photos: 2, years: [{ year: 2026, photos: 2, new_species: 0 }] });
+    expect(bars()).toEqual(["0%"]);
+  });
+
+  it.each([
+    [{ photos: 3, species: 1 }, "Not in any year: 3 photos without a date, and 1 species with no dated photo."],
+    [{ photos: 1, species: 0 }, "Not in any year: 1 photo without a date."],
+  ])("says what is in no year", async (undated, text) => {
+    await showYears({ photos: 3, undated });
+    expect(screen.getByText(text)).toBeInTheDocument();
   });
 });
 
