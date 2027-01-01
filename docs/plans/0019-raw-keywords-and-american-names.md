@@ -1,6 +1,6 @@
 # Plan 0019: Keywords of RAW files, and American names
 
-Status: proposed, merging it approves it · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Lightroom keywords of RAW files" · Date: 2026-12-29
+Status: approved, step 1 built · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Lightroom keywords of RAW files" · Date: 2026-12-29
 
 The two gaps plan 0014 left (its §5): a RAW tagged in Lightroom arrives with its species, and "Gray Heron" is a Grey
 Heron.

@@ -1,6 +1,6 @@
 # Plan 0018: Stats on the profile page
 
-Status: proposed, merging it approves it · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking), "Stats on the profile page" · Date: 2026-12-29
+Status: approved, steps 1 and 2 built · Roadmap: [Phase 3](../../ROADMAP.md#phase-3-gap-tracking), "Stats on the profile page" · Date: 2026-12-29
 
 What your photos add up to, in the space left for it on the profile page (plan 0007 §5.1), above the settings.
 
