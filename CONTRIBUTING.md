@@ -435,7 +435,8 @@ UI (English, Portuguese or scientific) on the profile page, saved with `PATCH /a
 
 `app/sources/gbif.py` answers which species are usually found around a place in a month, and how often each was reported
 there in the last ten years ([plan 0016](docs/plans/0016-open-bird-data.md)). `GET /near/likely?lat=&lon=&radius=&month=`
-gives them with the user's photos of each, and how likely each is compared with the most reported one there. It asks [GBIF](https://www.gbif.org)'s
+gives them with the user's photos of each, and how likely each is compared with the most reported one there; `likely` is
+null for all of them when that one has fewer than 20 reports, which is too few to compare. It asks [GBIF](https://www.gbif.org)'s
 public API for the counts in eBird's yearly open dataset; no key is needed.
 
 `app/usual.py` keeps each answer in the `area_species` table, by place (rounded to about a kilometre), radius and month,
@@ -471,7 +472,9 @@ map's (half of Slovenia's municipalities, Vietnam's provinces before 2025). Thei
 
 ## Near me
 
-The tab shows the [usual species](#usual-species). With an eBird key it also has *Seen lately*: the species reported in
+The tab shows the [usual species](#usual-species) within 1 to 50 km, 2 at first. The distances of the slider are `RADII` in
+`frontend/src/lib/near.ts`; the map follows it, and the address and the question wait until it rests (`useSettled`), since
+GBIF refuses several questions at once ([plan 0024](docs/plans/0024-near-me-distance-slider.md)). With an eBird key it also has *Seen lately*: the species reported in
 the last days, and where.
 
 **The key is optional, and yours.** Get a free one at https://ebird.org/api/keygen, put it in `.env` as `EBIRD_API_KEY` and

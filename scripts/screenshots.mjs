@@ -241,9 +241,9 @@ await shots(
   { phone: false },
 );
 
-// Near me: what is usual around Faro in April, from GBIF's yearly data, so the picture changes once a year at most. Which
+// Near me: what is usual around Ludo, near Faro, in April, from GBIF's yearly data, so the picture changes once a year at most. Which
 // species are photographed, and their photos, are the dev account's own.
-await shots("near-me", "/near-me?lat=37.1&lon=-7.95&month=4", async (page, path, phone) => {
+await shots("near-me", "/near-me?lat=37.03&lon=-7.98&month=4", async (page, path, phone) => {
   await page.goto(BASE + path);
   await page.getByRole("region", { name: "Very likely" }).waitFor({ timeout: 30000 });
   await page.locator(".leaflet-tile-loaded").first().waitFor({ timeout: 15000 });

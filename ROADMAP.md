@@ -101,7 +101,7 @@ Make it fast and useful in the field.
 - [ ] Date and camera by hand: set the date of a photo that has none, and the camera of one that has none, and find those photos in the Catalogue, see [plan 0023](docs/plans/0023-date-and-camera-by-hand.md)
 - [ ] API access for other tools: personal access tokens, created and revoked on the profile page, and endpoints to look up a photo by its content hash and read or set its species, so a photo editor can keep its tags in step with Birdography
 - [ ] eBird CSV import/export; the import also fills `ebird_code` and `taxon_order` on species, and brings in your checklist history so locations and target species are filled in
-- [ ] Distance slider in Near me: from 1 to 50 km instead of three choices, and no guess of how likely a species is where there are few reports, see [plan 0024](docs/plans/0024-near-me-distance-slider.md)
+- [x] Distance slider in Near me: from 1 to 50 km instead of three choices, and no guess of how likely a species is where there are few reports, see [plan 0024](docs/plans/0024-near-me-distance-slider.md)
 - [ ] PWA: offline cache, install to home screen
 - [ ] Full-text search across notes, tags, locations and names
 - [ ] Compression and external storage (NAS, S3-compatible)

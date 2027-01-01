@@ -1,6 +1,6 @@
 # Plan 0024: A distance slider in Near me
 
-Status: proposed, merging it approves it · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Distance slider in Near me" · Date: 2027-01-01
+Status: approved, built · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Distance slider in Near me" · Date: 2027-01-01
 
 The distance in Near me becomes a slider from 1 to 50 km, in place of the three buttons 10, 25 and 50 km. It applies to
 *Usual*, *Seen lately* and *Feeling lucky?*, which share it today.
