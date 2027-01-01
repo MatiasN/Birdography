@@ -524,11 +524,11 @@ def get_file(
 
 def _is_final(photo: Photo, file: PhotoFile, kind: str) -> bool:
     """Whether `file` is what a preview or thumbnail address will always serve, and not a stand-in for a file still
-    being made (or made later by `backfill-derivatives`). Originals are downloads, too large to fill a browser with."""
+    being made, or one `backfill-derivatives` will replace. Originals are downloads, too large to keep."""
     if kind == "original":
         return False
     if file.kind == kind:
-        return True
+        return kind != "thumbnail" or not derivatives.is_outdated(photo)
     # A format browsers can show never gets a preview: the original is it.
     ftype = filetypes.TYPES.get(file.format)
     return kind == "preview" and ftype is not None and ftype.browser_viewable

@@ -110,7 +110,7 @@ def test_upload_produces_preview_and_thumbnail(client, sample):
 
     assert files["preview"]["format"] == "jpeg"
     assert (files["preview"]["width"], files["preview"]["height"]) == sample.preview_size
-    assert max(files["thumbnail"]["width"], files["thumbnail"]["height"]) == 400
+    assert min(files["thumbnail"]["width"], files["thumbnail"]["height"]) == 640
 
 
 def test_raw_limit_with_real_files(client, monkeypatch, tmp_path):

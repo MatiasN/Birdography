@@ -96,11 +96,11 @@ def test_thumbnail_is_small_upright_and_stripped(client, tmp_path):
     files = kinds(photo)
     assert set(files) == {"original", "thumbnail"}
     assert (files["original"]["width"], files["original"]["height"]) == (1000, 500)
-    assert (files["thumbnail"]["width"], files["thumbnail"]["height"]) == (200, 400)
+    assert (files["thumbnail"]["width"], files["thumbnail"]["height"]) == (500, 1000)
     served = client.get(f"/photos/{photo['id']}/file", params={"kind": "thumbnail"})
     assert served.headers["content-type"] == "image/jpeg"
     with Image.open(io.BytesIO(served.content)) as image:
-        assert image.size == (200, 400)
+        assert image.size == (500, 1000)
     assert not any(tag.startswith("GPS:") for tag in exif_tags(tmp_path, served.content))
     assert any(tag.startswith("GPS:") for tag in exif_tags(tmp_path, client.get(files["original"]["url"]).content))
 
@@ -112,7 +112,7 @@ def test_non_browser_formats_get_a_jpeg_preview(client, fmt):
     assert set(files) == {"original", "preview", "thumbnail"}
     assert files["preview"]["format"] == "jpeg"
     assert (files["preview"]["width"], files["preview"]["height"]) == (600, 300)
-    assert (files["thumbnail"]["width"], files["thumbnail"]["height"]) == (400, 200)
+    assert (files["thumbnail"]["width"], files["thumbnail"]["height"]) == (600, 300)  # never enlarged
     preview = client.get(f"/photos/{photo['id']}/file")  # default kind
     assert preview.headers["content-type"] == "image/jpeg"
 
