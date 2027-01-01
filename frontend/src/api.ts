@@ -1,3 +1,5 @@
+import { BASE } from "@/base";
+
 export type PhotoFile = {
   kind: "original" | "preview" | "thumbnail";
   url: string;
@@ -203,7 +205,7 @@ function errorMessage(detail: unknown): string | null {
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(`/api${path}`, init);
+  const response = await fetch(`${BASE}api${path}`, init);
   if (!response.ok) {
     if (response.status === 401 && !HANDLE_OWN_401.includes(path)) {
       window.dispatchEvent(new Event(SESSION_EXPIRED));
@@ -237,7 +239,7 @@ export function uploadFile(
 ): Promise<Photo> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/photos");
+    xhr.open("POST", `${BASE}api/photos`);
     xhr.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total);
     });
@@ -301,7 +303,7 @@ const THUMBNAIL_VERSION = 3;
 
 /** Smallest browser-viewable file; the API falls back to larger kinds and finally the original. */
 export const fileUrl = (photoId: number, kind: PhotoFile["kind"] = "thumbnail") =>
-  `/api/photos/${photoId}/file?kind=${kind}${kind === "thumbnail" ? `&v=${THUMBNAIL_VERSION}` : ""}`;
+  `${BASE}api/photos/${photoId}/file?kind=${kind}${kind === "thumbnail" ? `&v=${THUMBNAIL_VERSION}` : ""}`;
 
 /** The date the photo was taken as the camera (or the user) recorded it, without time zone shifts. */
 export const takenDate = (photo: Photo) =>
