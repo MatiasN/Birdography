@@ -105,7 +105,7 @@ describe("Catalogue", () => {
     );
     expect(first).not.toHaveTextContent("No position");
     expect(second).toHaveTextContent("No positionNo species yetNo date · Unknown camera");
-    expect(first.querySelector("img")).toHaveAttribute("src", "/api/photos/1/file?kind=thumbnail");
+    expect(first.querySelector("img")).toHaveAttribute("src", "/api/photos/1/file?kind=thumbnail&v=3");
     expect(screen.queryByText("No photos yet.")).not.toBeInTheDocument();
   });
 

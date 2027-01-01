@@ -286,9 +286,15 @@ export const toggleFavourite = (photo: Photo, species: Species) =>
     method: photo.favourite_of.includes(species.id) ? "DELETE" : "PUT",
   });
 
+/**
+ * Raise this whenever thumbnails are made differently (`THUMBNAIL_PX` in derivatives.py). Browsers keep each address's
+ * picture for a year, through reloads and new logins, so only a new address shows them the new one. The API ignores it.
+ */
+const THUMBNAIL_VERSION = 3;
+
 /** Smallest browser-viewable file; the API falls back to larger kinds and finally the original. */
 export const fileUrl = (photoId: number, kind: PhotoFile["kind"] = "thumbnail") =>
-  `/api/photos/${photoId}/file?kind=${kind}`;
+  `/api/photos/${photoId}/file?kind=${kind}${kind === "thumbnail" ? `&v=${THUMBNAIL_VERSION}` : ""}`;
 
 /** The date the photo was taken as the camera (or the user) recorded it, without time zone shifts. */
 export const takenDate = (photo: Photo) =>

@@ -20,6 +20,7 @@ from app.db import engine
 from app.models import Photo, PhotoFile
 
 # The short side: this fills the widest tile (about 330 px) on a screen with two pixels per point.
+# After a change, raise THUMBNAIL_VERSION in the frontend's api.ts too, or browsers go on showing the ones they kept.
 THUMBNAIL_PX = 640
 # The app's tiles are square or 4:3 and show the middle of a photo, so thumbnails hold no more than that: a tall photo
 # is cropped to a square, a wide one to 4:3. A tile of another shape needs these changed and thumbnails made again.
