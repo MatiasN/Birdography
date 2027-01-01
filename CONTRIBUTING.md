@@ -311,11 +311,22 @@ the restored install has been checked. The dev stack's data is disposable: `scri
 | `region` | a region (`PT-11`), a country with all its regions (`PT`), or a continent (`Europe`), as listed by `GET /photos/regions` |
 
 `GET /photos/summary` answers `{photos, species}` for the filters. `GET /photos/species` lists the species of the
-matching photos in taxonomic order, with how many photos each has, the newest one and the first and last day; a photo
-of two species counts for both. `GET /photos/locations` does the same for places, the latest visited first. `GET /photos/regions` lists where they were taken, with counts. `GET /photos/cameras` lists the user's cameras
+matching photos in taxonomic order, with how many photos each has, its [picture](#favourite-photos) and the first and last day; a photo
+of two species counts for both. `GET /photos/locations` does the same for places, the latest visited first, each with its newest photo. `GET /photos/regions` lists where they were taken, with counts. `GET /photos/cameras` lists the user's cameras
 as `{make, model, photos}`, most used first. Brand and model come from EXIF `Make` and `Model`, with the
 brand written as people know it (`NIKON CORPORATION` → Nikon) and dropped from the model (`NIKON Z 8` → Z 8); the
 list is `BRANDS` in `app/exif.py`.
+
+## Favourite photos
+
+A species' picture is its newest photo, or the one the user chose: `PUT /photos/{id}/favourite/{species_id}` makes the
+photo the favourite, in place of any other (400 if it doesn't show that species), and `DELETE` on the same address goes
+back to the newest. Both answer with the photo, whose `favourite_of` has the ids of the species it is the favourite of.
+
+`photos.taken_by_species` picks the picture for the species list, the checklists and Near me. A favourite counts only
+among the photos asked for: the checklist of Spain never shows one taken in Portugal. The rows of `species_favourites`
+stay while the photo is in the trash or its species is taken off, so undoing that brings the favourite back. Decisions:
+[plan 0021](docs/plans/0021-favourite-photo-of-a-species.md).
 
 ## Regions
 
@@ -413,7 +424,7 @@ python -m app.cli merge-species SOURCE_ID TARGET_ID
 ```
 
 Its photos, in every account, move to the target (a photo that has both keeps the target once), and it goes to the
-trash. Species of the list can't be merged away. `DELETE /species/{id}` follows the same rule, and also refuses a species another account's photos show.
+trash. An account's favourite photo of it becomes the target's, unless there is one already. Species of the list can't be merged away. `DELETE /species/{id}` follows the same rule, and also refuses a species another account's photos show.
 
 `GET /species?q=` searches the three names, ignoring case, accents and hyphens ("garca real" finds Garça-real), and
 ranks species you have photographed first, then names starting with the text, then taxonomic order;

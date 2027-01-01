@@ -29,7 +29,7 @@ class ChecklistSpecies(BaseModel):
     species: SpeciesBrief
     rare: bool  # hardly ever reported there, so not one to count as missing
     photos: int  # how many the user took of it there; 0 is a species still to photograph
-    cover_photo_id: int | None  # the newest one
+    cover_photo_id: int | None  # the favourite if taken there, else the newest one
 
 
 class Checklist(BaseModel):
