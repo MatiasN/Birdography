@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PlaceCount } from "@/api";
+import type { Place, PlaceCount } from "@/api";
 import SpotPicker, { type Spot } from "@/components/SpotPicker";
 import { dayLabel } from "@/lib/filters";
 import { deferred, makePlace, makeRegion, mockApi, type Routes } from "@/test/api";
@@ -28,7 +28,7 @@ async function open(start: Spot | null = null, routes: Routes = {}) {
     "GET /locations": { body: [SALREU.location, NEW.location, EMPTY] },
     ...routes,
   });
-  const onUse = vi.fn<(spot: Spot, name: string | null) => Promise<void>>(() => Promise.resolve());
+  const onUse = vi.fn<(spot: Spot, name: string | null, place: Place | null) => Promise<void>>(() => Promise.resolve());
   const onClose = vi.fn<() => void>();
   render(<SpotPicker title="Where it was taken" start={start} onUse={onUse} onClose={onClose} />);
   if (!routes["GET /photos/locations"]) await screen.findByRole("button", { name: "Your places" });
@@ -62,7 +62,7 @@ describe("SpotPicker", () => {
     expect(pin()).toBe("38.6,-9.5");
     await userEvent.click(screen.getByTestId("map-marker")); // a tap on the pin itself changes nothing
     await userEvent.click(use());
-    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 38.6, lon: -9.5 }, null);
+    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 38.6, lon: -9.5 }, null, null);
     expect(onClose).not.toHaveBeenCalled(); // closing is up to whoever takes the spot
   });
 
@@ -109,7 +109,7 @@ describe("SpotPicker", () => {
     expect(pin()).toBe("37.02,-7.93");
     expect(fakeMap.setView).toHaveBeenLastCalledWith([37.02, -7.93], 14);
     await userEvent.click(use());
-    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 37.02, lon: -7.93 }, null);
+    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 37.02, lon: -7.93 }, null, NEW.location);
   });
 
   it("takes a place tapped on the map, by its name", async () => {
@@ -132,13 +132,13 @@ describe("SpotPicker", () => {
     expect(bar()).toBe("Salreu · 12 photos");
     expect(nameField()).not.toBeInTheDocument();
     await userEvent.click(use());
-    expect(onUse).toHaveBeenLastCalledWith({ lat: 40.738, lon: -8.59375 }, null);
+    expect(onUse).toHaveBeenLastCalledWith({ lat: 40.738, lon: -8.59375 }, null, SALREU.location);
     await waitFor(() => expect(use()).toBeEnabled());
 
     clickMap(38.6, -9.25);
     expect(nameField()).toHaveValue(" Cabo da Roca");
     await userEvent.type(screen.getByRole("textbox", { name: "Name of the place" }), " {Enter}");
-    expect(onUse).toHaveBeenLastCalledWith({ lat: 38.6, lon: -9.25 }, "Cabo da Roca");
+    expect(onUse).toHaveBeenLastCalledWith({ lat: 38.6, lon: -9.25 }, "Cabo da Roca", null);
     expect(onUse).toHaveBeenCalledTimes(2);
   });
 
@@ -148,7 +148,7 @@ describe("SpotPicker", () => {
     await waitFor(() => expect(bar()).toBe("Unnamed place · 12 photos"));
     await userEvent.type(screen.getByRole("textbox", { name: "Name of the place" }), "Ludo");
     await userEvent.click(use());
-    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 37.021, lon: -7.9375 }, "Ludo");
+    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 37.021, lon: -7.9375 }, "Ludo", NEW.location);
     await waitFor(() => expect(use()).toBeEnabled());
 
     clickMap(40.735, -8.64);
@@ -162,13 +162,33 @@ describe("SpotPicker", () => {
     await waitFor(() => expect(bar()).toMatch(/^Bioria/));
   });
 
+  it("leaves out a chosen place that a photo sent meanwhile has started", async () => {
+    mockApi({
+      "GET /photos/locations": { body: [SALREU] },
+      "GET /locations": { body: [SALREU.location] },
+    });
+    const at = { lat: 40.7355, lon: -8.585, region: null };
+    const chosen = [makePlace({ id: -1, name: "Salreu", ...at }), makePlace({ id: -2, name: "Ria", ...at, lat: 40.5 })];
+    render(
+      <SpotPicker
+        title="Where"
+        start={null}
+        chosen={chosen}
+        onUse={() => Promise.resolve()}
+        onClose={() => undefined}
+      />,
+    );
+    expect(await screen.findByRole("button", { name: "Ria" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Salreu" })).toHaveAttribute("data-center", "40.735,-8.585");
+  });
+
   it("asks for no name when the places can't be loaded", async () => {
     const { onUse } = await open(null, { "GET /locations": { status: 500 } });
     clickMap(38.5, -9.25);
     expect(bar()).toBe("38.5000, -9.2500");
     expect(nameField()).not.toBeInTheDocument();
     await userEvent.click(use());
-    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 38.5, lon: -9.25 }, null);
+    expect(onUse).toHaveBeenCalledExactlyOnceWith({ lat: 38.5, lon: -9.25 }, null, null);
   });
 
   it("closes the list of places when the map is tapped", async () => {

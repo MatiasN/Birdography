@@ -23,20 +23,39 @@ type Props = {
   /** Where the pin starts; null for nowhere yet. */
   start: Spot | null;
   /**
-   * Takes the spot, with the name typed for its place or null, and closes the picker once that worked. A failure is
-   * shown here, to try again.
+   * Places already chosen for photos the server doesn't have yet: new ones, with a negative id, and those there that
+   * will get a name. Read once, on opening.
    */
-  onUse: (spot: Spot, name: string | null) => Promise<void>;
+  chosen?: Place[];
+  /**
+   * Takes the spot, with the name typed for its place or null and the place it is in or null, and closes the picker
+   * once that worked. A failure is shown here, to try again.
+   */
+  onUse: (spot: Spot, name: string | null, place: Place | null) => Promise<void>;
   onClose: () => void;
 };
 
 const NO_PLACES: PlaceCount[] = [];
+const NO_CHOSEN: Place[] = [];
 /** emerald-700: fixed, because the tiles stay light in the dark theme. */
 const PLACE = "#047857";
 /** How far around it a place reaches, as on the server (`places.RADIUS_M`): a photo taken there belongs to it. */
 const REACH_KM = 1;
 /** How close the map goes to what was found. */
 const ZOOM: Record<FoundPlace["kind"], number> = { place: 14, region: 9, country: 6 };
+
+/** The places as they will be once the photos of `chosen` are sent. */
+function withChosen(saved: Place[], chosen: Place[]): Place[] {
+  const named = new Map(chosen.filter((place) => place.name !== null).map((place) => [place.id, place.name]));
+  const now = saved.map((place) => ({ ...place, name: place.name ?? named.get(place.id) ?? null }));
+  return [...now, ...unsaved(chosen, saved).map((place) => ({ ...place, name: named.get(place.id) ?? null }))];
+}
+
+/** The new places among `chosen`, each once, without those that a photo sent meanwhile has already started. */
+function unsaved(chosen: Place[], saved: Place[]): Place[] {
+  const fresh = new Map(chosen.filter((place) => place.id < 0).map((place) => [place.id, place]));
+  return [...fresh.values()].filter((place) => !placeAt(place, saved));
+}
 
 /** Moves the map around it whenever it is given another view. */
 function MoveTo({ view }: { view: View | null }) {
@@ -60,10 +79,12 @@ function placeAt(spot: Spot, places: Place[]): Place | null {
  * A map over the whole screen to say where something is (plan 0020): tap it, drag the pin, or take one of the places
  * there already. A place without a name can be given one (plan 0022). It knows nothing of what the spot is for.
  */
-export default function SpotPicker({ title, start, onUse, onClose }: Props) {
+export default function SpotPicker({ title, start, chosen = NO_CHOSEN, onUse, onClose }: Props) {
+  const [pending] = useState(chosen);
   const places = useAnswer<PlaceCount[]>("/photos/locations")?.data ?? NO_PLACES;
   /** Every place, those without photos too: what tells whether the pin is somewhere new. Null until it is known. */
-  const known = useAnswer<Place[]>("/locations")?.data ?? null;
+  const saved = useAnswer<Place[]>("/locations")?.data ?? null;
+  const known = useMemo(() => saved && withChosen(saved, pending), [saved, pending]);
   /** Where the user put the pin. */
   const [picked, setPicked] = useState<Spot | null>(null);
   const [name, setName] = useState("");
@@ -75,11 +96,12 @@ export default function SpotPicker({ title, start, onUse, onClose }: Props) {
   const photosHere = here && places.find(({ location }) => location.id === here.id)?.photos;
   const nameless = picked !== null && known !== null && !here?.name;
 
-  // With no spot yet, the map opens where the user was last: the first place in the list.
+  // With no spot yet, the map opens at the place chosen last, else where the user was last: the first in the list.
   const last = useMemo(() => {
-    const [latest] = places;
-    return latest ? { lat: latest.location.lat, lon: latest.location.lon, zoom: 11 } : null;
-  }, [places]);
+    const latest = pending.at(-1) ?? places[0]?.location;
+    return latest ? { lat: latest.lat, lon: latest.lon, zoom: 11 } : null;
+  }, [places, pending]);
+  const markers = [...places.map(({ location }) => location), ...(known ?? []).filter((place) => place.id < 0)];
 
   function put(spot: Spot) {
     setPicked(spot);
@@ -110,7 +132,7 @@ export default function SpotPicker({ title, start, onUse, onClose }: Props) {
             <InvalidateOnResize />
             <MoveTo view={found ?? (pin ? null : last)} />
             <ClickToPick onPick={put} />
-            {places.map(({ location }) => (
+            {markers.map((location) => (
               <CircleMarker
                 key={location.id}
                 center={[location.lat, location.lon]}
@@ -131,7 +153,7 @@ export default function SpotPicker({ title, start, onUse, onClose }: Props) {
             picked
               ? (event) => {
                   event.preventDefault();
-                  void run(() => onUse(picked, (nameless && name.trim()) || null), "Could not save the position");
+                  void run(() => onUse(picked, (nameless && name.trim()) || null, here), "Could not save the position");
                 }
               : undefined
           }

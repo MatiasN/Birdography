@@ -106,6 +106,9 @@ def upload(
     user: CurrentUser,
     species_ids: Annotated[list[int] | None, Form()] = None,
     companion: Annotated[UploadFile | None, File()] = None,
+    lat: Annotated[float | None, Form(ge=-90, le=90)] = None,
+    lon: Annotated[float | None, Form(ge=-180, le=180)] = None,
+    place_name: Annotated[PlaceName | None, Form()] = None,
 ):
     """Store one photo, with its species if given, else those named by the keywords in the file. The type comes from
     the content; the client's file name is only kept for display. Unknown species are refused before anything is
@@ -114,7 +117,14 @@ def upload(
     `companion` is the camera's JPEG of a RAW+JPEG pair: it becomes the photo's preview, with its metadata
     dropped. The Upload tab checks that the two are the same shot before sending them and lets the user choose;
     the server checks again and only logs a mismatch, storing the pair as sent.
+
+    `lat` and `lon`, both or neither, are where the user says it was taken, instead of the camera's GPS;
+    `place_name` names the place there, as in `PATCH /photos/{id}`.
     """
+    if (lat is None) != (lon is None):
+        raise HTTPException(422, "lat and lon go together")
+    if place_name is not None and lat is None:
+        raise HTTPException(422, "place_name goes with lat and lon")
     links = species_links(db, species_ids or [])
     try:
         stored = ingest(
@@ -125,6 +135,8 @@ def upload(
             links,
             companion=companion.file if companion else None,
             companion_name=companion.filename if companion else None,
+            position=None if lat is None else (lat, lon),
+            place_name=place_name,
         )
     except Rejected as err:
         if err.photo_id is not None:
@@ -438,11 +450,7 @@ def update_photo(photo_id: int, data: PhotoUpdate, db: DB, user: CurrentUser):
     if "lat" in changes:
         db.flush()
         db.refresh(photo, ["lat", "lon"])
-        if data.place_name is not None:
-            photo.location_manual = False  # naming the place at this spot says the photo belongs there
-        places.assign(db, photo, photo.lat, photo.lon)
-        if data.place_name is not None and photo.location.name is None:
-            photo.location.name = data.place_name
+        places.assign(db, photo, photo.lat, photo.lon, data.place_name)
 
     db.commit()
     db.refresh(photo)

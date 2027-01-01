@@ -5,11 +5,14 @@ import { SESSION_EXPIRED } from "@/api";
 import UploadsProvider from "@/components/UploadsProvider";
 import { useUploads } from "@/hooks/useUploads";
 import Upload from "@/pages/Upload";
-import { health, makePhoto, makeSpecies, mockApi, type Call, type Routes } from "@/test/api";
+import { health, makePhoto, makePlace, makeSpecies, mockApi, type Call, type Routes } from "@/test/api";
+import { clickMap, fakeMap } from "@/test/leaflet";
 import { renderAt } from "@/test/router";
 import { stubXhr, type FakeXhr } from "@/test/xhr";
 import { cameraJpeg } from "@/test/exif";
 import { readFileSync } from "node:fs";
+
+vi.mock("react-leaflet", () => import("@/test/leaflet"));
 
 const MB = 1024 * 1024;
 const HERON = makeSpecies({ id: 1 });
@@ -65,6 +68,19 @@ async function pickSpecies(field: HTMLElement, text: string, option: RegExp) {
   mockApiAdd({ [`GET /species?q=${text}&limit=8`]: { body: [HERON, EGRET] } });
   await userEvent.type(field, text);
   await userEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+const SALREU = makePlace({ id: 1, name: "Salreu", lat: 40.735, lon: -8.585 });
+const PLACES: Routes = { "GET /photos/locations": { body: [] }, "GET /locations": { body: [SALREU] } };
+/** Taps the open map there, types a name when one is given, and uses the spot. */
+async function useSpot(lat: number, lon: number, typed?: string) {
+  const map = within(await screen.findByRole("dialog"));
+  clickMap(lat, lon);
+  if (typed) await userEvent.type(await screen.findByRole("textbox", { name: "Name of the place" }), typed);
+  // The places have loaded once the bar says which one it is.
+  await waitFor(() => expect(map.getByText(/^(New place|Salreu)$/)).toBeInTheDocument());
+  await userEvent.click(button("Use this spot"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 }
 
 /** The routes of the current test, so a helper can add to them. */
@@ -505,6 +521,138 @@ describe("Upload species", () => {
     expect(screen.queryByRole("list", { name: "Species for every photo in this batch" })).not.toBeInTheDocument();
     expect(within(row("d.jpg")).queryByText("Grey Heron")).not.toBeInTheDocument();
     expect(within(row("c.jpg")).getByText("Grey Heron")).toBeInTheDocument();
+  });
+
+  it("sends the batch's place with every photo still to confirm, and with files added later", async () => {
+    fakeMap.reset();
+    const { sent } = await start(PLACES);
+    choose(file("a.jpg"), file("b.jpg"));
+    await userEvent.click(button("Confirm a.jpg")); // sent without a place
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].spot).toEqual({ lat: null, lon: null, name: null });
+
+    await userEvent.click(button("Choose a place for the batch"));
+    expect(screen.getByRole("dialog", { name: "Where they were taken" })).toBeInTheDocument();
+    await useSpot(38.5, -9.25, "Cabo da Roca");
+    expect(button("Change the place of the batch: Cabo da Roca")).toBeInTheDocument();
+    expect(button("Change the place of b.jpg: Cabo da Roca")).toBeInTheDocument();
+    expect(row("a.jpg")).not.toHaveTextContent("Cabo da Roca"); // already on its way
+
+    choose(file("c.jpg"), file("d.jpg"));
+    await userEvent.click(button("Remove the place of d.jpg")); // left off this one
+    await userEvent.click(button("Confirm c.jpg"));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1].spot).toEqual({ lat: "38.5", lon: "-9.25", name: "Cabo da Roca" });
+    // Confirmed: shown, but no longer to change here.
+    expect(row("c.jpg")).toHaveTextContent("Cabo da Roca");
+    expect(within(row("c.jpg")).queryByRole("button", { name: /place/ })).not.toBeInTheDocument();
+
+    await userEvent.click(button("Remove the place of the batch"));
+    expect(button("Choose a place for the batch")).toBeInTheDocument();
+    expect(button("Choose a place for b.jpg")).toBeInTheDocument();
+  });
+
+  it("gives one photo a place of its own, which the batch's doesn't replace", async () => {
+    const { sent } = await start(PLACES);
+    choose(file("a.jpg"), file("b.jpg"));
+    await userEvent.click(button("Choose a place for a.jpg"));
+    expect(screen.getByRole("dialog", { name: "Where it was taken" })).toBeInTheDocument();
+    await useSpot(40.7355, -8.59375); // within Salreu
+    expect(button("Change the place of a.jpg: Salreu")).toHaveFocus();
+    expect(button("Choose a place for b.jpg")).toBeInTheDocument();
+
+    await userEvent.click(button("Choose a place for the batch"));
+    await useSpot(38.5, -9.25);
+    expect(button("Change the place of a.jpg: Salreu")).toBeInTheDocument();
+    expect(button("Change the place of b.jpg: 38.5000, -9.2500")).toBeInTheDocument();
+    await userEvent.click(button("Remove the place of the batch"));
+    expect(button("Change the place of a.jpg: Salreu")).toBeInTheDocument();
+
+    confirmAll();
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent.map((xhr) => xhr.spot)).toEqual([
+      { lat: "40.7355", lon: "-8.59375", name: "Salreu" }, // it has that name already: the server leaves it
+      { lat: null, lon: null, name: null },
+    ]);
+    // Refused for a passing reason: the place can still change before it is sent again.
+    await answer(sent[0], 503, { detail: "Busy" });
+    await userEvent.click(button("Remove the place of a.jpg"));
+    await userEvent.click(button("Retry"));
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent[2].spot.lat).toBeNull();
+  });
+
+  it("offers a place just chosen for the next photos, before the server knows it", async () => {
+    const ludo = makePlace({ id: 2, name: null, lat: 37.02, lon: -7.93 });
+    const { sent } = await start({ ...PLACES, "GET /locations": { body: [SALREU, ludo] } });
+    choose(file("a.jpg"), file("b.jpg"), file("c.jpg"), file("d.jpg"));
+    await userEvent.click(button("Choose a place for a.jpg"));
+    await useSpot(38.5, -9.25); // new, without a name
+    expect(button("Change the place of a.jpg: 38.5000, -9.2500")).toBeInTheDocument();
+
+    fakeMap.reset();
+    await userEvent.click(button("Choose a place for b.jpg"));
+    await waitFor(() => expect(fakeMap.setView).toHaveBeenLastCalledWith([38.5, -9.25], 11));
+    clickMap(38.501, -9.25); // the same place, given its name now
+    await userEvent.type(await screen.findByRole("textbox", { name: "Name of the place" }), "Cabo da Roca");
+    expect(within(screen.getByRole("dialog")).getAllByText("Unnamed place")).not.toHaveLength(0);
+    await userEvent.click(button("Use this spot"));
+    await userEvent.click(await screen.findByRole("button", { name: "Choose a place for c.jpg" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Cabo da Roca" })); // its marker
+    expect(screen.queryByRole("textbox", { name: "Name of the place" })).not.toBeInTheDocument();
+    await userEvent.click(button("Use this spot"));
+    expect(await screen.findByRole("button", { name: "Change the place of c.jpg: Cabo da Roca" })).toBeInTheDocument();
+
+    // One that is on the server without a name keeps the name typed for it too.
+    await userEvent.click(button("Choose a place for d.jpg"));
+    await screen.findByRole("dialog");
+    clickMap(37.02, -7.9375);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Name of the place" }), "Ludo");
+    await userEvent.click(button("Use this spot"));
+    await userEvent.click(await screen.findByRole("button", { name: "Choose a place for the batch" }));
+    await screen.findByRole("dialog");
+    clickMap(37.02, -7.9296875);
+    expect(await within(screen.getByRole("dialog")).findByText("Ludo")).toBeInTheDocument();
+    await userEvent.click(button("Use this spot"));
+    expect(await screen.findByRole("button", { name: "Change the place of the batch: Ludo" })).toBeInTheDocument();
+
+    await userEvent.click(button("Confirm c.jpg"));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].spot).toEqual({ lat: "38.5", lon: "-9.25", name: "Cabo da Roca" });
+    await userEvent.click(button("Confirm a.jpg"));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1].spot).toEqual({ lat: "38.5", lon: "-9.25", name: null });
+  });
+
+  it("gives the ticked photos one place, starting the map at the one they share", async () => {
+    const { router } = await start(PLACES);
+    choose(file("a.jpg"), file("b.jpg"), file("c.jpg"));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select a.jpg" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select b.jpg" }));
+    await userEvent.click(button("Choose a place for 2 photos"));
+    expect(screen.queryByTestId("map-marker")).not.toBeInTheDocument();
+    await useSpot(38.5, -9.25, "Cabo da Roca");
+    expect(button("Change the place of a.jpg: Cabo da Roca")).toBeInTheDocument();
+    expect(button("Change the place of b.jpg: Cabo da Roca")).toBeInTheDocument();
+    expect(button("Choose a place for c.jpg")).toBeInTheDocument();
+
+    await userEvent.click(button("Choose a place for 2 photos")); // still ticked
+    expect(await screen.findByTestId("map-marker")).toHaveAttribute("data-position", "38.5,-9.25");
+    await userEvent.click(button("Cancel"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select c.jpg" }));
+    await userEvent.click(button("Choose a place for 3 photos")); // not all in one place
+    await screen.findByRole("dialog");
+    expect(screen.queryByTestId("map-marker")).not.toBeInTheDocument();
+    await userEvent.click(button("Cancel"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    // The browser's Forward opens the map again, by then for photos that are gone.
+    await userEvent.click(button("Remove"));
+    await act(() => router.navigate(1));
+    await useSpot(38.5, -9.25);
+    expect(screen.queryByRole("list", { name: "To confirm" })).not.toBeInTheDocument();
   });
 
   it("changes one file's species before it is sent", async () => {

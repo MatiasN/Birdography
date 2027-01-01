@@ -16,10 +16,12 @@ import {
 import {
   confirmable,
   CONCURRENT_UPLOADS,
+  placeable,
   unfinished,
   UploadsContext,
   type UploadItem,
   type Uploads,
+  type UploadSpot,
 } from "@/hooks/useUploads";
 import { checkPair } from "@/lib/exif";
 
@@ -61,6 +63,7 @@ const withSpecies = (list: Species[], species: Species) =>
 export default function UploadsProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [batch, setBatch] = useState<Species[]>([]);
+  const [batchSpot, changeBatchSpot] = useState<UploadSpot | null>(null);
   const [limits, setLimits] = useState<Health["limits"] | null>(null);
   const nextKey = useRef(1);
   const started = useRef(new Set<number>());
@@ -82,6 +85,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
         item.file,
         item.companion,
         item.species.map((s) => s.id),
+        item.spot && { lat: item.spot.lat, lon: item.spot.lon, name: item.spot.place.name },
         (progress) => update(item.key, { progress }),
       ).then(
         (photo) => update(item.key, { status: "done", progress: 1, photo, species: photo.species }),
@@ -118,6 +122,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
         companion,
         preview: preview(companion ?? file), // a pair's JPEG stands in for the RAW, which the browser can't show
         species: batch,
+        spot: batchSpot,
         status: problems.some(Boolean) ? "failed" : "draft",
         selected: false,
         progress: 0,
@@ -130,7 +135,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
         speciesProblem: null,
       };
     },
-    [batch, sizeCheck],
+    [batch, batchSpot, sizeCheck],
   );
 
   /** Compare a pair's files and record the outcome, unless the pair was separated or changed meanwhile. */
@@ -263,6 +268,20 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const setBatchSpot = useCallback<Uploads["setBatchSpot"]>(
+    (spot) => {
+      changeBatchSpot(spot);
+      // The batch's own is told from one chosen for a photo by being the same object.
+      const follows = (item: UploadItem) => item.status === "draft" && (item.spot === null || item.spot === batchSpot);
+      setItems((list) => list.map((item) => (follows(item) ? { ...item, spot } : item)));
+    },
+    [batchSpot],
+  );
+
+  const setSpot = useCallback<Uploads["setSpot"]>((keys, spot) => {
+    setItems((list) => list.map((item) => (keys.includes(item.key) && placeable(item) ? { ...item, spot } : item)));
+  }, []);
+
   const setSpecies = useCallback<Uploads["setSpecies"]>(
     (item, species) => {
       const { key } = item;
@@ -291,6 +310,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
     () => ({
       items,
       batch,
+      batchSpot,
       limits,
       add,
       select,
@@ -299,6 +319,8 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
       addBatchSpecies,
       removeBatchSpecies,
       setSpecies,
+      setBatchSpot,
+      setSpot,
       retry,
       unpair,
       keepPair,
@@ -307,6 +329,7 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
     [
       items,
       batch,
+      batchSpot,
       limits,
       add,
       select,
@@ -315,6 +338,8 @@ export default function UploadsProvider({ children }: { children: ReactNode }) {
       addBatchSpecies,
       removeBatchSpecies,
       setSpecies,
+      setBatchSpot,
+      setSpot,
       retry,
       unpair,
       keepPair,
