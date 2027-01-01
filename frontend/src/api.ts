@@ -116,7 +116,11 @@ export const plural = (count: number, one: string, many = `${one}s`) => `${count
 export type Summary = { photos: number; species: number };
 
 /** What all the user's photos add up to, from /stats; `places` are those with photos. */
-export type Stats = Summary & { places: number };
+export type Stats = Summary & {
+  places: number;
+  undated: Summary; // in no year: photos without a date, and species with no dated photo
+  years: { year: number; photos: number; new_species: number }[]; // those with photos, newest first
+};
 
 export type User = { id: number; email: string; species_name_language: NameLanguage; expires_at: string };
 
