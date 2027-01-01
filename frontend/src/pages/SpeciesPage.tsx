@@ -94,7 +94,7 @@ function SpeciesPhotos({ species }: { species: SpeciesRecord }) {
             Photos you tag with this species show up here.
           </EmptyState>
         )}
-        <PhotoGrid list={list} />
+        <PhotoGrid list={list} speciesId={species.id} />
       </div>
       <PhotoPanel list={list} onChange={load} />
     </div>

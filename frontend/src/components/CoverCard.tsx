@@ -5,7 +5,7 @@ import { fileUrl } from "@/api";
 /** Cards per row, for the pages and views made of them. */
 export const CARD_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6";
 
-/** A species or a place as a card: its newest photo above what `children` says, all of it a link to its page. */
+/** A species or a place as a card: its picture above what `children` says, all of it a link to its page. */
 export default function CoverCard({ to, photoId, children }: { to: string; photoId: number; children: ReactNode }) {
   return (
     <Link

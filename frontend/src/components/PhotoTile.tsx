@@ -1,12 +1,18 @@
-import { MapPinOffIcon } from "lucide-react";
+import { MapPinOffIcon, StarIcon } from "lucide-react";
 import { cn } from "cn";
 import { fileUrl, takenDate, type Photo } from "@/api";
 import { useSpeciesNames } from "@/hooks/useSpeciesNames";
 
-type Props = { photo: Photo; selected: boolean; onOpen: () => void };
+type Props = {
+  photo: Photo;
+  selected: boolean;
+  /** Marked as the favourite of the species whose photos these are. */
+  favourite: boolean;
+  onOpen: () => void;
+};
 
 /** A photo in a grid: its picture, first species, date and camera, and a hint when it has no position. */
-export default function PhotoTile({ photo, selected, onOpen }: Props) {
+export default function PhotoTile({ photo, selected, favourite, onOpen }: Props) {
   const { name } = useSpeciesNames();
   const [first] = photo.species;
   const more = photo.species.length - 1;
@@ -26,6 +32,12 @@ export default function PhotoTile({ photo, selected, onOpen }: Props) {
           <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-background/90 px-1.5 py-0.5 text-xs font-medium text-warning shadow-xs">
             <MapPinOffIcon className="size-3" aria-hidden="true" />
             No position
+          </span>
+        )}
+        {favourite && (
+          <span className="absolute top-2 right-2 rounded-md bg-background/90 p-1 text-primary shadow-xs">
+            <StarIcon className="size-3.5 fill-current" aria-hidden="true" />
+            <span className="sr-only">Favourite</span>
           </span>
         )}
       </span>

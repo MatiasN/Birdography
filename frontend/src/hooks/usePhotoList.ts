@@ -8,6 +8,13 @@ export const PAGE = 60;
 /** What the list request gave for one `query`; a newer query makes it stale until its own answer. */
 type Result = { query: string; photos: Photo[]; more: boolean; error: string | null };
 
+/** `photo` after a change to `fresh`: that one itself, or another, which loses the favourites `fresh` has taken over. */
+function afterChange(photo: Photo, fresh: Photo): Photo {
+  if (photo.id === fresh.id) return fresh;
+  const kept = photo.favourite_of.filter((id) => !fresh.favourite_of.includes(id));
+  return kept.length === photo.favourite_of.length ? photo : { ...photo, favourite_of: kept };
+}
+
 const pagePath = (query: string, offset: number) =>
   `/photos${query === "" ? "?" : `${query}&`}limit=${PAGE}&offset=${offset}`;
 
@@ -62,8 +69,8 @@ export function usePhotoList(query: string) {
 
   /** Show a photo as it is now, after a change to it. */
   const replace = useCallback((fresh: Photo) => {
-    setResult((shown) => shown && { ...shown, photos: shown.photos.map((p) => (p.id === fresh.id ? fresh : p)) });
-    setFetched((photo) => (photo?.id === fresh.id ? fresh : photo));
+    setResult((shown) => shown && { ...shown, photos: shown.photos.map((p) => afterChange(p, fresh)) });
+    setFetched((photo) => photo && afterChange(photo, fresh));
   }, []);
 
   // The open photo comes from the URL (?photo=). One that isn't in the loaded page (an older photo, a link) is

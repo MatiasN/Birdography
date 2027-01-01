@@ -220,6 +220,7 @@ describe("PhotoDetail", () => {
 });
 
 const section = () => screen.getByRole("heading", { name: "Species" }).parentElement!;
+const star = (name: string) => screen.getByRole("button", { name: `Use as the picture of ${name}` });
 
 describe("PhotoDetail's species", () => {
   const heron = makeSpecies({ id: 1 });
@@ -263,6 +264,45 @@ describe("PhotoDetail's species", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(saved));
     expect(calls.at(-1)?.body).toEqual({ species_ids: [1, 2] });
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("has a star for each, filled for those it is the favourite of", () => {
+    renderDetail(makePhoto({ species: [heron, egret], favourite_of: [2] }));
+    expect(star("Grey Heron")).toHaveAttribute("aria-pressed", "false");
+    expect(star("Little Egret")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it.each([
+    ["makes it the picture of a species", "PUT", [], [1]],
+    ["goes back to the newest when pressed again", "DELETE", [1], []],
+  ])("%s", async (_, method, before, after) => {
+    const saved = makePhoto({ species: [heron], favourite_of: after });
+    const calls = mockApi({ [`${method} /photos/1/favourite/1`]: { body: saved } });
+    const { onChange } = renderDetail(makePhoto({ species: [heron], favourite_of: before }));
+    await userEvent.click(star("Grey Heron"));
+    await waitFor(() => expect(onChange).toHaveBeenCalledExactlyOnceWith(saved));
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      "the API's message",
+      { status: 400, body: { detail: "The photo doesn't show that species" } },
+      "The photo doesn't show that species",
+    ],
+    [
+      "a plain one on a network error",
+      () => {
+        throw new TypeError("offline");
+      },
+      "Could not save the favourite",
+    ],
+  ])("shows %s when starring fails", async (_, reply, message) => {
+    mockApi({ "PUT /photos/1/favourite/1": reply });
+    const { onChange } = renderDetail(makePhoto({ species: [heron] }));
+    await userEvent.click(star("Grey Heron"));
+    expect(await within(section()).findByText(message)).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("hides the picker with Done", async () => {

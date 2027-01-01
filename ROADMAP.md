@@ -95,7 +95,7 @@ Make it fast and useful in the field.
 - [x] Name a place when you pick it: the full-screen map asks for a name, optional, when the spot is somewhere new or not named yet, see [plan 0022](docs/plans/0022-naming-and-managing-places.md)
 - [x] Choose the place while uploading: the same map in the Upload tab, for every photo still to confirm, for the ticked ones or for one, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md)
 - [ ] Towns in the map's search, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md) §5
-- [ ] Your favourite photo of a species: the one its thumbnail shows, instead of the newest, see [plan 0021](docs/plans/0021-favourite-photo-of-a-species.md)
+- [x] Your favourite photo of a species: the one its thumbnail shows, instead of the newest, see [plan 0021](docs/plans/0021-favourite-photo-of-a-species.md)
 - [x] My places: a page opened from the profile with every place, those without a name first, to name and rename them, see [plan 0022](docs/plans/0022-naming-and-managing-places.md)
 - [ ] Lightroom keywords of RAW files: upload the `.xmp` file beside a RAW with it, paired by name, and read its keywords the same way; American English names too, so "Gray Heron" matches, see [plan 0019](docs/plans/0019-raw-keywords-and-american-names.md)
 - [ ] API access for other tools: personal access tokens, created and revoked on the profile page, and endpoints to look up a photo by its content hash and read or set its species, so a photo editor can keep its tags in step with Birdography

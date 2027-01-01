@@ -4,8 +4,14 @@ import PhotoTile from "@/components/PhotoTile";
 import { Button } from "@/components/ui/button";
 import type { PhotoList } from "@/hooks/usePhotoList";
 
+type Props = {
+  list: PhotoList;
+  /** The species all of them show, on its own page: its favourite gets a mark. */
+  speciesId?: number;
+};
+
 /** The photos of a list as tiles, loading the next page when the end scrolls into view. */
-export default function PhotoGrid({ list }: { list: PhotoList }) {
+export default function PhotoGrid({ list, speciesId }: Props) {
   const { photos, selected, open, more, loadingMore, loadMore } = list;
 
   // Load the next page when the "Load more" button scrolls into view; the button also works on its own.
@@ -31,7 +37,13 @@ export default function PhotoGrid({ list }: { list: PhotoList }) {
         )}
       >
         {photos.map((photo) => (
-          <PhotoTile key={photo.id} photo={photo} selected={photo.id === selected?.id} onOpen={() => open(photo.id)} />
+          <PhotoTile
+            key={photo.id}
+            photo={photo}
+            selected={photo.id === selected?.id}
+            favourite={speciesId !== undefined && photo.favourite_of.includes(speciesId)}
+            onOpen={() => open(photo.id)}
+          />
         ))}
       </div>
 

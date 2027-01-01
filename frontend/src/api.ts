@@ -75,6 +75,8 @@ export type Photo = {
   /** Worked out from the position; null without one, and out at sea. */
   region: Region | null;
   species: Species[];
+  /** The ids of those in `species` that this photo is the user's favourite of: their picture (plan 0021). */
+  favourite_of: number[];
   /** Saved into the file by an editor such as Lightroom, without those that name one of `species`. */
   keywords: string[];
   location_id: number | null;
@@ -97,7 +99,7 @@ export type RegionCount = { region: Region; photos: number };
 export const regionName = (region: Region) =>
   region.code === region.country_code ? region.country : `${region.name}, ${region.country}`;
 
-/** A species the user has photographed, from /photos/species: how often, its newest photo, and when. */
+/** A species the user has photographed, from /photos/species: how often, its picture (the favourite, else the newest), and when. */
 export type SpeciesCount = {
   species: Species;
   photos: number;
