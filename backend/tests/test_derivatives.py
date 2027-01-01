@@ -4,7 +4,7 @@ import io
 import logging
 
 import pytest
-from PIL import Image, JpegImagePlugin
+from PIL import Image, ImageCms, JpegImagePlugin
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -117,32 +117,35 @@ def test_raw_preview_extraction_error_is_logged(monkeypatch, caplog):
 @pytest.mark.parametrize(
     ("original", "thumbnail"),
     [
-        ((3000, 2000), (960, 640)),
-        ((1519, 2701), (640, 1138)),  # upright: as wide as the others are high
-        ((9000, 1000), (1920, 213)),  # a panorama: its long side decides
-        ((500, 300), (500, 300)),  # never enlarged
-        ((20_000, 1), (1920, 1)),
+        ((3000, 2000), (853, 640)),  # cropped to 4:3
+        ((4000, 3000), (853, 640)),
+        ((1200, 1000), (768, 640)),  # between square and 4:3: whole
+        ((1519, 2701), (640, 640)),  # upright: cropped to a square
+        ((9000, 1000), (853, 640)),  # a panorama
+        ((500, 300), (400, 300)),  # never enlarged
+        ((20_000, 1), (1, 1)),
     ],
 )
 def test_thumbnails_fill_a_tile(original, thumbnail):
     assert derivatives.thumbnail_size(*original) == thumbnail
 
 
-def shrink_thumbnail(photo_id: int) -> str:
-    """As they were until 2027: 400 px on the long side. Returns the name of its file."""
+def age_thumbnail(photo_id: int) -> str:
+    """As they were until January 2027: a JPEG of the whole photo. Returns the name of its file."""
     small = storage.save(io.BytesIO(make_image("JPEG", size=(225, 400))), ".jpg")
     with Session(engine) as db:
         thumbnail = db.get(Photo, photo_id).file("thumbnail")
         storage.remove(thumbnail.path)
         thumbnail.path, thumbnail.size_bytes, thumbnail.sha256 = small.name, small.size, small.sha256
         thumbnail.width, thumbnail.height = 225, 400
+        thumbnail.format, thumbnail.mime_type = "jpeg", "image/jpeg"
         db.commit()
     return small.name
 
 
-def test_a_small_thumbnail_is_made_again(client):
+def test_an_old_thumbnail_is_made_again(client):
     photo = upload(client, make_image("JPEG", size=(900, 1600)))
-    old = shrink_thumbnail(photo["id"])
+    old = age_thumbnail(photo["id"])
     address = f"/photos/{photo['id']}/file?kind=thumbnail"
     assert client.get(address).headers["cache-control"] == "private, no-cache"  # so that the new one shows up
     with Session(engine) as db:
@@ -150,28 +153,59 @@ def test_a_small_thumbnail_is_made_again(client):
         assert backfill_derivatives(db) == 0
     served = client.get(address)
     assert "immutable" in served.headers["cache-control"]
+    assert served.headers["content-type"] == "image/webp"
     with Image.open(io.BytesIO(served.content)) as image:
-        assert image.size == (640, 1138)
+        assert (image.format, image.size) == ("WEBP", (640, 640))
     (thumbnail,) = (f for f in client.get(f"/photos/{photo['id']}").json()["files"] if f["kind"] == "thumbnail")
-    assert (thumbnail["width"], thumbnail["height"], thumbnail["size_bytes"]) == (640, 1138, len(served.content))
+    assert (thumbnail["width"], thumbnail["height"], thumbnail["size_bytes"]) == (640, 640, len(served.content))
+    assert thumbnail["format"] == "webp"
     assert old not in stored() and len(stored()) == 2
 
 
-def test_a_small_thumbnail_stays_when_its_photo_cannot_be_read(client):
+def test_an_old_thumbnail_stays_when_its_photo_cannot_be_read(client):
     photo = upload(client, make_image("JPEG", size=(900, 1600)))
-    old = shrink_thumbnail(photo["id"])
+    old = age_thumbnail(photo["id"])
     with Session(engine) as db:
         storage.remove(db.get(Photo, photo["id"]).file("original").path)
         assert backfill_derivatives(db) == 0
     assert stored() == [old]
 
 
-def test_a_thumbnail_without_known_sizes_is_left_alone(client):
+def test_an_old_thumbnail_with_nothing_to_make_it_from_is_left_alone(client):
     photo = upload(client, make_image("JPEG", size=(900, 1600)))
+    age_thumbnail(photo["id"])
     with Session(engine) as db:
         row = db.get(Photo, photo["id"])
-        row.file("original").width = None
+        assert derivatives.is_outdated(row)
+        row.file("original").is_raw = True  # and no preview
         assert not derivatives.is_outdated(row)
+
+
+@pytest.mark.parametrize("size", [(300, 900), (900, 300)])
+def test_a_thumbnail_shows_the_middle_of_the_photo(size):
+    image = Image.new("RGB", size, "blue")
+    image.paste("red", (size[0] // 2 - 150, size[1] // 2 - 150, size[0] // 2 + 150, size[1] // 2 + 150))
+    buf = io.BytesIO()
+    image.save(buf, "PNG")
+    derived = derivatives.make_thumbnail(storage.save(io.BytesIO(buf.getvalue()), ".png").name)
+    with Image.open(storage.path(derived.saved.name)) as made:
+        width, height = made.size
+        for x, y in ((width // 2, 10), (width // 2, height - 10), (width // 2 - 140, 150), (width // 2 + 140, 150)):
+            red, _, blue = made.getpixel((x, y))
+            assert red > 200 > blue
+
+
+def test_a_thumbnail_carries_nothing_over_from_the_photo():
+    """Pillow puts a colour profile into a WebP by itself; XMP could hold a position."""
+    image = Image.new("RGB", (900, 900))
+    exif = Image.Exif()
+    exif[0x010F] = "Camera"
+    buf = io.BytesIO()
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    image.save(buf, "WEBP", exif=exif, xmp=b"<x:xmpmeta/>", icc_profile=profile)
+    derived = derivatives.make_thumbnail(storage.save(io.BytesIO(buf.getvalue()), ".webp").name)
+    with Image.open(storage.path(derived.saved.name)) as made:
+        assert not {"exif", "xmp", "icc_profile"} & made.info.keys()
 
 
 def test_dimensions_of_a_non_image(tmp_path):
@@ -190,7 +224,7 @@ def test_a_decoder_may_fail_in_any_way(client, monkeypatch, caplog):
     monkeypatch.setattr(Image, "open", damaged)
     (file,) = upload(client, data)["files"]
     assert (file["kind"], file["width"], file["height"]) == ("original", None, None)
-    assert "cannot derive JPEG: broken PNG file" in caplog.text
+    assert "cannot derive webp: broken PNG file" in caplog.text
 
 
 def test_a_picture_too_large_to_decode_is_kept_without_a_thumbnail(client, monkeypatch):
@@ -213,7 +247,7 @@ def test_undecodable_source_yields_no_thumbnail(client, caplog):
     photo = upload(client, b"\x89PNG\r\n\x1a\n" + b"garbage" * 4)
     assert [f["kind"] for f in photo["files"]] == ["original"]
     assert photo["files"][0]["width"] is None
-    assert "cannot derive JPEG" in caplog.text
+    assert "cannot derive webp" in caplog.text
 
 
 def turned(fmt: str, size=(1600, 1200)) -> bytes:
@@ -232,10 +266,10 @@ def turned(fmt: str, size=(1600, 1200)) -> bytes:
 def test_a_thumbnail_of_a_large_photo_is_upright(fmt):
     source = storage.save(io.BytesIO(turned(fmt)), ".bin")
     derived = derivatives.make_thumbnail(source.name)
-    assert (derived.width, derived.height) == (640, 853)
+    assert (derived.width, derived.height) == (640, 640)
     with Image.open(storage.path(derived.saved.name)) as image:
-        assert image.size == (640, 853) and 0x0112 not in image.getexif()
-        top, bottom = image.getpixel((320, 100)), image.getpixel((320, 750))
+        assert image.size == (640, 640) and 0x0112 not in image.getexif()
+        top, bottom = image.getpixel((320, 100)), image.getpixel((320, 540))
     assert top[0] > 200 > top[2] and bottom[2] > 200 > bottom[0]
 
 
