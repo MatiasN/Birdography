@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Stats, User } from "@/api";
 import type { LayoutContext } from "@/hooks/useLayout";
-import { deferred, makePlace, me, mockApi, type Call, type Routes } from "@/test/api";
+import { deferred, makePlace, makeRegion, me, mockApi, type Call, type Routes } from "@/test/api";
 import Profile from "@/pages/Profile";
 
 /** Profile inside a parent that provides what Layout gives its pages. */
@@ -34,6 +34,8 @@ const makeStats = (overrides: Partial<Stats> = {}): Stats => ({
   places: 0,
   undated: { photos: 0, species: 0 },
   years: [],
+  families: [],
+  top_places: [],
   ...overrides,
 });
 const NO_STATS: Routes = { "GET /stats": { body: makeStats() }, ...NO_PLACES };
@@ -181,6 +183,72 @@ describe("Profile years", () => {
   ])("says what is in no year", async (undated, text) => {
     await showYears({ photos: 3, undated });
     expect(screen.getByText(text)).toBeInTheDocument();
+  });
+});
+
+/** The page with these stats and the texts of the rows of one of its cards, once it is there. */
+async function showCard(title: string, stats: Partial<Stats>) {
+  mockApi({ ...NO_PLACES, "GET /stats": { body: makeStats({ photos: 9, ...stats }) } });
+  renderProfile();
+  const heading = await screen.findByRole("heading", { level: 2, name: title });
+  const card = heading.closest<HTMLElement>("[data-slot=card]")!;
+  return { card, rows: () => within(card).getAllByRole("listitem") };
+}
+
+describe("Profile families", () => {
+  it("shows each family's species and photos, and those without a family", async () => {
+    const { card, rows } = await showCard("Families", {
+      families: [
+        { family: "Ardeidae", species: 4, photos: 1210 },
+        { family: "Upupidae", species: 1, photos: 1 },
+        { family: null, species: 2, photos: 5 },
+      ],
+    });
+    expect(rows().map((row) => row.textContent)).toEqual([
+      `Ardeidae 4 species · ${(1210).toLocaleString()} photos`,
+      "Upupidae 1 species · 1 photo",
+      "No family 2 species · 5 photos",
+    ]);
+    expect(bars()).toEqual(["100%", "25%", "50%"]);
+    expect(within(card).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows the first 10, and the rest when asked", async () => {
+    const families = Array.from({ length: 12 }, (_, i) => ({ family: `Family ${i}`, species: 12 - i, photos: 20 }));
+    const { card, rows } = await showCard("Families", { families });
+    expect(rows()).toHaveLength(10);
+    await userEvent.click(within(card).getByRole("button", { name: "Show all 12", expanded: false }));
+    expect(rows()).toHaveLength(12);
+    await userEvent.click(within(card).getByRole("button", { name: "Show fewer", expanded: true }));
+    expect(rows()).toHaveLength(10);
+  });
+});
+
+describe("Profile top places", () => {
+  it("shows their region, photos and species, and leads to their pages", async () => {
+    const lisbon = makeRegion({ code: "PT-11", name: "Lisboa" });
+    const { card, rows } = await showCard("Most photographed places", {
+      top_places: [
+        { location: makePlace({ id: 7, name: "Tejo", region: lisbon }), photos: 8, species: 45 },
+        { location: makePlace({ id: 8, name: null, region: null }), photos: 2, species: 0 },
+        { location: makePlace({ id: 9, name: null, region: null }), photos: 1, species: 1 },
+      ],
+    });
+    expect(rows().map((row) => row.textContent)).toEqual([
+      "Tejo Lisboa, Portugal · 8 photos · 45 species",
+      "Unnamed place 2 photos · 0 species",
+      "Unnamed place 1 photo · 1 species",
+    ]);
+    expect(bars()).toEqual(["100%", "25%", "12.5%"]);
+    const links = within(card).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([7, 8, 9].map((id) => `/catalogue/places/${id}`));
+  });
+
+  it("leaves out the cards that would be empty", async () => {
+    await showCard("Year by year", {});
+    expect(screen.queryByRole("heading", { name: "Families" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Most photographed places" })).not.toBeInTheDocument();
   });
 });
 

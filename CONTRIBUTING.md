@@ -331,6 +331,13 @@ among the photos asked for: the checklist of Spain never shows one taken in Port
 stay while the photo is in the trash or its species is taken off, so undoing that brings the favourite back. Decisions:
 [plan 0021](docs/plans/0021-favourite-photo-of-a-species.md).
 
+## Stats
+
+`GET /stats` has what the profile page shows, for all the user's photos: the totals, each year's photos and new species,
+the families and the five places with most photos (`app/stats.py`). It counts as the Catalogue and the Species tab do,
+with their queries where it can (`photos.taken_by_species`, `photos.taken_by_place`), so the numbers agree. Nothing is
+stored or cached. Decisions: [plan 0018](docs/plans/0018-profile-stats.md).
+
 ## Regions
 
 Every photo with a position has a `region_code`: the eBird code of its region (`PT-11`), or of its country where eBird has no regions (`GI`). `exif.set_point` sets it together with the position, with the SQL from `app/regions.py`: the shape that holds the position, else the nearest within 50 km, else none.

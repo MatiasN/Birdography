@@ -109,6 +109,9 @@ apply to you, non-commercial use only. See [Near me](CONTRIBUTING.md#near-me).
   <img src="docs/screenshots/near-me-dark.webp" alt="The Near me tab: the species usually found around Faro in April, each photographed or not yet, beside a map, dark theme" width="49%">
 </p>
 
+**What it all adds up to.** The profile page counts your species, photos and places, and shows what each year brought:
+its new species and its photos. Below are the families you have most species of, and the places with most photos.
+
 **On any screen, in your theme.** A sidebar on desktop, a bottom tab bar on phones, with large touch targets.
 Light, dark, or whatever your system uses, chosen on the profile page.
 
@@ -199,10 +202,9 @@ are credited in [backend/devtools/samples/CREDITS.md](backend/devtools/samples/C
 
 ## What's next
 
-Phase 3, which tracks the species you haven't photographed yet, is done but for the last stats on the profile page:
-species by family and the most-photographed places. Phase 4, under way, makes the app faster and more useful in the
-field. The full plan, with what is done, is in [ROADMAP.md](ROADMAP.md). Ideas and feedback are welcome in
-[issues](https://github.com/MatiasN/Birdography/issues).
+Phase 3, which tracks the species you haven't photographed yet, is done. Phase 4, under way, makes the app faster and
+more useful in the field. The full plan, with what is done, is in [ROADMAP.md](ROADMAP.md). Ideas and feedback are
+welcome in [issues](https://github.com/MatiasN/Birdography/issues).
 
 ## Contributing
 
