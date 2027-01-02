@@ -18,8 +18,9 @@ def stork(client):
     return add(client, "Ciconia ciconia")
 
 
-def add(client, scientific):
-    return client.post("/species", json={"scientific_name": scientific, "name_en": scientific}).json()["id"]
+def add(client, scientific, family=None):
+    species = {"scientific_name": scientific, "name_en": scientific, "family": family}
+    return client.post("/species", json=species).json()["id"]
 
 
 def upload(client, *species, at=None):
@@ -51,6 +52,8 @@ def test_an_account_without_photos(client, heron):
         "places": 0,
         "undated": {"photos": 0, "species": 0},
         "years": [],
+        "families": [],
+        "top_places": [],
     }
 
 
@@ -123,6 +126,76 @@ def test_the_trash_is_in_no_year(client, heron, stork):
     client.delete(f"/photos/{first['id']}").raise_for_status()
     trash_species(stork)
     assert years(client) == {2026: (2, 1)}
+
+
+def families(client):
+    """[(family, photos, species)], in the order of the answer."""
+    body = client.get("/stats").raise_for_status().json()
+    return [(f["family"], f["photos"], f["species"]) for f in body["families"]]
+
+
+def test_families_with_most_species_come_first(client, stork):
+    grey, purple = add(client, "Ardea cinerea", "Ardeidae"), add(client, "Ardea purpurea", "Ardeidae")
+    robin = add(client, "Erithacus rubecula", "Muscicapidae")
+    hoopoe = add(client, "Upupa epops", "Upupidae")
+    kingfisher = add(client, "Alcedo atthis", "Alcedinidae")
+    add(client, "Apus apus", "Apodidae")  # never photographed
+    upload(client, grey, purple)  # two herons, one photo of the family
+    upload(client, grey, robin)  # one photo of each family
+    upload(client, robin)
+    upload(client, robin)
+    upload(client, hoopoe)
+    upload(client, kingfisher)
+    for _ in range(4):
+        upload(client, stork)  # no family: last, however many
+    assert families(client) == [
+        ("Ardeidae", 2, 2),
+        ("Muscicapidae", 3, 1),
+        ("Alcedinidae", 1, 1),
+        ("Upupidae", 1, 1),
+        (None, 4, 1),
+    ]
+
+
+def test_the_trash_is_in_no_family(client):
+    grey, purple = add(client, "Ardea cinerea", "Ardeidae"), add(client, "Ardea purpurea", "Ardeidae")
+    robin = add(client, "Erithacus rubecula", "Muscicapidae")
+    upload(client, grey)
+    upload(client, purple)
+    gone = upload(client, robin)
+    client.delete(f"/photos/{gone['id']}").raise_for_status()
+    trash_species(purple)
+    assert families(client) == [("Ardeidae", 1, 1)]
+
+
+def test_families_and_places_are_the_users_own(client):
+    upload(login("other@example.org"), add(client, "Ardea cinerea", "Ardeidae"), at=SALREU)
+    body = client.get("/stats").json()
+    assert (body["families"], body["top_places"]) == ([], [])
+
+
+def test_top_places_are_the_five_with_most_photos(client, heron, stork):
+    spots = [{"lat": 40.0 + i / 10, "lon": -8.0} for i in range(6)]
+    for i, spot in enumerate(spots):
+        for day in range(1 if i < 2 else i):
+            upload(client, heron, at=spot | taken(f"2026-0{i + 1}-0{day + 1}"))
+    upload(client, heron, stork, at=spots[5] | taken("2026-06-09"))
+    upload(client)  # no place
+
+    body = client.get("/stats").raise_for_status().json()
+    top = body["top_places"]
+    # The first two spots have one photo each: only the latest visited is in.
+    assert [(p["location"]["lat"], p["photos"], p["species"]) for p in top] == [
+        (40.5, 6, 2),
+        (40.4, 4, 1),
+        (40.3, 3, 1),
+        (40.2, 2, 1),
+        (40.1, 1, 1),
+    ]
+    assert body["places"] == 6
+    everywhere = {p["location"]["id"]: p for p in client.get("/photos/locations").json()}
+    for place in top:
+        assert place == {key: everywhere[place["location"]["id"]][key] for key in ("location", "photos", "species")}
 
 
 def test_stats_need_a_login(anon):

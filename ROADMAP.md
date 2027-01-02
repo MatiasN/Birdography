@@ -2,7 +2,7 @@
 
 Where Birdography is heading. Each phase maps to a GitHub milestone, and each item should become an issue linked from here.
 
-**Where it stands (2027-01-01):** Phases 1, 1.5, 2 and 2.5 are done. Phase 3 lacks the last part of the profile stats, and Phase 4 is under way.
+**Where it stands (2027-01-02):** Phases 1, 1.5, 2, 2.5 and 3 are done, and Phase 4 is under way.
 
 Plans can change. Ideas and feedback are welcome in [issues](https://github.com/MatiasN/Birdography/issues).
 
@@ -86,7 +86,7 @@ Track what you still need to photograph.
 - [x] "Missing" filter in Near me: only the species you have not photographed yet that were reported near you in the last 7 days, so a trip can be planned around them, see [plan 0015](docs/plans/0015-near-me.md)
 - [x] Life list in the Species tab: with no region picked ("everywhere"), the tab lists every species you have photographed
 - [x] Stats on the profile page: totals at the top (species, photos, places) and progress year by year; account settings stay below, see [plan 0018](docs/plans/0018-profile-stats.md)
-- [ ] More stats on the profile page: species by family, and the most-photographed places, see [plan 0018](docs/plans/0018-profile-stats.md) (step 3)
+- [x] More stats on the profile page: species by family, and the most photographed places, see [plan 0018](docs/plans/0018-profile-stats.md)
 
 ## Phase 4: Integrations & polish
 

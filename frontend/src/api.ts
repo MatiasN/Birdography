@@ -131,6 +131,8 @@ export type Stats = Summary & {
   places: number;
   undated: Summary; // in no year: photos without a date, and species with no dated photo
   years: { year: number; photos: number; new_species: number }[]; // those with photos, newest first
+  families: (Summary & { family: string | null })[]; // most species first; null, for species without one, last
+  top_places: (Summary & { location: Place })[]; // the 5 with most photos
 };
 
 export type User = { id: number; email: string; species_name_language: NameLanguage; expires_at: string };

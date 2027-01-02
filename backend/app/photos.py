@@ -366,10 +366,8 @@ class PlaceCount(BaseModel):
     last_day: date | None
 
 
-@router.get("/locations", response_model=list[PlaceCount])
-def list_photographed_places(db: DB, user: CurrentUser, filters: Filters):
-    """The places the matching photos were taken at, the latest visited first, with how many photos and species each
-    has. Photos without a place are left out."""
+def taken_by_place(db: Session, user: User, filters: PhotoFilters) -> list[dict]:
+    """The places of the matching photos, the latest visited first, each with the fields of `PlaceCount`."""
     photo = aliased(Photo, filters.apply(select(Photo), user).subquery())
     counts = (
         select(
@@ -407,6 +405,13 @@ def list_photographed_places(db: DB, user: CurrentUser, filters: Filters):
         }
         for row in db.execute(query)
     ]
+
+
+@router.get("/locations", response_model=list[PlaceCount])
+def list_photographed_places(db: DB, user: CurrentUser, filters: Filters):
+    """The places the matching photos were taken at, the latest visited first, with how many photos and species each
+    has. Photos without a place are left out."""
+    return taken_by_place(db, user, filters)
 
 
 class RegionCount(BaseModel):
