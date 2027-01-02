@@ -25,7 +25,7 @@ the three languages), by the day it was taken (or no date), by camera brand or m
 filters live in the address bar, so Back undoes a change and a link keeps them. Open a photo and its details sit
 beside the grid on a wide screen, or fill the screen on a phone: species, when it was taken (with its time zone),
 camera, lens and settings, the file, and where it was. To place a photo the camera couldn't, the map there opens over the
-whole screen: tap the spot, search for a region, or take one of the places you have already been to. Somewhere new can
+whole screen: tap the spot, search for a town or a region, or take one of the places you have already been to. Somewhere new can
 get its name right there. A scan or a photo that lost its data can be given a date, with or
 without the time, and a camera, picked from those you have or typed.
 
@@ -216,6 +216,8 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
   [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder).
 - Countries and regions: [Natural Earth](https://www.naturalearthdata.com/) (public domain), grouped and coded the way
   eBird does.
+- Towns and villages in the map's search: [GeoNames](https://www.geonames.org/), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Species, their order and English names: AviList Core Team, 2026.
   [AviList: The Global Avian Checklist, v2026](https://doi.org/10.2173/avilist.v2026), licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

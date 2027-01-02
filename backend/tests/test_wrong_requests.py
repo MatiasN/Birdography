@@ -47,6 +47,7 @@ def test_pages_that_do_not_exist(client, path, params):
         ("/photos", {"region": NUL}),
         ("/species", {"q": NUL}),
         ("/near/regions", {"q": NUL}),
+        ("/near/towns", {"q": NUL}),
         ("/checklists/%00", {}),
     ],
 )

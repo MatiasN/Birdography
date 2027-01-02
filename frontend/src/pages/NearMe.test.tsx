@@ -558,7 +558,7 @@ describe("choosing where to look", () => {
     expect(screen.getByTestId("circle")).toHaveAttribute("data-center", "-17.2,-179.5");
   });
 
-  it("finds the user's places and the regions of the world", async () => {
+  it("finds the user's places, and the regions and towns of the world", async () => {
     const faro = makeRegion({ code: "PT-08", name: "Faro" });
     const { search } = open("/near-me", {
       "GET /photos/locations": {
@@ -579,6 +579,12 @@ describe("choosing where to look", () => {
           },
         ],
       },
+      "GET /near/towns?q=faro": {
+        body: [
+          { name: "Faro", region: faro, lat: 37.019, lon: -7.932 },
+          { name: "Faro", region: null, lat: 1, lon: 2 },
+        ],
+      },
     });
     const box = screen.getByRole("searchbox", { name: "Search for a place" });
     await userEvent.type(box, "faro");
@@ -589,6 +595,8 @@ describe("choosing where to look", () => {
         "FarolYour place",
         "FaroPortugal",
         "Faroe IslandsEurope",
+        "FaroTown · Faro, Portugal",
+        "FaroTown",
       ]),
     );
     await userEvent.click(found.getByRole("button", { name: /Praia de Faro/ }));
@@ -601,7 +609,9 @@ describe("choosing where to look", () => {
     open("/near-me", {
       "GET /photos/locations": { status: 500 },
       "GET /near/regions?q=xy": { body: [] },
+      "GET /near/towns?q=xy": { body: [] },
       "GET /near/regions?q=xyz": { status: 500 },
+      "GET /near/towns?q=xyz": { status: 500 },
     });
     const box = screen.getByRole("searchbox", { name: "Search for a place" });
     await userEvent.type(box, "xy");
@@ -611,11 +621,26 @@ describe("choosing where to look", () => {
     expect(await screen.findByText(/tap it on the map/)).toBeInTheDocument();
   });
 
+  it("still shows the towns when the regions can't be searched", async () => {
+    const { search } = open("/near-me", {
+      "GET /near/regions?q=salreu": { status: 500 },
+      "GET /near/towns?q=salreu": {
+        body: [{ name: "Salreu", region: makeRegion({ code: "PT-01", name: "Aveiro" }), lat: 40.74, lon: -8.557 }],
+      },
+    });
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search for a place" }), "salreu");
+    await userEvent.click(await screen.findByRole("button", { name: /^Salreu/ }));
+    expect(search()).toBe("?lat=40.74&lon=-8.56");
+  });
+
   it("drops a search the user has typed past", async () => {
     const slow = deferred();
     const failing = deferred();
     open("/near-me", {
       "GET /near/regions?q=po": slow.promise,
+      "GET /near/towns?q=po": { body: [] },
+      "GET /near/towns?q=por": { body: [] },
+      "GET /near/towns?q=port": { body: [] },
       "GET /near/regions?q=por": failing.promise,
       "GET /near/regions?q=port": { body: [{ region: makeRegion({ name: "Porto" }), lat: 41, lon: -8 }] },
     });

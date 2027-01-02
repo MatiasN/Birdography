@@ -9,8 +9,8 @@ import { cn } from "cn";
 
 export type FoundPlace = {
   key: string;
-  /** One of the user's own places, a region, or a whole country. */
-  kind: "place" | "region" | "country";
+  /** One of the user's own places, a town, a region, or a whole country. */
+  kind: "place" | "town" | "region" | "country";
   label: string;
   detail: string;
   lat: number;
@@ -25,6 +25,8 @@ type Props = {
   onBrowse?: (browsing: boolean) => void;
 };
 type RegionPosition = { region: Region; lat: number; lon: number };
+type TownPosition = { name: string; region: Region | null; lat: number; lon: number };
+type Answer = { text: string; regions: RegionPosition[]; towns: TownPosition[] };
 
 /** After the last keystroke, so a word typed at once is one request. */
 const PAUSE_MS = 250;
@@ -32,12 +34,12 @@ const MIN_LETTERS = 2;
 const MAX_PLACES = 5;
 
 /**
- * A search for somewhere to look around: the user's own named places, and every region of the world by its name or its
- * country's. Both come from the user's own server; no search service sees what is typed.
+ * A search for somewhere to look around: the user's own named places, every region of the world by its name or its
+ * country's, and towns. All come from the user's own server; no search service sees what is typed.
  */
 export default function PlaceFinder({ places, onPick, browsing = false, onBrowse }: Props) {
   const [search, setSearch] = useState("");
-  const [answer, setAnswer] = useState<{ text: string; regions: RegionPosition[] } | null>(null);
+  const [answer, setAnswer] = useState<Answer | null>(null);
   const text = search.trim();
   const searching = text.length >= MIN_LETTERS;
 
@@ -45,10 +47,12 @@ export default function PlaceFinder({ places, onPick, browsing = false, onBrowse
     if (!searching) return undefined;
     let current = true;
     const ask = setTimeout(() => {
-      api<RegionPosition[]>(`/near/regions?q=${encodeURIComponent(text)}`).then(
-        (regions) => current && setAnswer({ text, regions }),
-        () => current && setAnswer({ text, regions: [] }),
-      );
+      const q = encodeURIComponent(text);
+      // One that fails leaves the results of the other.
+      void Promise.all([
+        api<RegionPosition[]>(`/near/regions?q=${q}`).catch(() => []),
+        api<TownPosition[]>(`/near/towns?q=${q}`).catch(() => []),
+      ]).then(([regions, towns]) => current && setAnswer({ text, regions, towns }));
     }, PAUSE_MS);
     return () => {
       current = false;
@@ -74,6 +78,14 @@ export default function PlaceFinder({ places, onPick, browsing = false, onBrowse
       lon,
     };
   });
+  const towns: FoundPlace[] = (answer?.towns ?? []).map(({ name, region, lat, lon }) => ({
+    key: `town-${lat},${lon}-${name}`,
+    kind: "town",
+    label: name,
+    detail: region ? `Town · ${regionName(region)}` : "Town",
+    lat,
+    lon,
+  }));
   /** Every place, unnamed ones too, in the order given: the latest visited first. */
   const all = (): FoundPlace[] =>
     places.map(({ location, photos, last_day }) => ({
@@ -86,7 +98,7 @@ export default function PlaceFinder({ places, onPick, browsing = false, onBrowse
       lat: location.lat,
       lon: location.lon,
     }));
-  const found = searching ? [...mine, ...regions] : browsing ? all() : [];
+  const found = searching ? [...mine, ...regions, ...towns] : browsing ? all() : [];
 
   return (
     <div className={cn("relative space-y-2", onBrowse ? "md:w-max" : "md:w-80")}>
@@ -94,7 +106,7 @@ export default function PlaceFinder({ places, onPick, browsing = false, onBrowse
         <div className="min-w-0 flex-1">
           <SearchBox
             label="Search for a place"
-            placeholder={onBrowse ? "Place or region" : "Your places, a region or a country"}
+            placeholder={onBrowse ? "Place or town" : "Your places, a town or a region"}
             value={search}
             onChange={setSearch}
           />
@@ -137,7 +149,7 @@ export default function PlaceFinder({ places, onPick, browsing = false, onBrowse
       )}
       {searching && found.length === 0 && answer?.text === text && (
         <p className="text-sm text-muted-foreground">
-          No place or region with this name. For a town, click or tap it on the map instead.
+          No place, town or region with this name. For a hide or a lagoon, click or tap it on the map instead.
         </p>
       )}
     </div>
