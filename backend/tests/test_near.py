@@ -278,6 +278,7 @@ def test_needs_a_login(anon, api):
     assert anon.get("/near", params=FARO).status_code == 401
     assert anon.get("/near/sources").status_code == 401
     assert anon.get("/near/regions", params={"q": "faro"}).status_code == 401
+    assert anon.get("/near/towns", params={"q": "faro"}).status_code == 401
 
 
 def names(client, q):

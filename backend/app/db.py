@@ -37,15 +37,15 @@ def visible_or_404(db: Session, model, row_id: int, detail: str, owner=None):
 
 def contains(column, text: str):
     """Whether the column has the text in it, taken literally and compared as `normalize` does."""
-    return normalize(column).like(normalize(f"%{_literal(text)}%"))
+    return normalize(column).like(normalize(f"%{literal(text)}%"))
 
 
 def starts_with(column, text: str):
     """The same, at its start."""
-    return normalize(column).like(normalize(f"{_literal(text)}%"))
+    return normalize(column).like(normalize(f"{literal(text)}%"))
 
 
-def _literal(text: str) -> str:
+def literal(text: str) -> str:
     """The text for a LIKE, where %, _ and \\ have a meaning."""
     return text.replace("\\", r"\\").replace("%", r"\%").replace("_", r"\_")
 

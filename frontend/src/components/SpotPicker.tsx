@@ -42,7 +42,7 @@ const PLACE = "#047857";
 /** How far around it a place reaches, as on the server (`places.RADIUS_M`): a photo taken there belongs to it. */
 const REACH_KM = 1;
 /** How close the map goes to what was found. */
-const ZOOM: Record<FoundPlace["kind"], number> = { place: 14, region: 9, country: 6 };
+const ZOOM: Record<FoundPlace["kind"], number> = { place: 14, town: 13, region: 9, country: 6 };
 
 /** The places as they will be once the photos of `chosen` are sent. */
 function withChosen(saved: Place[], chosen: Place[]): Place[] {

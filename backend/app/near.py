@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
 
-from app import usual
+from app import towns, usual
 from app.auth import CurrentUser
 from app.config import settings
 from app.db import DB, contains, normalize, starts_with
@@ -223,3 +223,20 @@ def find_regions(db: DB, user: CurrentUser, q: str = Query(min_length=2, max_len
         .limit(20)
     )
     return [{"region": row.Region, "lat": round(row.lat, 2), "lon": round(row.lon, 2)} for row in db.execute(query)]
+
+
+class TownPosition(BaseModel):
+    name: str
+    region: RegionOut | None  # None on an island too far from every region of the app's map
+    lat: float
+    lon: float
+
+
+@router.get("/towns", response_model=list[TownPosition])
+def find_towns(db: DB, user: CurrentUser, q: str = Query(min_length=2, max_length=100)):
+    """Towns and villages of the world by their name, the best matches first. From the app's own list, so nothing is
+    sent anywhere."""
+    return [
+        {"name": town.name, "region": region, "lat": town.lat, "lon": town.lon}
+        for town, region in towns.find(db, q.strip())
+    ]

@@ -97,7 +97,7 @@ Make it fast and useful in the field.
 - [x] Full-screen map to pick where a photo was taken: opened from its details, with a search and the places you already have, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md)
 - [x] Name a place when you pick it: the full-screen map asks for a name, optional, when the spot is somewhere new or not named yet, see [plan 0022](docs/plans/0022-naming-and-managing-places.md)
 - [x] Choose the place while uploading: the same map in the Upload tab, for every photo still to confirm, for the ticked ones or for one, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md)
-- [ ] Towns in the map's search, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md) §5
+- [x] Towns in the map's search, in Near me too: 235,000 towns and villages that come with the app, see [plan 0020](docs/plans/0020-confirm-uploads-and-spot-picker.md) §5
 - [x] Your favourite photo of a species: the one its thumbnail shows, instead of the newest, starred in the photo's details or on the species' page, see [plan 0021](docs/plans/0021-favourite-photo-of-a-species.md)
 - [x] My places: a page opened from the profile with every place, those without a name first, to name and rename them, see [plan 0022](docs/plans/0022-naming-and-managing-places.md)
 - [x] American English names: matched in keywords and found in searches, so "Gray Heron" is a Grey Heron, see [plan 0019](docs/plans/0019-raw-keywords-and-american-names.md)

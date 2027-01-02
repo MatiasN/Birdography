@@ -198,19 +198,28 @@ describe("SpotPicker", () => {
     expect(screen.queryByRole("list", { name: "Your places" })).not.toBeInTheDocument();
   });
 
-  it("finds a place by name and puts the pin there; a region or a country only moves the map", async () => {
+  it("finds a place by name and puts the pin there; a town, a region or a country only moves the map", async () => {
     const spain = makeRegion({ code: "ES", name: "Spain", country_code: "ES", country: "Spain" });
     await open(null, {
       "GET /near/regions?q=sal": {
         body: [{ region: makeRegion({ code: "ES-SA", name: "Salamanca" }), lat: 41, lon: -6 }],
       },
+      "GET /near/towns?q=sal": {
+        body: [{ name: "Salto", region: makeRegion({ code: "PT-17", name: "Vila Real" }), lat: 41.6, lon: -7.9 }],
+      },
       "GET /near/regions?q=spain": { body: [{ region: spain, lat: 40, lon: -4 }] },
+      "GET /near/towns?q=spain": { body: [] },
     });
     await userEvent.type(search(), "sal");
     await userEvent.click(await screen.findByRole("button", { name: /Salamanca/ }));
     expect(fakeMap.setView).toHaveBeenLastCalledWith([41, -6], 9);
     expect(pin()).toBeNull();
     expect(use()).toBeDisabled();
+
+    await userEvent.type(search(), "sal");
+    await userEvent.click(await screen.findByRole("button", { name: /^Salto/ }));
+    expect(fakeMap.setView).toHaveBeenLastCalledWith([41.6, -7.9], 13);
+    expect(pin()).toBeNull();
 
     await userEvent.type(search(), "spain");
     await userEvent.click(await screen.findByRole("button", { name: /Spain/ }));

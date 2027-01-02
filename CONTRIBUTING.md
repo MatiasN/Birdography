@@ -344,6 +344,20 @@ uv run --script scripts/build_regions.py    # downloads about 41 MB; the same in
 
 After changing the data, add a migration that updates `regions` and the photos' `region_code`. Sources, accuracy and decisions: [plan 0011](docs/plans/0011-regions-for-every-photo.md).
 
+## Towns
+
+`GET /near/towns?q=` finds towns and villages by name for the map's search, next to the regions of `GET /near/regions`:
+the start of any word of the name counts, ignoring case, accents and hyphens, and towns of 100,000 people or more are found by
+their other names too ("Lisboa" for Lisbon). They are in the `towns` table, filled by migration 0011 from
+`backend/app/towns.csv.gz`: [GeoNames](https://www.geonames.org/)' places of some 500 people or more, built with
+
+```bash
+cd backend
+uv run --script scripts/build_towns.py    # from the geonamescache package, whose version fixes the data
+```
+
+After changing the data, add a migration that fills `towns` again.
+
 ## Places
 
 A photo with a position belongs to a place, a row of `locations`: the user's nearest one within 1 km, or a new one without a name. `app/places.py` decides when the position is written, and a place never moves afterwards. `PATCH /photos/{id}` with a `location_id` (or null) puts a photo elsewhere for good (`location_manual`). `POST /photos` and `PATCH /photos/{id}` take a `place_name` with `lat` and `lon`, for the place at that spot if it has no name yet. Places are renamed with `PATCH /locations/{id}` and joined with `POST /locations/{id}/merge-into/{target}`. Photos from before there were places get theirs with:

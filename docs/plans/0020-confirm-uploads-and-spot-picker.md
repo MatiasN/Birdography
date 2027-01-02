@@ -1,6 +1,6 @@
 # Plan 0020: Confirm before upload, and a full-screen map to pick a spot
 
-Status: approved, steps 1 to 3 built · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Confirm before upload" and "Full-screen map" · Date: 2026-12-31
+Status: approved, steps 1 to 4 built · Roadmap: [Phase 4](../../ROADMAP.md#phase-4-integrations--polish), "Confirm before upload" and "Full-screen map" · Date: 2026-12-31
 
 Three changes:
 

@@ -14,6 +14,7 @@ from sqlalchemy import (
     Numeric,
     SmallInteger,
     String,
+    Text,
     UniqueConstraint,
     cast,
     func,
@@ -126,6 +127,20 @@ class Region(Base):
     @property
     def country_continent(self) -> str:
         return self.country.continent
+
+
+class Town(Base):
+    """A town or village to look for on the map. Filled by a migration from `towns.csv.gz`; the same for every account
+    and never changed by the app."""
+
+    __tablename__ = "towns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    names: Mapped[str] = mapped_column(Text)  # all, its own first, as `db.normalize` writes them: "|lisbon|lisboa|"
+    population: Mapped[int]
+    lat: Mapped[float]
+    lon: Mapped[float]
 
 
 class Photo(Base):
